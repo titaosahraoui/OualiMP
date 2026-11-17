@@ -6,6 +6,7 @@
       {
         "id": "1ff197869ac168ef",
         "type": "tabs",
+        "dimension": 60.18518518518518,
         "children": [
           {
             "id": "a5c9b051f82b7860",
@@ -13,12 +14,12 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "Scopes of OualiMP.md",
+                "file": "Project OualiMP.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "Scopes of OualiMP"
+              "title": "Project OualiMP"
             }
           }
         ]
@@ -26,6 +27,7 @@
       {
         "id": "8c1656ac25efb216",
         "type": "tabs",
+        "dimension": 39.81481481481482,
         "children": [
           {
             "id": "4abc9eb12157ed03",
@@ -35,9 +37,9 @@
               "state": {
                 "file": "Workflows.canvas",
                 "viewState": {
-                  "x": 0,
-                  "y": 186,
-                  "zoom": 0
+                  "x": -91.98394188226561,
+                  "y": 227.19203945877408,
+                  "zoom": -0.6666666666666669
                 }
               },
               "icon": "lucide-layout-dashboard",
@@ -122,7 +124,7 @@
             "state": {
               "type": "backlink",
               "state": {
-                "file": "Scopes of OualiMP.md",
+                "file": "Project OualiMP.md",
                 "collapseAll": false,
                 "extraContext": false,
                 "sortOrder": "alphabetical",
@@ -141,7 +143,7 @@
             "state": {
               "type": "outgoing-link",
               "state": {
-                "file": "Scopes of OualiMP.md",
+                "file": "Project OualiMP.md",
                 "linksCollapsed": false,
                 "unlinkedCollapsed": true
               },
@@ -184,7 +186,7 @@
             "state": {
               "type": "outline",
               "state": {
-                "file": "Scopes of OualiMP.md",
+                "file": "Project OualiMP.md",
                 "followCursor": false,
                 "showSearch": false,
                 "searchQuery": ""
@@ -214,7 +216,8 @@
   "active": "a5c9b051f82b7860",
   "lastOpenFiles": [
     "Workflows.canvas",
-    "Scopes of OualiMP.md",
+    "mermaid-diagram.png",
+    "Project OualiMP.md",
     "Untitled.base",
     "Untitled",
     "Untitled.md",

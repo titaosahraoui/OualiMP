@@ -1,1 +1,6 @@
-{}
+{
+	"nodes":[
+		{"id":"ac502fc78768b190","type":"text","text":"![[mermaid-diagram.png]]","x":-316,"y":-253,"width":632,"height":878}
+	],
+	"edges":[]
+}
