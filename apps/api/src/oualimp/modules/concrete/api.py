@@ -9,6 +9,7 @@ from oualimp.modules.concrete.errors import ConcreteError
 from oualimp.modules.concrete.models import Order, OrderStatus
 from oualimp.modules.concrete.schemas import (
     CancelIn,
+    DiscountIn,
     OrderAdmixtureOut,
     OrderIn,
     OrderOut,
@@ -28,9 +29,11 @@ STATUS = {
     "customer_not_found": 404,
     "discount_above_ceiling": 403,
     "order_not_cancellable": 409,
+    "order_not_awaiting_confirmation": 409,
 }
 
 DESK = Depends(require_roles(Role.COMMERCIAL_AGENT, Role.CASHIER, Role.MANAGER))
+MANAGERS = Depends(require_roles(Role.MANAGER))
 TAKERS = Depends(require_roles(Role.COMMERCIAL_AGENT, Role.MANAGER))
 
 
@@ -142,6 +145,30 @@ def cancel_order(
 ) -> OrderOut:
     try:
         order = service.cancel_order(db, order_id, reason=body.reason, actor=me)
+    except ConcreteError as e:
+        raise http_error(e) from None
+    out = order_out(order)
+    db.commit()
+    return out
+
+
+@router.put("/{order_id}/discount", responses={403: {}, 404: {}, 409: {}, 422: {}})
+def change_discount(
+    order_id: uuid.UUID, body: DiscountIn, db: Session = Depends(get_db), me: CurrentUser = MANAGERS
+) -> OrderOut:
+    try:
+        order = service.change_discount(db, order_id, discount_pct=body.discount_pct, actor=me)
+    except ConcreteError as e:
+        raise http_error(e) from None
+    out = order_out(order)
+    db.commit()
+    return out
+
+
+@router.post("/{order_id}/approve", responses={403: {}, 404: {}, 409: {}, 422: {}})
+def approve_internal(order_id: uuid.UUID, db: Session = Depends(get_db), me: CurrentUser = MANAGERS) -> OrderOut:
+    try:
+        order = service.approve_internal(db, order_id, me)
     except ConcreteError as e:
         raise http_error(e) from None
     out = order_out(order)

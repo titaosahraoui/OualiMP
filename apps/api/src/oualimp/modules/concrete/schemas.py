@@ -28,6 +28,10 @@ class CancelIn(BaseModel):
     reason: required_text(3, 500)
 
 
+class DiscountIn(BaseModel):
+    discount_pct: Percent
+
+
 class QuoteOut(BaseModel):
     """All null for an Internal Order (it carries no price)."""
 

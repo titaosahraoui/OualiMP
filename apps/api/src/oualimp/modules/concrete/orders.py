@@ -55,12 +55,23 @@ def _km(data: OrderIn) -> int:
     return data.km
 
 
-def _check_discount(db: Session, data: OrderIn, actor: CurrentUser) -> Decimal | None:
+def _check_ceiling(db: Session, discount_pct: Decimal, actor: CurrentUser) -> Decimal | None:
     """The actor's discount ceiling (None = unlimited); 403 discount_above_ceiling beyond it."""
     ceiling = get_role_ceiling(db, actor.role).discount_max_pct
-    if ceiling is not None and data.discount_pct > ceiling:
+    if ceiling is not None and discount_pct > ceiling:
         raise ConcreteError("discount_above_ceiling")
     return ceiling
+
+
+def _check_discount(db: Session, data: OrderIn, actor: CurrentUser) -> Decimal | None:
+    return _check_ceiling(db, data.discount_pct, actor)
+
+
+def _check_quote(q: pricing.Quote) -> None:
+    if q.total_ttc <= 0:
+        raise ConcreteError("total_not_positive")  # a zero order_charge can't exist in the ledger
+    if max(q.unit_price_ht, q.pump_travel_ht, q.total_ttc) > MAX_AMOUNT:
+        raise ConcreteError("total_too_large")
 
 
 def _price(db: Session, data: OrderIn, plant: Plant, km: int, at: datetime) -> tuple[Prices, pricing.Quote]:
@@ -73,10 +84,7 @@ def _price(db: Session, data: OrderIn, plant: Plant, km: int, at: datetime) -> t
         quantity_m3=data.quantity_m3,
         discount_pct=data.discount_pct,
     )
-    if q.total_ttc <= 0:
-        raise ConcreteError("total_not_positive")  # a zero order_charge can't exist in the ledger
-    if max(q.unit_price_ht, q.pump_travel_ht, q.total_ttc) > MAX_AMOUNT:
-        raise ConcreteError("total_too_large")
+    _check_quote(q)
     return prices, q
 
 
@@ -244,3 +252,81 @@ def mark_confirmed(db: Session, order: Order, actor: CurrentUser) -> None:
     order.confirmed_by_name = actor.full_name
     order.confirmed_at = now_utc()
     db.flush()
+
+
+def change_discount(db: Session, order_id: uuid.UUID, *, discount_pct: Decimal, actor: CurrentUser) -> Order:
+    """Manager action on a sale awaiting confirmation. Totals are recomputed from the prices
+    stored on the Order, never from the current Price List."""
+    order = lock_order(db, order_id, actor)
+    if order.kind is not OrderKind.SALE:
+        raise ConcreteError("not_a_sale")
+    if order.status is not OrderStatus.AWAITING_CONFIRMATION:
+        raise ConcreteError("order_not_awaiting_confirmation")
+    ceiling = _check_ceiling(db, discount_pct, actor)
+    if discount_pct == order.discount_pct:
+        return order
+    prices = pricing.Prices(
+        price_list_id=order.price_list_id,
+        product_m3=order.product_m3,
+        admixture_m3=order.admixture_m3,
+        transport_km=order.transport_km,
+        pump_m3=order.pump_m3,
+        pump_km=order.pump_km,
+    )
+    q = pricing.quote(
+        prices,
+        km=order.km,
+        collected=order.collected,
+        with_pump=order.with_pump,
+        quantity_m3=order.quantity_m3,
+        discount_pct=discount_pct,
+    )
+    _check_quote(q)
+    previous = order.discount_pct
+    order.discount_pct = discount_pct
+    order.unit_price_ht = q.unit_price_ht
+    order.pump_travel_ht = q.pump_travel_ht
+    order.total_ht = q.total_ht
+    order.vat_rate = q.vat_rate
+    order.vat = q.vat
+    order.total_ttc = q.total_ttc
+    db.flush()
+    record_event(
+        db,
+        actor_id=actor.id,
+        actor_name=actor.username,
+        action="order.discount_changed",
+        entity_type="order",
+        entity_id=order.id,
+        data={
+            "number": order.number,
+            "from": to_str(previous),
+            "to": to_str(discount_pct),
+            "ceiling": None if ceiling is None else to_str(ceiling),
+            "total_ttc": to_str(order.total_ttc),
+        },
+    )
+    return order
+
+
+def approve_internal(db: Session, order_id: uuid.UUID, actor: CurrentUser) -> Order:
+    order = lock_order(db, order_id, actor)
+    if order.kind is not OrderKind.INTERNAL:
+        raise ConcreteError("not_internal")
+    if order.status is not OrderStatus.AWAITING_CONFIRMATION:
+        raise ConcreteError("order_not_awaiting_confirmation")
+    mark_confirmed(db, order, actor)
+    record_event(
+        db,
+        actor_id=actor.id,
+        actor_name=actor.username,
+        action="order.internal_approved",
+        entity_type="order",
+        entity_id=order.id,
+        data={
+            "number": order.number,
+            "internal_recipient": order.internal_recipient,
+            "quantity_m3": to_str(order.quantity_m3),
+        },
+    )
+    return order
