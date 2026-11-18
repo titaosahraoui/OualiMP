@@ -22,6 +22,9 @@ def test_app_role_can_read_and_write_identity_tables(db):
         "truncate audit_event",
         "update audit_event set action = 'x'",
         "delete from audit_event",
+        "update account_entry set amount = 1",
+        "delete from account_entry",
+        "truncate account_entry",
         "create table evil(id int)",
     ],
 )
