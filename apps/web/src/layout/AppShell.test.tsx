@@ -2,7 +2,7 @@ import { screen } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 
 import { renderApp } from "../test/render";
-import { ADMIN, CASHIER, mockMe, server } from "../test/server";
+import { ADMIN, AGENT, CASHIER, GUARD, MANAGER, mockMe, server } from "../test/server";
 
 const ADMIN_MENU = ["Sites", "Utilisateurs", "Plafonds", "Journal"];
 
@@ -85,4 +85,34 @@ it("an expired session sends the user back to login with a message", async () =>
   await user.click(screen.getByRole("button", { name: "Actualiser" }));
   expect(await screen.findByText("Session expirée, reconnectez-vous")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Se connecter" })).toBeInTheDocument();
+});
+
+it("a cashier sees the cash desk menu, not the admin menu", async () => {
+  mockMe(CASHIER);
+  renderApp("/");
+  expect(await screen.findByRole("link", { name: "Caisse" })).toBeInTheDocument();
+  for (const label of ["Versements du jour", "Clients", "Clôture de caisse"]) {
+    expect(screen.getByRole("link", { name: label })).toBeInTheDocument();
+  }
+  expect(screen.queryByRole("link", { name: "Utilisateurs" })).toBeNull();
+});
+
+it("a gate guard sees Bienvenue and no menu at all", async () => {
+  mockMe(GUARD);
+  renderApp("/");
+  expect(await screen.findByText("Bienvenue, Omar Porte")).toBeInTheDocument();
+  expect(screen.queryByRole("link")).toBeNull();
+});
+
+it("a commercial agent sees only Clients, a manager sees Clients, Versements and Clôtures", async () => {
+  mockMe(AGENT);
+  const first = renderApp("/");
+  expect(await screen.findByRole("link", { name: "Clients" })).toBeInTheDocument();
+  expect(screen.queryAllByRole("link")).toHaveLength(1);
+  first.unmount();
+  mockMe(MANAGER);
+  renderApp("/");
+  for (const label of ["Clients", "Versements", "Clôtures"]) {
+    expect(await screen.findByRole("link", { name: label })).toBeInTheDocument();
+  }
 });

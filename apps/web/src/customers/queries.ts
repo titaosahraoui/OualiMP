@@ -1,0 +1,30 @@
+import { useQuery } from "@tanstack/react-query";
+
+import type { components } from "@oualimp/contracts";
+
+import { api } from "../api/client";
+import { ApiError, errorCode } from "../api/errors";
+
+export type Customer = components["schemas"]["CustomerOut"];
+export type Account = components["schemas"]["AccountOut"];
+export type Entry = components["schemas"]["EntryOut"];
+
+export const CUSTOMERS_KEY = ["customers"] as const;
+
+export function errorText(error: unknown, translate: (code: string) => string): string {
+  return translate(error instanceof ApiError ? error.code : "network");
+}
+
+/** Customers matching `q` (name, company, phone or NIF); an empty `q` lists the first ones. */
+export function useCustomerSearch(q: string, enabled = true) {
+  return useQuery({
+    queryKey: [...CUSTOMERS_KEY, "search", q],
+    enabled,
+    retry: false,
+    queryFn: async () => {
+      const { data, error } = await api.GET("/api/customers", { params: { query: { q } } });
+      if (!data) throw new ApiError(errorCode(error));
+      return data;
+    },
+  });
+}

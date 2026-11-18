@@ -1,0 +1,81 @@
+import { Alert, Anchor, Badge, Button, Group, Stack, Table, Text, TextInput, Title } from "@mantine/core";
+import { useDebouncedValue } from "@mantine/hooks";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Link, useNavigate } from "react-router-dom";
+
+import { errorMessage } from "../api/errors";
+import { formatDzd } from "../format";
+import { CustomerForm } from "./CustomerForm";
+import { errorText, useCustomerSearch } from "./queries";
+
+export function CustomersPage() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const [text, setText] = useState("");
+  const [q] = useDebouncedValue(text.trim(), 250);
+  const [creating, setCreating] = useState(false);
+  const customers = useCustomerSearch(q);
+
+  return (
+    <Stack>
+      <Group justify="space-between">
+        <Title order={2}>{t("customers.title")}</Title>
+        <Button onClick={() => setCreating(true)}>{t("customers.new")}</Button>
+      </Group>
+      <TextInput
+        label={t("customers.search")}
+        description={t("customers.searchHelp")}
+        value={text}
+        onChange={(e) => setText(e.currentTarget.value)}
+        data-autofocus
+      />
+      {customers.isError && (
+        <Alert color="red" role="alert">
+          {errorText(customers.error, errorMessage)}
+        </Alert>
+      )}
+      {customers.isSuccess && customers.data.length === 0 && <Text c="dimmed">{t("customers.empty")}</Text>}
+      {customers.data && customers.data.length > 0 && (
+        <Table.ScrollContainer minWidth={640}>
+          <Table striped>
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>{t("customers.name")}</Table.Th>
+                <Table.Th>{t("customers.kind")}</Table.Th>
+                <Table.Th>{t("customers.phone")}</Table.Th>
+                <Table.Th>{t("customers.nif")}</Table.Th>
+                <Table.Th>{t("customers.creditLimit")}</Table.Th>
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {customers.data.map((c) => (
+                <Table.Tr key={c.id}>
+                  <Table.Td>
+                    <Group gap="xs" wrap="nowrap">
+                      <Anchor component={Link} to={`/customers/${c.id}`}>
+                        {c.display_name}
+                      </Anchor>
+                      {!c.active && (
+                        <Badge color="gray" variant="light">
+                          {t("customers.inactive")}
+                        </Badge>
+                      )}
+                    </Group>
+                  </Table.Td>
+                  <Table.Td>{t(`customers.${c.kind}`)}</Table.Td>
+                  <Table.Td>{c.phone ?? "—"}</Table.Td>
+                  <Table.Td>{c.nif ?? "—"}</Table.Td>
+                  <Table.Td>{formatDzd(c.credit_limit)}</Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        </Table.ScrollContainer>
+      )}
+      {creating && (
+        <CustomerForm onClose={() => setCreating(false)} onSaved={(c) => navigate(`/customers/${c.id}`)} />
+      )}
+    </Stack>
+  );
+}

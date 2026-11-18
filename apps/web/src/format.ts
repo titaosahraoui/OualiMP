@@ -7,6 +7,27 @@ export function formatDzd(amount: string | number): string {
   return DZD.format(Number(amount));
 }
 
+const DATE_TIME_PARTS = new Intl.DateTimeFormat("fr-FR", {
+  timeZone: "Africa/Algiers",
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+/** An instant as "dd/MM/yyyy HH:mm" in Algiers time. */
+export function formatDateTime(iso: string): string {
+  const p = Object.fromEntries(DATE_TIME_PARTS.formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
+  return `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}`;
+}
+
+/** Today's calendar day in Algiers, "YYYY-MM-DD". */
+export function todayAlgiers(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Algiers" }).format(new Date());
+}
+
 export function formatPct(value: string | number): string {
   return `${PCT.format(Number(value))} %`;
 }

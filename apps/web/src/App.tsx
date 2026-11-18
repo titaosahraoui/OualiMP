@@ -14,7 +14,9 @@ import { UsersPage } from "./admin/UsersPage";
 import { AuthProvider } from "./auth/AuthProvider";
 import { LoginPage } from "./auth/LoginPage";
 import { RequireAuth } from "./auth/RequireAuth";
-import { HomePage } from "./home/HomePage";
+import { CustomerPage } from "./customers/CustomerPage";
+import { CustomersPage } from "./customers/CustomersPage";
+import { HomePage }from "./home/HomePage";
 import { AppShell } from "./layout/AppShell";
 
 function ComingSoon() {
@@ -39,6 +41,27 @@ export function App() {
                 }
               >
                 <Route index element={<HomePage />} />
+                <Route
+                  element={
+                    <RequireAuth roles={["commercial_agent", "cashier", "manager", "admin"]}>
+                      <Outlet />
+                    </RequireAuth>
+                  }
+                >
+                  <Route path="customers" element={<CustomersPage />} />
+                  <Route path="customers/:id" element={<CustomerPage />} />
+                </Route>
+                <Route
+                  path="cash"
+                  element={
+                    <RequireAuth roles={["cashier", "manager", "admin"]}>
+                      <Outlet />
+                    </RequireAuth>
+                  }
+                >
+                  {/* Built in the next task. */}
+                  <Route path="*" element={<ComingSoon />} />
+                </Route>
                 <Route
                   path="admin"
                   element={

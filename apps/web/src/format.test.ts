@@ -1,4 +1,4 @@
-import { parseDecimalInput } from "./format";
+import { formatDateTime, parseDecimalInput, todayAlgiers } from "./format";
 
 it.each([
   ["150 000", "150000"],
@@ -27,4 +27,18 @@ it.each([
   "1e5",
 ])("refuses ambiguous or invalid %j", (raw) => {
   expect(parseDecimalInput(raw)).toBeNull();
+});
+
+it("formats an instant as dd/MM/yyyy HH:mm in Algiers time", () => {
+  expect(formatDateTime("2026-11-18T22:30:00Z")).toBe("18/11/2026 23:30");
+});
+
+it("todayAlgiers gives the Algiers calendar day, not the UTC one", () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-11-18T23:30:00Z")); // 00:30 on the 19th in Algiers (UTC+1)
+  try {
+    expect(todayAlgiers()).toBe("2026-11-19");
+  } finally {
+    vi.useRealTimers();
+  }
 });

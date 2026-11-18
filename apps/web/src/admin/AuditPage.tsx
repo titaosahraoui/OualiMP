@@ -7,19 +7,10 @@ import type { components } from "@oualimp/contracts";
 
 import { api } from "../api/client";
 import { ApiError, errorCode, errorMessage } from "../api/errors";
-import { formatDzd, formatPct } from "../format";
+import { formatDateTime, formatDzd, formatPct } from "../format";
 
 type Event = components["schemas"]["AuditEventOut"];
 type Change = { from: unknown; to: unknown };
-
-const DATE = new Intl.DateTimeFormat("fr-FR", {
-  timeZone: "Africa/Algiers",
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-});
 
 /** Fields shown in details, in display order; identifying fields (code, username) are shown as the item. */
 const DETAIL_FIELDS = ["name", "full_name", "role", "plants", "active", "credit_limit_max", "discount_max_pct"];
@@ -100,7 +91,7 @@ export function AuditPage() {
                 <Table.Tr key={e.seq}>
                   <Table.Td>
                     <Text size="sm" style={{ whiteSpace: "nowrap" }}>
-                      {DATE.format(new Date(e.at))}
+                      {formatDateTime(e.at)}
                     </Text>
                   </Table.Td>
                   <Table.Td>{e.actor_name ?? <Text c="dimmed">{t("audit.system")}</Text>}</Table.Td>

@@ -1,0 +1,129 @@
+import { screen, within } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
+
+import type { components } from "@oualimp/contracts";
+
+import { renderApp } from "../test/render";
+import { AGENT, CASHIER, mockMe, server, type Me } from "../test/server";
+
+type Customer = components["schemas"]["CustomerOut"];
+type Account = components["schemas"]["AccountOut"];
+
+const CUSTOMER: Customer = {
+  id: "11111111-1111-1111-1111-111111111111",
+  kind: "business",
+  name: null,
+  company_name: "Sarl Batir",
+  display_name: "Sarl Batir",
+  phone: "+213550123456",
+  nif: "123456789012345",
+  rc: null,
+  credit_limit: "100000.00",
+  active: true,
+  created_at: "2026-11-01T08:00:00Z",
+};
+
+const ACCOUNT: Account = {
+  customer_id: CUSTOMER.id,
+  balance: "-75.00",
+  debt: "75.00",
+  credit_limit: "100000.00",
+  available_credit: "99925.00",
+  next_before: null,
+  entries: [
+    { seq: 2, at: "2026-11-10T09:00:00Z", kind: "order_charge", amount: "-175.00", balance_after: "-75.00", label: "BC-1", note: null, actor_name: "Karim" },
+    { seq: 1, at: "2026-11-09T09:00:00Z", kind: "deposit", amount: "100.00", balance_after: "100.00", label: "RC-2026-000001", note: null, actor_name: "Ali" },
+  ],
+};
+
+function setup(me: Me) {
+  mockMe(me);
+  const puts: unknown[] = [];
+  server.use(
+    http.get("*/api/customers/:id", () => HttpResponse.json(CUSTOMER)),
+    http.get("*/api/customers/:id/account", () => HttpResponse.json(ACCOUNT)),
+    http.put("*/api/customers/:id/credit-limit", async ({ request }) => {
+      puts.push(await request.json());
+      return HttpResponse.json({ ...CUSTOMER, credit_limit: "150000.00" });
+    }),
+  );
+  return puts;
+}
+
+it("shows debt, account figures and the running balance", async () => {
+  setup(AGENT);
+  renderApp(`/customers/${CUSTOMER.id}`);
+  const debt = (await screen.findByText("Dette")).parentElement!;
+  expect(within(debt).getByText(/^75,00\sDA$/)).toBeInTheDocument();
+  const balance = screen.getByTestId("account-balance");
+  expect(within(balance).getByText(/75,00\sDA$/)).toBeInTheDocument();
+  expect(screen.getByText("Limite de crédit")).toBeInTheDocument();
+  expect(screen.getByText("Crédit disponible")).toBeInTheDocument();
+  const rows = screen.getAllByRole("row");
+  expect(within(rows[1]).getByText("Commande")).toBeInTheDocument();
+  expect(within(rows[1]).getAllByText(/75,00\sDA/)).toHaveLength(2);
+  expect(within(rows[2]).getByText("Versement")).toBeInTheDocument();
+  expect(within(rows[2]).getByText("RC-2026-000001")).toBeInTheDocument();
+});
+
+it("credit limit '150.000' is refused as ambiguous and not sent", async () => {
+  const puts = setup(AGENT);
+  const { user } = renderApp(`/customers/${CUSTOMER.id}`);
+  await user.click(await screen.findByRole("button", { name: "Modifier la limite" }));
+  await user.type(screen.getByLabelText(/Limite de crédit \(DA\)/), "150.000");
+  expect(await screen.findByText(/Montant ambigu/)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Enregistrer" })).toBeDisabled();
+  expect(puts).toHaveLength(0);
+});
+
+it("sends a valid credit limit as a decimal string", async () => {
+  const puts = setup(AGENT);
+  const { user } = renderApp(`/customers/${CUSTOMER.id}`);
+  await user.click(await screen.findByRole("button", { name: "Modifier la limite" }));
+  await user.type(screen.getByLabelText(/Limite de crédit \(DA\)/), "150 000");
+  await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+  await screen.findByRole("button", { name: "Modifier la limite" });
+  expect(puts).toEqual([{ credit_limit: "150000" }]);
+});
+
+it("credit limit above the ceiling shows the French error", async () => {
+  setup(AGENT);
+  server.use(
+    http.put("*/api/customers/:id/credit-limit", () =>
+      HttpResponse.json({ detail: "credit_limit_above_ceiling" }, { status: 403 }),
+    ),
+  );
+  const { user } = renderApp(`/customers/${CUSTOMER.id}`);
+  await user.click(await screen.findByRole("button", { name: "Modifier la limite" }));
+  await user.type(screen.getByLabelText(/Limite de crédit \(DA\)/), "999999");
+  await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+  expect(await screen.findByText("Ce montant dépasse le plafond de crédit de votre rôle")).toBeInTheDocument();
+});
+
+it("a cashier has no 'Modifier la limite' button but can edit the customer", async () => {
+  setup(CASHIER);
+  renderApp(`/customers/${CUSTOMER.id}`);
+  await screen.findByText("Dette");
+  expect(screen.queryByRole("button", { name: "Modifier la limite" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Modifier" })).toBeInTheDocument();
+});
+
+it("loads older entries with 'Charger plus' using before", async () => {
+  setup(AGENT);
+  const befores: (string | null)[] = [];
+  server.use(
+    http.get("*/api/customers/:id/account", ({ request }) => {
+      const before = new URL(request.url).searchParams.get("before");
+      befores.push(before);
+      return HttpResponse.json(
+        before
+          ? { ...ACCOUNT, entries: [{ ...ACCOUNT.entries[1], seq: 0, label: "RC-OLD" }], next_before: null }
+          : { ...ACCOUNT, next_before: 1 },
+      );
+    }),
+  );
+  const { user } = renderApp(`/customers/${CUSTOMER.id}`);
+  await user.click(await screen.findByRole("button", { name: "Charger plus" }));
+  expect(await screen.findByText("RC-OLD")).toBeInTheDocument();
+  expect(befores).toEqual([null, "1"]);
+});
