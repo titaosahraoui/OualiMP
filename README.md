@@ -32,3 +32,15 @@ pnpm gen:contracts       # regenerate TypeScript API types after changing the AP
 ```
 
 The dev database listens on **55432** so it does not clash with locally installed PostgreSQL servers (5432–5434).
+
+## Production (single VPS)
+
+The stack is PostgreSQL + API + Caddy (TLS, serves the web build, proxies `/api`). Migrations run automatically when the API starts.
+
+```bash
+cp infrastructure/docker/.env.example infrastructure/docker/.env   # set OUALIMP_DOMAIN and POSTGRES_PASSWORD
+docker compose -f infrastructure/docker/compose.prod.yml --env-file infrastructure/docker/.env up -d --build --wait
+sh infrastructure/docker/smoke.sh https://<your-domain>   # checks API health and the web app over HTTPS
+```
+
+With `OUALIMP_DOMAIN=localhost`, Caddy uses its own local certificate authority (browsers will warn unless you trust it); with a real domain pointing at the server, it obtains a Let's Encrypt certificate automatically. Ports 80 and 443 must be open.
