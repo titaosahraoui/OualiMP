@@ -2,3 +2,4 @@
 
 import oualimp.modules.audit  # noqa: F401
 import oualimp.modules.identity  # noqa: F401
+import oualimp.modules.numbering  # noqa: F401
