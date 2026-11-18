@@ -2,11 +2,16 @@
 
 import argparse
 import getpass
+import os
 import sys
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 
+from psycopg import sql
+from sqlalchemy import create_engine, pool
 from sqlalchemy.orm import Session
+
+from oualimp.config import get_settings
 
 from oualimp.db import get_sessionmaker
 from oualimp.modules.audit import count_events, head, verify_chain
@@ -28,6 +33,25 @@ def _read_password() -> str | None:
     return first
 
 
+def _set_app_db_password() -> int:
+    """Give the application role its login password (run with the owner's connection)."""
+    password = os.environ.get("OUALIMP_DB_PASSWORD")
+    if not password:
+        print("error: OUALIMP_DB_PASSWORD is not set", file=sys.stderr)
+        return 1
+    settings = get_settings()
+    engine = create_engine(settings.migration_database_url or settings.database_url, poolclass=pool.NullPool)
+    try:
+        with engine.connect() as conn:
+            raw = conn.connection.driver_connection
+            raw.execute(sql.SQL("alter role oualimp_app login password {}").format(sql.Literal(password)))
+            raw.commit()
+    finally:
+        engine.dispose()
+    print("Application database role password set")
+    return 0
+
+
 def main(
     argv: list[str] | None = None,
     session_factory: Callable[[], AbstractContextManager[Session]] | None = None,
@@ -39,7 +63,10 @@ def main(
     create.add_argument("--full-name", required=True)
     create.add_argument("--password", help="omit to be prompted (recommended: keeps it out of shell history)")
     commands.add_parser("audit-verify", help="check that the audit trail has not been altered")
+    commands.add_parser("set-app-db-password", help="set the login password of the application database role")
     args = parser.parse_args(argv)
+    if args.command == "set-app-db-password":
+        return _set_app_db_password()
     factory = session_factory or get_sessionmaker()
 
     if args.command == "audit-verify":
