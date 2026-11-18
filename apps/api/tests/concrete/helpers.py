@@ -1,0 +1,62 @@
+"""Shared helpers for concrete tests. Imported as `concrete.helpers` (cashdesk already has a top-level
+`helpers` module, so this folder is a package to keep the two apart)."""
+
+import uuid
+from datetime import date
+from decimal import Decimal
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from oualimp.modules.identity import Plant
+from oualimp.modules.pricing import Admixture, PriceItem, PriceKind, PriceList, Product
+
+
+def priced_plant(db: Session, code: str = "P1") -> tuple[Plant, Product, Admixture]:
+    """Plant `code` (reused if it exists) with a Price List valid since 2020-01-01:
+    B25 9000.00/m3, Plastifiant 800.00/m3, transport 50.00/km, pump 1500.00/m3 and 100.00/km."""
+    plant = db.scalar(select(Plant).where(Plant.code == code))
+    if plant is None:
+        plant = Plant(code=code, name=f"Centrale {code}")
+        db.add(plant)
+    b25 = db.scalar(select(Product).where(Product.code == "B25"))
+    if b25 is None:
+        b25 = Product(code="B25", name="Béton B25")
+        db.add(b25)
+    adm = db.scalar(select(Admixture).where(Admixture.name == "Plastifiant"))
+    if adm is None:
+        adm = Admixture(name="Plastifiant", dosage="1 %")
+        db.add(adm)
+    db.flush()
+    price_list = PriceList(
+        plant_id=plant.id, valid_from=date(2020, 1, 1), created_by=uuid.uuid4(), created_by_name="Seed"
+    )
+    db.add(price_list)
+    db.flush()
+    rows = [
+        (PriceKind.PRODUCT_M3, b25.id, "9000.00"),
+        (PriceKind.ADMIXTURE_M3, adm.id, "800.00"),
+        (PriceKind.TRANSPORT_KM, None, "50.00"),
+        (PriceKind.PUMP_M3, None, "1500.00"),
+        (PriceKind.PUMP_KM, None, "100.00"),
+    ]
+    db.add_all(PriceItem(price_list_id=price_list.id, kind=k, ref_id=r, amount=Decimal(a)) for k, r, a in rows)
+    db.flush()
+    return plant, b25, adm
+
+
+def order_body(plant, product, customer, **kw) -> dict:
+    """A delivered sale of 2.00 m3 at 12 km, no pump, no admixture, no discount (override with `kw`)."""
+    body = {
+        "plant_id": str(plant.id),
+        "kind": "sale",
+        "customer_id": None if customer is None else str(customer.id),
+        "destination": "Chantier Bab Ezzouar",
+        "km": 12,
+        "product_id": str(product.id),
+        "admixture_id": None,
+        "with_pump": False,
+        "collected": False,
+        "quantity_m3": "2.00",
+    }
+    return body | kw

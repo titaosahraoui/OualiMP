@@ -6,6 +6,7 @@ from typing import Annotated, Any
 from pydantic import BeforeValidator, Field, PlainSerializer
 
 MAX_AMOUNT = Decimal("999999999999.99")  # numeric(14,2)
+MAX_QUANTITY = Decimal("9999.99")  # numeric(8,2) cubic metres
 CENTS = Decimal("0.01")
 
 
@@ -42,3 +43,5 @@ Money = Annotated[Decimal, Field(ge=0, le=MAX_AMOUNT, decimal_places=2), _input,
 PositiveMoney = Annotated[Decimal, Field(gt=0, le=MAX_AMOUNT, decimal_places=2), _input, _as_string]
 SignedMoney = Annotated[Decimal, Field(ge=-MAX_AMOUNT, le=MAX_AMOUNT, decimal_places=2), _input, _as_string]
 Percent = Annotated[Decimal, Field(ge=0, le=100, decimal_places=2), _input, _as_string]
+Quantity = Annotated[Decimal, Field(gt=0, le=MAX_QUANTITY, decimal_places=2), _input, _as_string]
+"""Cubic metres: a 2-decimal string, > 0 and <= 9999.99."""
