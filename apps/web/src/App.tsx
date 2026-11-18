@@ -5,8 +5,9 @@ import { MantineProvider, Text } from "@mantine/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Outlet, Route, Routes } from "react-router-dom";
 
+import { PlantsPage } from "./admin/PlantsPage";
 import { AuthProvider } from "./auth/AuthProvider";
 import { LoginPage } from "./auth/LoginPage";
 import { RequireAuth } from "./auth/RequireAuth";
@@ -36,13 +37,16 @@ export function App() {
               >
                 <Route index element={<HomePage />} />
                 <Route
-                  path="admin/*"
+                  path="admin"
                   element={
                     <RequireAuth roles={["admin"]}>
-                      <ComingSoon />
+                      <Outlet />
                     </RequireAuth>
                   }
-                />
+                >
+                  <Route path="plants" element={<PlantsPage />} />
+                  <Route path="*" element={<ComingSoon />} />
+                </Route>
               </Route>
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
