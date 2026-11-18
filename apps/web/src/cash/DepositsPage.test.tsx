@@ -4,7 +4,7 @@ import { http, HttpResponse } from "msw";
 import type { components } from "@oualimp/contracts";
 
 import { renderApp } from "../test/render";
-import { CASHIER, mockMe, server } from "../test/server";
+import { CASHIER, MANAGER, mockMe, server } from "../test/server";
 
 type Deposit = components["schemas"]["DepositOut"];
 
@@ -34,7 +34,13 @@ const LIST = [
   dep(3, { method: "cheque", amount: "2000.50", reference: "C1", bank: "BEA" }),
 ];
 
-beforeEach(() => mockMe(CASHIER));
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] }); // only the clock: "today" is 2026-11-18 without stalling async work
+  vi.setSystemTime(new Date("2026-11-18T12:00:00Z"));
+  mockMe(CASHIER);
+});
+
+afterEach(() => vi.useRealTimers());
 
 it("deposits list totals only non-cancelled per method", async () => {
   server.use(http.get("*/api/deposits", () => HttpResponse.json(LIST)));
@@ -94,4 +100,29 @@ it("links each row to its receipt", async () => {
   renderApp("/cash/deposits");
   const row = (await screen.findByText("RC-2026-000003")).closest("tr")!;
   expect(within(row).getByRole("link", { name: "Reçu" })).toHaveAttribute("href", "/cash/receipts/d3");
+});
+
+it("a cashier has no Caissier column and cannot cancel a deposit from another day", async () => {
+  server.use(http.get("*/api/deposits", () => HttpResponse.json([dep(1), dep(4, { at: "2026-11-17T09:05:00Z" })])));
+  renderApp("/cash/deposits");
+  const today = (await screen.findByText("RC-2026-000001")).closest("tr")!;
+  expect(within(today).getByRole("button", { name: "Annuler" })).toBeInTheDocument();
+  const old = screen.getByText("RC-2026-000004").closest("tr")!;
+  expect(within(old).queryByRole("button", { name: "Annuler" })).toBeNull();
+  expect(screen.queryByRole("columnheader", { name: "Caissier" })).toBeNull();
+});
+
+it("a manager sees the Caissier column and can cancel any day", async () => {
+  mockMe(MANAGER);
+  server.use(
+    http.get("*/api/deposits", () =>
+      HttpResponse.json([dep(1, { cashier_name: "Ali Caissier" }), dep(4, { at: "2026-11-17T09:05:00Z" })]),
+    ),
+  );
+  renderApp("/cash/deposits");
+  const today = (await screen.findByText("RC-2026-000001")).closest("tr")!;
+  expect(screen.getByRole("columnheader", { name: "Caissier" })).toBeInTheDocument();
+  expect(within(today).getByText("Ali Caissier")).toBeInTheDocument();
+  const old = screen.getByText("RC-2026-000004").closest("tr")!;
+  expect(within(old).getByRole("button", { name: "Annuler" })).toBeInTheDocument();
 });

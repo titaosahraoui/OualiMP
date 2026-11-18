@@ -23,9 +23,16 @@ export function formatDateTime(iso: string): string {
   return `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}`;
 }
 
+const DAY_FORMAT = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Algiers" });
+
+/** The Algiers calendar day of an instant, "YYYY-MM-DD". */
+export function algiersDay(iso: string | Date): string {
+  return DAY_FORMAT.format(typeof iso === "string" ? new Date(iso) : iso);
+}
+
 /** Today's calendar day in Algiers, "YYYY-MM-DD". */
 export function todayAlgiers(): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Algiers" }).format(new Date());
+  return algiersDay(new Date());
 }
 
 export function formatPct(value: string | number): string {

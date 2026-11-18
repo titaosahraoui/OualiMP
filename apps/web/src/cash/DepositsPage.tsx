@@ -8,7 +8,8 @@ import type { components } from "@oualimp/contracts";
 
 import { api } from "../api/client";
 import { ApiError, errorCode, errorMessage } from "../api/errors";
-import { formatDateTime, formatDzd, todayAlgiers } from "../format";
+import { useAuth } from "../auth/AuthProvider";
+import { algiersDay, formatDateTime, formatDzd, todayAlgiers } from "../format";
 import { fromCents, toCents } from "./cents";
 
 type Deposit = components["schemas"]["DepositOut"];
@@ -86,6 +87,8 @@ function totalsOf(deposits: Deposit[]): { method: string; total: string }[] {
 
 export function DepositsPage() {
   const { t } = useTranslation();
+  const { user } = useAuth();
+  const isCashier = user?.role === "cashier";
   const [day, setDay] = useState(todayAlgiers());
   const [cancelling, setCancelling] = useState<Deposit | null>(null);
 
@@ -128,6 +131,7 @@ export function DepositsPage() {
                   <Table.Th>{t("cash.number")}</Table.Th>
                   <Table.Th>{t("cash.time")}</Table.Th>
                   <Table.Th>{t("cash.customerCol")}</Table.Th>
+                  {!isCashier && <Table.Th>{t("cash.cashierCol")}</Table.Th>}
                   <Table.Th>{t("cash.methodCol")}</Table.Th>
                   <Table.Th ta="right">{t("cash.amountCol")}</Table.Th>
                   <Table.Th>{t("cash.status")}</Table.Th>
@@ -143,6 +147,7 @@ export function DepositsPage() {
                       <Table.Td style={style}>{d.number}</Table.Td>
                       <Table.Td style={style}>{formatDateTime(d.at).slice(11)}</Table.Td>
                       <Table.Td style={style}>{d.customer_name}</Table.Td>
+                      {!isCashier && <Table.Td style={style}>{d.cashier_name}</Table.Td>}
                       <Table.Td style={style}>{t(`methods.${d.method}`)}</Table.Td>
                       <Table.Td ta="right" style={style}>
                         {formatDzd(d.amount)}
@@ -153,7 +158,7 @@ export function DepositsPage() {
                           <Anchor component={Link} to={`/cash/receipts/${d.id}`} size="sm">
                             {t("cash.receipt")}
                           </Anchor>
-                          {!cancelled && (
+                          {!cancelled && (!isCashier || algiersDay(d.at) === todayAlgiers()) && (
                             <Button size="xs" variant="subtle" color="red" onClick={() => setCancelling(d)}>
                               {t("cash.cancel")}
                             </Button>

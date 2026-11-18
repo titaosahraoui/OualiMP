@@ -254,6 +254,7 @@
     "invalidNumber": "Nombre invalide (ex. 150 000,50)"
   },
   "cash": {
+    "cashierCol": "Caissier",
     "day": "Jour",
     "depositTitle": "Nouveau versement",
     "customer": "Client",
