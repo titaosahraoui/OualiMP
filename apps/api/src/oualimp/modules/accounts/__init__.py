@@ -2,6 +2,15 @@
 
 from oualimp.modules.accounts.api import router
 from oualimp.modules.accounts.models import AccountEntry, EntryKind
-from oualimp.modules.accounts.service import StatementLine, balance, post_entry, statement
+from oualimp.modules.accounts.service import StatementLine, balance, lock_account, post_entry, statement
 
-__all__ = ["AccountEntry", "EntryKind", "StatementLine", "balance", "post_entry", "router", "statement"]
+__all__ = [
+    "AccountEntry",
+    "EntryKind",
+    "StatementLine",
+    "balance",
+    "lock_account",
+    "post_entry",
+    "router",
+    "statement",
+]

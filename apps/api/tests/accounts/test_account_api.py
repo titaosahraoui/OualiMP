@@ -22,6 +22,13 @@ def test_debt_shown_when_negative(agent_client, db, customer):
     assert body["entries"][0]["actor_name"] is None
 
 
+def test_net_zero_balance_has_no_debt(agent_client, db, customer):
+    for a in ("100.00", "-100.00"):
+        post_entry(db, customer_id=customer.id, kind=EntryKind.ADJUSTMENT, amount=Decimal(a), actor=None)
+    body = agent_client.get(f"/api/customers/{customer.id}/account").json()
+    assert (body["balance"], body["debt"]) == ("0.00", "0.00")
+
+
 def test_unknown_customer_is_404(agent_client):
     r = agent_client.get("/api/customers/00000000-0000-0000-0000-000000000000/account")
     assert (r.status_code, r.json()) == (404, {"detail": "customer_not_found"})

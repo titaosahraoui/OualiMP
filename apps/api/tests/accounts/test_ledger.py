@@ -5,7 +5,7 @@ from conftest import make_user
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 
-from oualimp.modules.accounts import EntryKind, balance, post_entry
+from oualimp.modules.accounts import EntryKind, balance, lock_account, post_entry
 from oualimp.modules.identity import CurrentUser, Role
 
 
@@ -41,3 +41,27 @@ def test_entries_are_append_only(db, customer, sql):
     post_entry(db, customer_id=customer.id, kind=EntryKind.DEPOSIT, amount=Decimal("1"), actor=None)
     with pytest.raises(DBAPIError, match="append-only"), db.begin_nested():
         db.execute(text(sql))
+
+
+LOCK_PROBE = text("select pg_try_advisory_xact_lock(hashtextextended(:customer_id, 0))")
+
+
+def other_connection_gets_lock(engine, customer_id) -> bool:
+    with engine.connect() as other:
+        tx = other.begin()
+        try:
+            return other.execute(LOCK_PROBE, {"customer_id": str(customer_id)}).scalar()
+        finally:
+            tx.rollback()
+
+
+def test_lock_account_excludes_other_connections(db, engine, customer):
+    assert other_connection_gets_lock(engine, customer.id) is True  # probe works when nobody holds it
+    lock_account(db, customer.id)
+    lock_account(db, customer.id)  # re-entrant
+    assert other_connection_gets_lock(engine, customer.id) is False
+
+
+def test_post_entry_takes_the_account_lock(db, engine, customer):
+    post_entry(db, customer_id=customer.id, kind=EntryKind.DEPOSIT, amount=Decimal("1"), actor=None)
+    assert other_connection_gets_lock(engine, customer.id) is False

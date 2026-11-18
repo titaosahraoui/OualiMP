@@ -25,6 +25,17 @@ class StatementLine:
     actor_name: str | None
 
 
+def lock_account(db: Session, customer_id: uuid.UUID) -> None:
+    """Take the per-Customer transaction lock (released at commit/rollback; re-entrant).
+
+    Call it before `balance()` whenever a decision depends on the balance and a post may follow,
+    so concurrent transactions for the same Customer are serialised.
+    """
+    db.execute(
+        text("select pg_advisory_xact_lock(hashtextextended(:customer_id, 0))"), {"customer_id": str(customer_id)}
+    )
+
+
 def post_entry(
     db: Session,
     *,
@@ -37,10 +48,13 @@ def post_entry(
     ref_id: uuid.UUID | None = None,
     note: str | None = None,
 ) -> AccountEntry:
-    """Append an entry. Serialised per Customer so a balance read followed by a post is atomic."""
-    db.execute(
-        text("select pg_advisory_xact_lock(hashtextextended(:customer_id, 0))"), {"customer_id": str(customer_id)}
-    )
+    """Append an entry, holding the Customer's account lock until the transaction ends.
+
+    The lock is taken here, so it only protects the post itself. A caller whose decision depends on
+    the balance (e.g. a credit check) must call `lock_account` BEFORE `balance()`; the lock is
+    re-entrant, so post_entry then takes it again harmlessly.
+    """
+    lock_account(db, customer_id)
     entry = AccountEntry(
         customer_id=customer_id,
         at=now_utc(),
