@@ -11,6 +11,11 @@ import { AuditPage } from "./admin/AuditPage";
 import { CeilingsPage } from "./admin/CeilingsPage";
 import { PlantsPage } from "./admin/PlantsPage";
 import { UsersPage } from "./admin/UsersPage";
+import { ClosingPage } from "./cash/ClosingPage";
+import { ClosingsPage } from "./cash/ClosingsPage";
+import { DepositPage } from "./cash/DepositPage";
+import { DepositsPage } from "./cash/DepositsPage";
+import { ReceiptPage } from "./cash/ReceiptPage";
 import { AuthProvider } from "./auth/AuthProvider";
 import { LoginPage } from "./auth/LoginPage";
 import { RequireAuth } from "./auth/RequireAuth";
@@ -59,8 +64,19 @@ export function App() {
                     </RequireAuth>
                   }
                 >
-                  {/* Built in the next task. */}
-                  <Route path="*" element={<ComingSoon />} />
+                  <Route path="deposits" element={<DepositsPage />} />
+                  <Route path="receipts/:id" element={<ReceiptPage />} />
+                  <Route path="closings" element={<ClosingsPage />} />
+                  <Route
+                    element={
+                      <RequireAuth roles={["cashier", "admin"]}>
+                        <Outlet />
+                      </RequireAuth>
+                    }
+                  >
+                    <Route path="deposits/new" element={<DepositPage />} />
+                    <Route path="closing" element={<ClosingPage />} />
+                  </Route>
                 </Route>
                 <Route
                   path="admin"

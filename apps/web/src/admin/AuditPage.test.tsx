@@ -137,6 +137,68 @@ it("loads older events on demand with the cursor", async () => {
   expect(screen.queryByRole("button", { name: "Charger plus" })).toBeNull();
 });
 
+it("shows French labels and DZD amounts for customer and cash desk actions", async () => {
+  auditApi([
+    {
+      items: [
+        event(14, {
+          action: "cash_closing.created",
+          entity_type: "cash_closing",
+          data: { day: "2026-11-18", expected_cash: "1000.00", counted_cash: "990.00", difference: "-10.00" },
+        }),
+        event(13, {
+          action: "deposit.cancelled",
+          entity_type: "deposit",
+          data: { number: "RC-2026-000001", amount: "15000.00", method: "cheque", customer_id: "c1", reason: "Erreur" },
+        }),
+        event(12, {
+          action: "customer.credit_limit_changed",
+          entity_type: "customer",
+          data: { from: "0.00", to: "100000.00", ceiling: null },
+        }),
+        event(11, {
+          action: "customer.updated",
+          entity_type: "customer",
+          data: {
+            display_name: "Sarl Batir",
+            changes: { phone: { from: null, to: "+213550123456" }, active: { from: true, to: false } },
+          },
+        }),
+        event(10, {
+          action: "customer.created",
+          entity_type: "customer",
+          data: { display_name: "Sarl Batir", kind: "business" },
+        }),
+      ],
+      next_before: null,
+    },
+  ]);
+  renderApp("/admin/audit");
+  const closing = await screen.findByRole("row", { name: /Caisse clôturée/ });
+  expect(within(closing).getByText("Clôture du 2026-11-18")).toBeInTheDocument();
+  expect(within(closing).getByText(/^Espèces attendues : 1\s000,00\sDA$/)).toBeInTheDocument();
+  expect(within(closing).getByText(/^Espèces comptées : 990,00\sDA$/)).toBeInTheDocument();
+  expect(within(closing).getByText(/^Écart : .?10,00\sDA$/)).toBeInTheDocument();
+
+  const cancelled = screen.getByRole("row", { name: /Versement annulé/ });
+  expect(within(cancelled).getByText("Versement RC-2026-000001")).toBeInTheDocument();
+  expect(within(cancelled).getByText(/^Montant : 15\s000,00\sDA$/)).toBeInTheDocument();
+  expect(within(cancelled).getByText("Mode : Chèque")).toBeInTheDocument();
+  expect(within(cancelled).getByText("Motif : Erreur")).toBeInTheDocument();
+
+  const limit = screen.getByRole("row", { name: /Limite de crédit modifiée/ });
+  expect(within(limit).getByText(/^Limite de crédit : 0,00\sDA → 100\s000,00\sDA$/)).toBeInTheDocument();
+  expect(within(limit).getByText("Plafond de crédit : Illimité")).toBeInTheDocument();
+
+  const updated = screen.getByRole("row", { name: /Client modifié/ });
+  expect(within(updated).getByText("Client Sarl Batir")).toBeInTheDocument();
+  expect(within(updated).getByText("Téléphone : — → +213550123456")).toBeInTheDocument();
+  expect(within(updated).getByText("Statut : Actif → Inactif")).toBeInTheDocument();
+
+  const created = screen.getByRole("row", { name: /Client créé/ });
+  expect(within(created).getByText("Type : Entreprise")).toBeInTheDocument();
+});
+
 it("shows an empty state", async () => {
   auditApi([{ items: [], next_before: null }]);
   renderApp("/admin/audit");
