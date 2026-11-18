@@ -40,6 +40,7 @@ def find_violations(root: pathlib.Path) -> list[str]:
 
 
 def test_modules_import_each_other_only_through_package():
+    assert MODULES.is_dir(), "modules folder moved? update MODULES so this check keeps working"
     assert find_violations(MODULES) == []
 
 
