@@ -61,7 +61,7 @@ def record_deposit(
         bank=bank,
         note=note,
         cashier_id=actor.id,
-        cashier_name=actor.username,
+        cashier_name=actor.full_name,
         at=at,
     )
     db.add(deposit)

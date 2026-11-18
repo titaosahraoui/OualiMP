@@ -29,7 +29,7 @@ def upgrade() -> None:
         sa.Column("bank", sa.String(length=80), nullable=True),
         sa.Column("note", sa.String(length=500), nullable=True),
         sa.Column("cashier_id", sa.Uuid(), nullable=False),
-        sa.Column("cashier_name", sa.String(length=64), nullable=False),
+        sa.Column("cashier_name", sa.String(length=120), nullable=False),
         sa.Column("at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("cancelled_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("cancelled_by", sa.Uuid(), nullable=True),
@@ -44,7 +44,7 @@ def upgrade() -> None:
     op.create_table(
         "cash_closing",
         sa.Column("cashier_id", sa.Uuid(), nullable=False),
-        sa.Column("cashier_name", sa.String(length=64), nullable=False),
+        sa.Column("cashier_name", sa.String(length=120), nullable=False),
         sa.Column("day", sa.Date(), nullable=False),
         sa.Column("expected_cash", sa.Numeric(14, 2), nullable=False),
         sa.Column("counted_cash", sa.Numeric(14, 2), nullable=False),

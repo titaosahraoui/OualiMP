@@ -64,7 +64,7 @@ def record_deposit(body: DepositIn, db: Session = Depends(get_db), me: CurrentUs
     return out(deposit, balance_after=current)
 
 
-@router.get("")
+@router.get("", responses={403: {}, 422: {}})
 def list_deposits(
     day: date | None = None,
     customer_id: uuid.UUID | None = None,

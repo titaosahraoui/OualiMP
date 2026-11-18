@@ -38,7 +38,7 @@ class Deposit(UUIDPk, Base):
     note: Mapped[str | None] = mapped_column(String(500))
     # Snapshot of the Cashier; no foreign key so Receipts read the same after renames/deletions.
     cashier_id: Mapped[uuid.UUID]
-    cashier_name: Mapped[str] = mapped_column(String(64))
+    cashier_name: Mapped[str] = mapped_column(String(120))
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     cancelled_by: Mapped[uuid.UUID | None]
@@ -54,7 +54,7 @@ class CashClosing(UUIDPk, Base):
     __table_args__ = (UniqueConstraint("cashier_id", "day", name="cash_closing_cashier_day_key"),)
 
     cashier_id: Mapped[uuid.UUID]
-    cashier_name: Mapped[str] = mapped_column(String(64))
+    cashier_name: Mapped[str] = mapped_column(String(120))
     day: Mapped[date] = mapped_column(Date)
     expected_cash: Mapped[Decimal] = mapped_column(Numeric(14, 2))
     counted_cash: Mapped[Decimal] = mapped_column(Numeric(14, 2))

@@ -15,7 +15,7 @@ def test_deposit_credits_account_and_numbers_receipt(db, customer, freezer):
     assert r.status_code == 201
     d = r.json()
     assert (d["number"], d["balance_after"], d["customer_name"]) == ("RC-2026-000001", "15000.00", customer.display_name)
-    assert (d["amount"], d["method"], d["cashier_name"], d["cancelled_at"]) == ("15000.00", "cash", "cashier", None)
+    assert (d["amount"], d["method"], d["cashier_name"], d["cancelled_at"]) == ("15000.00", "cash", "Cashier", None)
     entry = cashier_client.get(f"/api/customers/{customer.id}/account").json()["entries"][0]
     assert (entry["kind"], entry["label"], entry["amount"]) == ("deposit", "RC-2026-000001", "15000.00")
     assert deposit(cashier_client, customer).json()["number"] == "RC-2026-000002"
@@ -80,7 +80,7 @@ def test_receipt(cashier_client, customer):
     rc = cashier_client.get(f"/api/deposits/{d['id']}/receipt").json()
     assert rc["company_name"] == "OualiMP" and rc["customer"]["display_name"] == customer.display_name
     assert (rc["reference"], rc["bank"], rc["amount"], rc["number"]) == ("0012", "BNA", "15000.00", d["number"])
-    assert rc["cancelled_at"] is None and rc["cashier_name"] == "cashier"
+    assert rc["cancelled_at"] is None and rc["cashier_name"] == "Cashier"
 
 
 def test_receipt_unknown_deposit(cashier_client):
