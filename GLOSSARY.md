@@ -1,0 +1,133 @@
+# OualiMP
+
+ERP for a public-works company that produces and sells construction materials (concrete, asphalt, gravel, …) to businesses and individuals from several production sites. The first scope is the concrete sales process and the company-wide cashier.
+
+## Organization
+
+**Plant**:
+A production site of the company. Orders and Withdrawals always belong to one Plant.
+_Avoid_: Site, unité, organization
+
+**Commercial Agent**:
+Staff member at the first desk of a Plant who takes Orders and records Withdrawals.
+_Avoid_: Poste 1, vendeur, agent (alone)
+
+**Cashier**:
+Staff member at the second desk who records Deposits for every product line of the company, not only concrete.
+_Avoid_: Poste 2, finance, caissier
+
+**Manager**:
+Staff member responsible for one or more Plants; approves Overrides and discounts beyond an agent's ceiling.
+_Avoid_: Chef, responsable
+
+**Gate Guard**:
+Staff member at a Plant's exit who scans Delivery Notes to record Gate Exits.
+_Avoid_: Gardien, security
+
+**Admin**:
+User who manages reference data (prices, Plants, users, role ceilings) and sees the company-wide dashboard.
+
+## Customers and money
+
+**Customer**:
+A business or an individual who buys from the company. Shared across all Plants.
+_Avoid_: Client account, buyer
+
+**Customer Account**:
+The running money position of a Customer with the company, made of ledger entries; its balance is the sum of those entries. One per Customer, across all products and Plants.
+_Avoid_: Solde, wallet, compte
+
+**Deposit**:
+Money received from a Customer by a Cashier and credited to their Customer Account, independent of any specific Order.
+_Avoid_: Versement, payment (alone), encaissement
+
+**Debt**:
+The amount by which a Customer Account balance is below zero.
+_Avoid_: Dette, credit (as a noun for the balance)
+
+**Credit Limit**:
+The maximum Debt a Customer is allowed to reach. Set per Customer by a Commercial Agent, Manager or Admin, each within their role's ceiling.
+_Avoid_: Dette max, plafond, solde min
+
+**Override**:
+A one-off, recorded approval by a Manager or Admin letting a Withdrawal exceed the Customer's Credit Limit.
+_Avoid_: Exception, dérogation
+
+**Receipt**:
+The numbered document given to a Customer for a Deposit.
+_Avoid_: Reçu, bon de versement
+
+**Opening Balance**:
+The single ledger entry that carries a Customer's balance over from the system used before OualiMP.
+_Avoid_: Report, solde initial
+
+**Cash Closing**:
+The Cashier's end-of-day count of cash on hand, compared with the cash Deposits recorded that day.
+_Avoid_: Clôture de caisse, Z report
+
+## Concrete sales
+
+**Product**:
+A concrete mix (e.g. B25) sold per cubic metre.
+_Avoid_: Article, designation
+
+**Price List**:
+The current prices of a Plant: product per m³, Admixture per m³, Mixer Truck per km, Pump per m³ and per km. Prices are copied onto an Order when it is taken.
+_Avoid_: Tarif, grille
+
+**Order**:
+A Customer's commitment to buy a total quantity of concrete at one Plant for one destination, at a Unit Price fixed when the Order is taken.
+_Avoid_: Commande (in code), bon de commande, purchase
+
+**Unit Price**:
+The price per m³ of an Order before VAT: product + transport (km × price per km) + Admixture + Pump per m³, copied from the Price List when the Order is taken. The Pump's travel (km × pump price per km) is charged once per Order, not per m³.
+_Avoid_: Prix/U, PU
+
+**Payment Confirmation**:
+The Cashier's approval of an Order (or of a quantity increase), after which its value is charged to the Customer Account and Withdrawals may start. Any shortfall becomes Debt within the Credit Limit.
+_Avoid_: Validation, encaissement
+
+**Internal Order**:
+An Order for the company's own use (e.g. Sarl Ouali) with no price and no Customer Account; approved by a Manager instead of a Payment Confirmation.
+_Avoid_: Consommation interne, free order
+
+**Adjustment**:
+A Manager's recorded correction to an Order after a Gate Exit (quantity and/or account credit), always with a reason.
+_Avoid_: Correction, edit, retour
+
+**Withdrawal**:
+One truck load taken from a confirmed Order's remaining quantity. An Order is usually fulfilled through several Withdrawals.
+_Avoid_: Tranche, distribution, livraison (alone)
+
+**Delivery Note**:
+The numbered, barcoded document printed for a Withdrawal; it travels with the truck.
+_Avoid_: Bon de livraison, BL, exit ticket
+
+**Gate Exit**:
+The moment a Gate Guard scans a Delivery Note and the truck leaves the Plant. A Withdrawal is considered delivered at its Gate Exit; there is no later on-site confirmation.
+_Avoid_: Sortie, exit ticket, delivery confirmation
+
+**Delivered Withdrawal**:
+A Withdrawal transported by a company Mixer Truck to the Order's destination.
+
+**Collected Withdrawal**:
+A Withdrawal picked up by the Customer's own truck; its Order carries no transport in its Unit Price.
+_Avoid_: Enlèvement client, pickup
+
+**Order status**:
+_Awaiting confirmation_, _Open_ (confirmed, no Withdrawal yet), _In progress_, _Completed_ (all quantity withdrawn), or _Closed early_ (remaining quantity released).
+
+**Withdrawal status**:
+_Created_ (Delivery Note printed), _Exited_ (scanned at the gate, i.e. delivered), or _Cancelled_ (never left the Plant; quantity returns to the Order).
+
+**Admixture**:
+A chemical additive (with a name and dosage) added to the concrete of an Order.
+_Avoid_: ADJ, adjuvant (in code)
+
+**Mixer Truck**:
+Company truck that transports concrete; charged per kilometre.
+_Avoid_: Camion malaxeur, toupie
+
+**Pump**:
+Boom pump used to place concrete on site; charged per cubic metre plus a one-time travel charge per Order.
+_Avoid_: Pompe girafe

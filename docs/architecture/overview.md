@@ -1,0 +1,172 @@
+# OualiMP — Architecture Overview
+
+Status: agreed 2026-11-18. Vocabulary: [GLOSSARY.md](../../GLOSSARY.md). Decisions: [docs/adr](../adr/).
+
+## 1. Purpose and scope
+
+OualiMP is the ERP of a public-works company that produces and sells construction materials (concrete, asphalt, gravel…) from several Plants to businesses and individuals. About 100 users company-wide.
+
+**MVP (in scope)**
+- Logins, roles, Plant access, role ceilings, audit log
+- Plants, Price Lists, Customers, Credit Limits
+- Orders and Internal Orders (concrete)
+- Cash desk: Deposits (5 methods), Receipts, Payment Confirmation, Cash Closing
+- Withdrawals and Delivery Notes; gate exit scan
+- Manager Adjustments
+- Admin dashboard
+- Import of Customers + Opening Balances
+
+**Out of MVP:** asphalt/gravel modules (the cash desk still takes their Deposits), fleet/driver scheduling, legal invoicing, industrial gateway, Arabic UI, mobile apps.
+
+## 2. Shape
+
+A **modular monolith** on **one VPS** ([ADR 0001](../adr/0001-modular-monolith.md)).
+
+```
+               Internet (HTTPS)
+                     │
+              ┌──────▼──────┐
+              │    Caddy    │  TLS, serves web build, proxies /api
+              └──┬───────┬──┘
+     static SPA  │       │ /api/*
+        ┌────────▼──┐ ┌──▼──────────────┐      ┌────────────┐
+        │  web      │ │  api (FastAPI)  │─────▶│ PostgreSQL │
+        │ React SPA │ │  modular monolith│      └─────┬──────┘
+        └───────────┘ └─────────────────┘            │ nightly dump
+                                               off-VPS backup (30 days)
+```
+
+| Concern | Choice |
+|---|---|
+| Backend | Python 3.13, FastAPI, SQLAlchemy 2 (sync), Alembic, psycopg 3, pydantic v2 |
+| Frontend | React + TypeScript (Vite), Mantine, TanStack Query, React Router, i18next (French) |
+| Contracts | OpenAPI exported by FastAPI → `packages/contracts` (openapi-typescript + openapi-fetch) |
+| Database | PostgreSQL 16 |
+| Runtime | Docker Compose: `db`, `api`, `caddy` |
+| Auth | Personal accounts, server-side sessions in Postgres, HttpOnly cookie, 30 min idle timeout |
+
+## 3. Repository layout
+
+```
+OualiMP/
+├── apps/
+│   ├── api/                      # FastAPI (uv project)
+│   │   ├── src/oualimp/
+│   │   │   ├── main.py           # app factory, router mounting
+│   │   │   ├── config.py, db.py
+│   │   │   └── modules/<module>/ # models, service, api, schemas
+│   │   ├── alembic/
+│   │   └── tests/
+│   └── web/                      # React + Vite
+├── packages/
+│   └── contracts/                # generated OpenAPI types + client
+├── infrastructure/docker/        # compose files, Caddyfile, Dockerfiles, backup script
+├── docs/ (architecture, adr, superpowers/plans)
+├── GLOSSARY.md
+└── pnpm-workspace.yaml
+```
+
+Prisma, `packages/ui`, `packages/config`, `packages/logger` from the first sketch are dropped (YAGNI); add them only when a second app needs them.
+
+## 4. Backend modules
+
+Each module lives in `apps/api/src/oualimp/modules/<name>/`. **Rule:** a module imports another module only through that module's package (`from oualimp.modules.accounts import post_entry`), never its internal files, and never reads another module's tables. An architecture test enforces this.
+
+| Module | Owns | Used by |
+|---|---|---|
+| `identity` | Users, roles, Plants, Plant access, sessions, role ceilings | all |
+| `audit` | Append-only log of sensitive actions | all |
+| `numbering` | Gapless yearly document numbers (`RC-…`, `BL-…`) | cashdesk, concrete |
+| `customers` | Customers (business / individual), Credit Limits | cashdesk, concrete |
+| `accounts` | Customer Account ledger ([ADR 0002](../adr/0002-customer-account-ledger.md)) | cashdesk, concrete |
+| `cashdesk` | Deposits, Receipts, Payment Confirmation, Overrides, Cash Closing | — |
+| `pricing` | Price Lists per Plant, Unit Price calculation, discount ceilings | concrete |
+| `concrete` | Orders, Internal Orders, Withdrawals, Delivery Notes, Adjustments | gate, cashdesk |
+| `gate` | Exit scan → Withdrawal *Exited* | — |
+| `dashboard` | Read-only aggregates | — |
+| `imports` | Customer + Opening Balance import | — |
+
+Roles: `commercial_agent`, `cashier`, `gate_guard`, `manager`, `admin`. One role per user; non-admins are limited to their assigned Plants.
+
+## 5. Core data model (MVP)
+
+```
+plant(id, code, name, active)
+app_user(id, username, full_name, password_hash, role, active) ─< user_plant >─ plant
+role_ceiling(role, credit_limit_max, discount_max_pct)
+audit_event(id, at, actor_id, action, entity_type, entity_id, data jsonb)
+doc_counter(series, plant_code, year, last_value)
+
+customer(id, kind[business|individual], name, company_name, phone, nif, rc, credit_limit, is_active)
+account_entry(id, customer_id, at, kind, amount, ref_type, ref_id, actor_id, note)
+      kind ∈ opening_balance | deposit | order_charge | order_credit | adjustment | reversal
+      balance(customer) = Σ amount   (deposit > 0, order_charge < 0)
+
+deposit(id, number RC-YYYY-NNNNNN, customer_id, method, amount, reference, bank, cashier_id, at, cancelled_at)
+      method ∈ cash | cheque | transfer | card | bank_deposit
+cash_closing(id, cashier_id, day, expected_cash, counted_cash, difference, note)
+
+product(id, code e.g. B25, name)  admixture(id, name, dosage)
+price_list(id, plant_id, valid_from) ─< price_item(kind, ref_id, amount)
+      kinds: product_m3 | admixture_m3 | transport_km | pump_m3 | pump_km
+
+concrete_order(id, plant_id, customer_id | internal_recipient, kind[sale|internal],
+      destination, km, product_id, admixture_id?, with_pump, collected,
+      quantity_m3, unit_price_ht, pump_travel_ht, discount_pct, vat_rate, total_ttc,
+      status, created_by, confirmed_by, confirmed_at)
+      status ∈ awaiting_confirmation | open | in_progress | completed | closed_early
+withdrawal(id, number BL-<PLANT>-YYYY-NNNNNN, order_id, quantity_m3, truck, driver,
+      status[created|exited|cancelled], created_by, exited_at, exited_by)
+adjustment(id, order_id, withdrawal_id?, quantity_delta_m3, amount, reason, manager_id)
+override(id, order_id, approved_by, debt_after, reason)
+```
+
+## 6. Key rules
+
+**Pricing**
+- `unit_price_ht = product_m3 + (collected ? 0 : km × transport_km) + admixture_m3 + (with_pump ? pump_m3 : 0)`
+- `pump_travel_ht = with_pump ? km × pump_km : 0` — once per Order
+- `total_ht = (unit_price_ht × quantity_m3 + pump_travel_ht) × (1 − discount_pct)`; `total_ttc = total_ht × 1.19`
+- Prices are copied onto the Order; later Price List changes never affect it.
+- Discount above the agent's ceiling requires a Manager.
+
+**Money** ([ADR 0002](../adr/0002-customer-account-ledger.md))
+- Deposits credit the Customer Account; entries are immutable; corrections are reversals.
+- Payment Confirmation (Cashier) debits the Order's `total_ttc`. Allowed if `balance_after ≥ −credit_limit`; otherwise needs a Manager/Admin Override.
+- Quantity increase → new Payment Confirmation for the delta. Reduction / early close → `order_credit` for the unwithdrawn value.
+- Credit Limit set per Customer by Agent / Manager / Admin within `role_ceiling.credit_limit_max` (Admin unlimited).
+- Only `cash` deposits count in the Cash Closing.
+
+**Concrete flow**
+```
+Agent: create Order ──▶ Cashier: Deposit? + Payment Confirmation ──▶ Agent: Withdrawal (≤ remaining) + print BL
+                                                                        │
+                                                Gate Guard: scan BL ──▶ Exited = delivered
+```
+- Internal Orders (e.g. Sarl Ouali): no price, no account; Manager approval replaces Payment Confirmation.
+- A Withdrawal never touches money. Second scan of the same BL is refused ("already exited at hh:mm").
+- Cancelled Withdrawal returns quantity; its number stays, marked cancelled.
+- Problems after exit → Manager Adjustment (quantity and/or credit) with mandatory reason.
+
+**Documents:** A5 PDF printed from the browser; BL carries a Code128 barcode of its number. Numbers are gapless: `RC-YYYY-NNNNNN` (company-wide), `BL-<PLANT>-YYYY-NNNNNN` (per Plant).
+
+## 7. Cross-cutting
+
+- **Audit:** Overrides, Credit Limit changes, discounts beyond ceiling, Adjustments, cancellations, user/role changes.
+- **Errors:** API returns `{"detail": "<snake_case_code>"}`; French text lives only in the web i18n files.
+- **Time:** stored UTC (`timestamptz`), displayed in `Africa/Algiers`. Money: `numeric(14,2)` DZD.
+- **Security:** HTTPS only, argon2 password hashing, SameSite=Strict cookie, login lock after 5 failures for 15 min.
+- **Backups:** nightly `pg_dump` copied off the VPS, 30-day retention, monthly restore test.
+- **Connectivity:** Plants use internet + 4G backup router; outage fallback is pre-printed paper BLs entered afterwards.
+
+## 8. Delivery roadmap
+
+Each plan ships working, testable software and is written when the previous one is done (its interfaces shape the next).
+
+| Plan | Delivers |
+|---|---|
+| 1. Foundation | Monorepo, dev/prod Docker, DB + migrations, identity (users, roles, Plants, sessions, ceilings), audit, web shell with login and admin pages |
+| 2. Customers & cash desk | Customers, Credit Limits, ledger, numbering, Deposits + Receipts, Cash Closing |
+| 3. Pricing & Orders | Products, Admixtures, Price Lists, Orders, Internal Orders, Payment Confirmation, Overrides |
+| 4. Withdrawals & gate | Withdrawals, Delivery Notes with barcode, gate scan screen, cancellations, Adjustments |
+| 5. Dashboard, import, ops | Dashboard, Customer/Opening Balance import, backups, production deployment runbook |
