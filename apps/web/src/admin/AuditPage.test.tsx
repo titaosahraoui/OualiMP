@@ -1,0 +1,117 @@
+import { screen, within } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
+
+import type { components } from "@oualimp/contracts";
+
+import { renderApp } from "../test/render";
+import { ADMIN, mockMe, server } from "../test/server";
+
+type Event = components["schemas"]["AuditEventOut"];
+
+function event(seq: number, over: Partial<Event> = {}): Event {
+  return {
+    seq,
+    at: "2026-11-18T09:05:00Z",
+    actor_name: "admin",
+    action: "plant.created",
+    entity_type: "plant",
+    entity_id: "e",
+    data: { code: `P${seq}`, name: `Centrale ${seq}` },
+    ...over,
+  };
+}
+
+/** Pages of events; records the `before` cursor of each request. */
+function auditApi(pages: { items: Event[]; next_before: number | null }[]) {
+  const cursors: (string | null)[] = [];
+  server.use(
+    http.get("*/api/admin/audit", ({ request }) => {
+      const before = new URL(request.url).searchParams.get("before");
+      cursors.push(before);
+      return HttpResponse.json(pages[cursors.length - 1]);
+    }),
+  );
+  return cursors;
+}
+
+beforeEach(() => mockMe(ADMIN));
+
+it("lists events with French date, actor, action and item", async () => {
+  auditApi([{ items: [event(2)], next_before: null }]);
+  renderApp("/admin/audit");
+  expect(await screen.findByRole("heading", { name: "Journal" })).toBeInTheDocument();
+  const row = await screen.findByRole("row", { name: /Site créé/ });
+  expect(within(row).getByText("18/11/2026 10:05")).toBeInTheDocument(); // Africa/Algiers = UTC+1
+  expect(within(row).getByText("admin")).toBeInTheDocument();
+  expect(within(row).getByText("Site P2")).toBeInTheDocument();
+  expect(within(row).getByText("Nom : Centrale 2")).toBeInTheDocument();
+});
+
+it("shows changes as before → after in French, never raw codes", async () => {
+  auditApi([
+    {
+      items: [
+        event(5, {
+          action: "user.updated",
+          entity_type: "user",
+          data: {
+            username: "ali",
+            changes: {
+              role: { from: "cashier", to: "manager" },
+              active: { from: true, to: false },
+              plants: { from: ["P1"], to: ["P1", "P2"] },
+            },
+          },
+        }),
+      ],
+      next_before: null,
+    },
+  ]);
+  renderApp("/admin/audit");
+  const row = await screen.findByRole("row", { name: /Utilisateur modifié/ });
+  expect(within(row).getByText("Utilisateur ali")).toBeInTheDocument();
+  expect(within(row).getByText("Rôle : Caissier → Responsable")).toBeInTheDocument();
+  expect(within(row).getByText("Statut : Actif → Inactif")).toBeInTheDocument();
+  expect(within(row).getByText("Sites : P1 → P1, P2")).toBeInTheDocument();
+});
+
+it("shows Système for actions done from the command line", async () => {
+  auditApi([
+    {
+      items: [
+        event(1, {
+          actor_name: null,
+          action: "user.created",
+          entity_type: "user",
+          data: { username: "admin", full_name: "Admin", role: "admin", plants: [] },
+        }),
+      ],
+      next_before: null,
+    },
+  ]);
+  renderApp("/admin/audit");
+  const row = await screen.findByRole("row", { name: /Utilisateur créé/ });
+  expect(within(row).getByText("Système")).toBeInTheDocument();
+  expect(within(row).getByText("Rôle : Administrateur")).toBeInTheDocument();
+});
+
+it("loads older events on demand with the cursor", async () => {
+  const cursors = auditApi([
+    { items: [event(3), event(2)], next_before: 2 },
+    { items: [event(1)], next_before: null },
+  ]);
+  const { user } = renderApp("/admin/audit");
+  await screen.findByText("Site P3");
+  expect(screen.queryByText("Site P1")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Charger plus" }));
+  expect(await screen.findByText("Site P1")).toBeInTheDocument();
+  expect(screen.getByText("Site P3")).toBeInTheDocument();
+  expect(cursors).toEqual([null, "2"]);
+  expect(screen.queryByRole("button", { name: "Charger plus" })).toBeNull();
+});
+
+it("shows an empty state", async () => {
+  auditApi([{ items: [], next_before: null }]);
+  renderApp("/admin/audit");
+  expect(await screen.findByText("Aucun événement enregistré")).toBeInTheDocument();
+});

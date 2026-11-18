@@ -97,5 +97,33 @@
     "resetWarning": "Les sessions ouvertes de {{username}} seront fermées.",
     "newPassword": "Nouveau mot de passe",
     "resetDone": "Mot de passe de {{username}} réinitialisé"
+  },
+  "audit": {
+    "when": "Date",
+    "who": "Par",
+    "what": "Action",
+    "details": "Détails",
+    "system": "Système",
+    "empty": "Aucun événement enregistré",
+    "loadMore": "Charger plus",
+    "item": {
+      "header": "Élément",
+      "plant": "Site {{code}}",
+      "user": "Utilisateur {{username}}"
+    },
+    "action": {
+      "plant.created": "Site créé",
+      "plant.updated": "Site modifié",
+      "user.created": "Utilisateur créé",
+      "user.updated": "Utilisateur modifié",
+      "user.password_reset": "Mot de passe réinitialisé"
+    },
+    "field": {
+      "name": "Nom",
+      "full_name": "Nom complet",
+      "role": "Rôle",
+      "plants": "Sites",
+      "active": "Statut"
+    }
   }
 }
