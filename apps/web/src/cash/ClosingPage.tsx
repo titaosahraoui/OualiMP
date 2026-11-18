@@ -1,4 +1,4 @@
-import { Alert, Button, Paper, SimpleGrid, Stack, Text, Textarea, TextInput, Title } from "@mantine/core";
+import { Alert, Button, Group, Modal, Paper, SimpleGrid, Stack, Text, Textarea, TextInput, Title } from "@mantine/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
@@ -57,6 +57,7 @@ export function ClosingPage() {
   const [counted, setCounted] = useState("");
   const [note, setNote] = useState("");
   const [done, setDone] = useState<Closing | null>(null);
+  const [confirming, setConfirming] = useState(false);
 
   const preview = useQuery({
     queryKey: ["cash-closing-preview", day],
@@ -88,6 +89,7 @@ export function ClosingPage() {
       if (!data) throw new ApiError(errorCode(error));
       return data;
     },
+    onSettled: () => setConfirming(false),
     onSuccess: async (closing) => {
       setDone(closing);
       await queryClient.invalidateQueries({ queryKey: ["cash-closing-preview"] });
@@ -96,7 +98,7 @@ export function ClosingPage() {
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
-    if (valid) close.mutate();
+    if (valid) setConfirming(true);
   }
 
   const p = preview.data;
@@ -109,10 +111,14 @@ export function ClosingPage() {
         type="date"
         label={t("cash.day")}
         value={day}
+        max={todayAlgiers()}
         onChange={(e) => {
           if (e.currentTarget.value) {
             setDay(e.currentTarget.value);
             setDone(null);
+            setCounted("");
+            setNote("");
+            close.reset();
           }
         }}
         maw={220}
@@ -162,6 +168,36 @@ export function ClosingPage() {
             </Button>
           </Stack>
         </form>
+      )}
+      {confirming && p && diffCents !== null && (
+        <Modal
+          opened
+          onClose={() => setConfirming(false)}
+          closeButtonProps={{ "aria-label": t("common.close") }}
+          title={t("closing.confirmTitle", { day })}
+        >
+          <Stack>
+            <SimpleGrid cols={3}>
+              <Figure label={t("closing.expected")} value={formatDzd(p.expected_cash)} testId="confirm-expected" />
+              <Figure label={t("closing.counted")} value={formatDzd(fromCents(countedCents ?? 0n))} testId="confirm-counted" />
+              <Figure
+                label={t("closing.difference")}
+                value={formatDzd(fromCents(diffCents))}
+                testId="confirm-difference"
+                color={diffCents !== 0n ? RED : undefined}
+              />
+            </SimpleGrid>
+            <Text>{t("closing.confirmWarning")}</Text>
+            <Group justify="flex-end">
+              <Button variant="default" onClick={() => setConfirming(false)}>
+                {t("common.cancel")}
+              </Button>
+              <Button color="red" loading={close.isPending} onClick={() => close.mutate()}>
+                {t("closing.confirm")}
+              </Button>
+            </Group>
+          </Stack>
+        </Modal>
       )}
     </Stack>
   );
