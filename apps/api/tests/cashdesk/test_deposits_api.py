@@ -1,11 +1,8 @@
 import pytest
 from conftest import client_as
+from helpers import deposit
 
 from oualimp.modules.identity import Role
-
-
-def deposit(c, customer, **kw):
-    return c.post("/api/deposits", json={"customer_id": str(customer.id), "method": "cash", "amount": "15000.00"} | kw)
 
 
 def test_deposit_credits_account_and_numbers_receipt(db, customer, freezer):

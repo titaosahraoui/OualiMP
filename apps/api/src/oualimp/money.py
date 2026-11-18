@@ -18,3 +18,4 @@ _as_string = PlainSerializer(to_str, return_type=str)
 
 Money = Annotated[Decimal, Field(ge=0, le=MAX_AMOUNT, decimal_places=2), _as_string]
 PositiveMoney = Annotated[Decimal, Field(gt=0, le=MAX_AMOUNT, decimal_places=2), _as_string]
+SignedMoney = Annotated[Decimal, Field(ge=-MAX_AMOUNT, le=MAX_AMOUNT, decimal_places=2), _as_string]

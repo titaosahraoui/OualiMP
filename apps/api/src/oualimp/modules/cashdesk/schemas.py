@@ -1,10 +1,10 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
 from pydantic import BaseModel
 
 from oualimp.modules.cashdesk.models import DepositMethod
-from oualimp.money import Money, PositiveMoney
+from oualimp.money import Money, PositiveMoney, SignedMoney
 from oualimp.text import optional_text, required_text
 
 
@@ -56,3 +56,27 @@ class ReceiptOut(BaseModel):
     bank: str | None
     cashier_name: str
     cancelled_at: datetime | None
+
+
+class ClosingIn(BaseModel):
+    day: date | None = None  # default: today in Africa/Algiers
+    counted_cash: Money
+    note: optional_text(500) = None
+
+
+class ClosingOut(BaseModel):
+    id: uuid.UUID
+    day: date
+    cashier_name: str
+    expected_cash: Money
+    counted_cash: Money
+    difference: SignedMoney
+    note: str | None
+    at: datetime
+
+
+class ClosingPreviewOut(BaseModel):
+    day: date
+    expected_cash: Money
+    cash_deposit_count: int
+    closed: ClosingOut | None

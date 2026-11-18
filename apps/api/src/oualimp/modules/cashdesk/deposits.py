@@ -10,6 +10,8 @@ from sqlalchemy.orm import Session
 from oualimp.clock import algiers_day, day_bounds_utc, now_utc
 from oualimp.modules.accounts import EntryKind, post_entry
 from oualimp.modules.audit import record_event
+from oualimp.modules.cashdesk.closings import is_closed, lock_cashier
+from oualimp.modules.cashdesk.errors import CashdeskError
 from oualimp.modules.cashdesk.models import Deposit, DepositMethod
 from oualimp.modules.customers import get_customer
 from oualimp.modules.identity import CurrentUser, Role
@@ -18,12 +20,6 @@ from oualimp.money import to_str
 
 NEEDS_REFERENCE = {DepositMethod.CHEQUE, DepositMethod.TRANSFER, DepositMethod.BANK_DEPOSIT}
 NEEDS_BANK = {DepositMethod.CHEQUE, DepositMethod.BANK_DEPOSIT}
-
-
-class CashdeskError(Exception):
-    def __init__(self, code: str) -> None:
-        super().__init__(code)
-        self.code = code
 
 
 def sees_all(actor: CurrentUser) -> bool:
@@ -52,6 +48,9 @@ def record_deposit(
         raise CashdeskError("bank_required")
 
     at = now_utc()
+    lock_cashier(db, actor.id)  # serialise with close_cash_desk
+    if is_closed(db, actor.id, algiers_day(at)):
+        raise CashdeskError("cash_desk_closed")
     deposit = Deposit(
         number=next_number(db, "RC", at=at),
         customer_id=customer.id,
@@ -104,10 +103,11 @@ def cancel_deposit(db: Session, deposit_id: uuid.UUID, *, reason: str, actor: Cu
     deposit = db.scalar(select(Deposit).where(Deposit.id == deposit_id).with_for_update(of=Deposit))
     if deposit is None:
         raise CashdeskError("deposit_not_found")
-    if actor.role is Role.CASHIER and (
-        deposit.cashier_id != actor.id or algiers_day(deposit.at) != algiers_day(now_utc())
-    ):
-        raise CashdeskError("cancel_not_allowed")
+    if actor.role is Role.CASHIER:
+        lock_cashier(db, actor.id)  # serialise with close_cash_desk
+        today = algiers_day(now_utc())
+        if deposit.cashier_id != actor.id or algiers_day(deposit.at) != today or is_closed(db, actor.id, today):
+            raise CashdeskError("cancel_not_allowed")
     if deposit.cancelled_at is not None:
         raise CashdeskError("already_cancelled")
 

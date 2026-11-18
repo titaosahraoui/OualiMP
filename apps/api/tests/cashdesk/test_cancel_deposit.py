@@ -1,15 +1,8 @@
 from conftest import client_as
+from helpers import cancel, deposit
 
 from oualimp.config import get_settings
 from oualimp.modules.identity import Role
-
-
-def deposit(c, customer, **kw):
-    return c.post("/api/deposits", json={"customer_id": str(customer.id), "method": "cash", "amount": "15000.00"} | kw)
-
-
-def cancel(c, d, reason="Mauvais client"):
-    return c.post(f"/api/deposits/{d['id']}/cancel", json={"reason": reason})
 
 
 def test_cancel_reverses_and_audits(cashier_client, admin_client, customer):

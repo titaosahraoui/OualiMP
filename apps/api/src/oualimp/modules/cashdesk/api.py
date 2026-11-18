@@ -8,15 +8,28 @@ from sqlalchemy.orm import Session
 from oualimp.clock import algiers_day, now_utc
 from oualimp.db import get_db
 from oualimp.modules.accounts import balance
-from oualimp.modules.cashdesk import deposits as service
+from oualimp.modules.cashdesk import closings, deposits as service
 from oualimp.modules.cashdesk.deposits import CashdeskError
-from oualimp.modules.cashdesk.models import Deposit
-from oualimp.modules.cashdesk.schemas import CancelIn, DepositIn, DepositOut, ReceiptCustomer, ReceiptOut
+from oualimp.modules.cashdesk.models import CashClosing, Deposit
+from oualimp.modules.cashdesk.schemas import (
+    CancelIn,
+    ClosingIn,
+    ClosingOut,
+    ClosingPreviewOut,
+    DepositIn,
+    DepositOut,
+    ReceiptCustomer,
+    ReceiptOut,
+)
 from oualimp.modules.customers import CustomerError
 from oualimp.modules.identity import CurrentUser, Role, require_roles
 from oualimp.money import to_str
 
-router = APIRouter(prefix="/deposits", tags=["cashdesk"])
+deposits_router = APIRouter(prefix="/deposits", tags=["cashdesk"])
+closings_router = APIRouter(prefix="/cash-closings", tags=["cashdesk"])
+router = APIRouter()
+router.include_router(deposits_router)
+router.include_router(closings_router)
 
 STATUS = {
     "customer_not_found": 404,
@@ -24,6 +37,7 @@ STATUS = {
     "already_cancelled": 409,
     "cash_desk_closed": 409,
     "cancel_not_allowed": 403,
+    "already_closed": 409,
 }
 
 CASHIER = Depends(require_roles(Role.CASHIER))
@@ -53,7 +67,7 @@ def out(d: Deposit, *, balance_after: Decimal | None = None) -> DepositOut:
     )
 
 
-@router.post("", status_code=201, responses={403: {}, 404: {}, 409: {}, 422: {}})
+@deposits_router.post("", status_code=201, responses={403: {}, 404: {}, 409: {}, 422: {}})
 def record_deposit(body: DepositIn, db: Session = Depends(get_db), me: CurrentUser = CASHIER) -> DepositOut:
     try:
         deposit = service.record_deposit(db, **body.model_dump(), actor=me)
@@ -64,7 +78,7 @@ def record_deposit(body: DepositIn, db: Session = Depends(get_db), me: CurrentUs
     return out(deposit, balance_after=current)
 
 
-@router.get("", responses={403: {}, 422: {}})
+@deposits_router.get("", responses={403: {}, 422: {}})
 def list_deposits(
     day: date | None = None,
     customer_id: uuid.UUID | None = None,
@@ -75,7 +89,7 @@ def list_deposits(
     return [out(d) for d in rows]
 
 
-@router.get("/{deposit_id}/receipt", responses={404: {}})
+@deposits_router.get("/{deposit_id}/receipt", responses={404: {}})
 def receipt(
     deposit_id: uuid.UUID, request: Request, db: Session = Depends(get_db), me: CurrentUser = DESK
 ) -> ReceiptOut:
@@ -98,7 +112,7 @@ def receipt(
     )
 
 
-@router.post("/{deposit_id}/cancel", responses={403: {}, 404: {}, 409: {}, 422: {}})
+@deposits_router.post("/{deposit_id}/cancel", responses={403: {}, 404: {}, 409: {}, 422: {}})
 def cancel_deposit(
     deposit_id: uuid.UUID, body: CancelIn, db: Session = Depends(get_db), me: CurrentUser = DESK
 ) -> DepositOut:
@@ -109,3 +123,47 @@ def cancel_deposit(
     current = balance(db, deposit.customer_id)
     db.commit()
     return out(deposit, balance_after=current)
+
+
+def closing_out(c: CashClosing) -> ClosingOut:
+    return ClosingOut.model_validate(c, from_attributes=True)
+
+
+@closings_router.get("/preview", responses={403: {}, 422: {}})
+def preview_closing(
+    day: date | None = None, db: Session = Depends(get_db), me: CurrentUser = CASHIER
+) -> ClosingPreviewOut:
+    day = day or algiers_day(now_utc())
+    try:
+        closings.check_day(day)
+    except CashdeskError as e:
+        raise http_error(e) from None
+    expected, count = closings.expected_cash(db, me.id, day)
+    existing = closings.get_closing(db, me.id, day)
+    return ClosingPreviewOut(
+        day=day,
+        expected_cash=expected,
+        cash_deposit_count=count,
+        closed=None if existing is None else closing_out(existing),
+    )
+
+
+@closings_router.post("", status_code=201, responses={403: {}, 409: {}, 422: {}})
+def close_cash_desk(body: ClosingIn, db: Session = Depends(get_db), me: CurrentUser = CASHIER) -> ClosingOut:
+    try:
+        closing = closings.close_cash_desk(
+            db,
+            day=body.day or algiers_day(now_utc()),
+            counted_cash=body.counted_cash,
+            note=body.note,
+            actor=me,
+        )
+    except CashdeskError as e:
+        raise http_error(e) from None
+    db.commit()
+    return closing_out(closing)
+
+
+@closings_router.get("", responses={403: {}, 422: {}})
+def list_closings(day: date | None = None, db: Session = Depends(get_db), me: CurrentUser = DESK) -> list[ClosingOut]:
+    return [closing_out(c) for c in closings.list_closings(db, me, day=day or algiers_day(now_utc()))]
