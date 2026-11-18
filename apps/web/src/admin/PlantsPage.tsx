@@ -96,11 +96,32 @@ function PlantForm({ plant, onClose }: { plant?: Plant; onClose: () => void }) {
   );
 }
 
+/** Deactivate/reactivate from a row; knows which site it acted on so errors can say so. */
+function useToggleActive() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (plant: Plant) => {
+      const { data, error } = await api.PATCH("/api/admin/plants/{plant_id}", {
+        params: { path: { plant_id: plant.id } },
+        body: { active: !plant.active },
+      });
+      if (!data) throw new ApiError(errorCode(error));
+      return data;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: PLANTS_KEY }),
+  });
+}
+
 export function PlantsPage() {
   const { t } = useTranslation();
   const plants = usePlants();
-  const save = useSavePlant();
-  const [editing, setEditing] = useState<Plant | "new" | null>(null);
+  const toggle = useToggleActive();
+  const [editing, setEditingState] = useState<Plant | "new" | null>(null);
+
+  function setEditing(value: Plant | "new" | null) {
+    toggle.reset(); // an old row error must not reappear around a dialog
+    setEditingState(value);
+  }
 
   return (
     <Stack>
@@ -114,9 +135,12 @@ export function PlantsPage() {
           {errorMessage(plants.error instanceof ApiError ? plants.error.code : "network")}
         </Alert>
       )}
-      {save.isError && !editing && (
-        <Alert color="red" role="alert">
-          {errorMessage(save.error instanceof ApiError ? save.error.code : "network")}
+      {toggle.isError && toggle.variables && (
+        <Alert color="red" role="alert" withCloseButton closeButtonLabel={t("common.close")} onClose={toggle.reset}>
+          {t("plants.rowError", {
+            code: toggle.variables.code,
+            message: errorMessage(toggle.error instanceof ApiError ? toggle.error.code : "network"),
+          })}
         </Alert>
       )}
 
@@ -153,7 +177,9 @@ export function PlantsPage() {
                         size="xs"
                         variant="subtle"
                         color={p.active ? "red" : "green"}
-                        onClick={() => save.mutate({ id: p.id, active: !p.active })}
+                        loading={toggle.isPending && toggle.variables?.id === p.id}
+                        disabled={toggle.isPending}
+                        onClick={() => toggle.mutate(p)}
                       >
                         {p.active ? t("plants.deactivate") : t("plants.reactivate")}
                       </Button>

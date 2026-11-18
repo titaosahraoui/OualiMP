@@ -31,6 +31,22 @@ def test_invalid_plant_code_rejected(admin_client, code):
     assert (r.status_code, r.json()) == (422, {"detail": "plant_code_invalid"})
 
 
+@pytest.mark.parametrize("code", ["ß1", "ﬁ", "Ｐ1"])
+def test_non_ascii_code_rejected_instead_of_silently_changed(admin_client, code):
+    r = create(admin_client, code)
+    assert (r.status_code, r.json()) == (422, {"detail": "plant_code_invalid"})
+    assert admin_client.get("/api/admin/plants").json() == []
+
+
+@pytest.mark.parametrize("name", ["a\x00b", "a\x07b", "ligne\nsuivante"])
+def test_control_characters_in_name_rejected_not_500(admin_client, name):
+    r = create(admin_client, "P1", name)
+    assert (r.status_code, r.json()) == (422, {"detail": "invalid_request"})
+    plant_id = create(admin_client, "P2", "Centrale 2").json()["id"]
+    r = admin_client.patch(f"/api/admin/plants/{plant_id}", json={"name": name})
+    assert (r.status_code, r.json()) == (422, {"detail": "invalid_request"})
+
+
 def test_blank_name_rejected(admin_client):
     r = create(admin_client, "P1", "   ")
     assert (r.status_code, r.json()) == (422, {"detail": "invalid_request"})

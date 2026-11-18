@@ -102,6 +102,41 @@ it("deactivates and reactivates a plant", async () => {
   expect(patches).toEqual([{ active: false }, { active: true }]);
 });
 
+it("a failed row action says which site failed, and the error is cleared by the next action", async () => {
+  plantsApi([P1]);
+  server.use(
+    http.patch("*/api/admin/plants/:id", () => HttpResponse.json({ detail: "plant_not_found" }, { status: 404 })),
+  );
+  const { user } = renderApp("/admin/plants");
+  await screen.findByText("Centrale 1");
+  await user.click(within(row("P1")).getByRole("button", { name: "Désactiver" }));
+  expect(await screen.findByText("Site P1 : Site introuvable")).toBeInTheDocument();
+
+  // Opening and closing a dialog must not make the old error look like a new failure.
+  await user.click(screen.getByRole("button", { name: "Nouveau site" }));
+  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Annuler" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(screen.queryByText("Site P1 : Site introuvable")).toBeNull();
+});
+
+it("the clicked row button shows it is busy and cannot be clicked twice", async () => {
+  plantsApi([P1]);
+  let calls = 0;
+  server.use(
+    http.patch("*/api/admin/plants/:id", () => {
+      calls += 1;
+      return new Promise<never>(() => {}); // request still running
+    }),
+  );
+  const { user } = renderApp("/admin/plants");
+  await screen.findByText("Centrale 1");
+  const button = within(row("P1")).getByRole("button", { name: "Désactiver" });
+  await user.click(button);
+  await waitFor(() => expect(button).toBeDisabled());
+  await user.click(button);
+  expect(calls).toBe(1);
+});
+
 it("the dialog can be closed with a labelled close button", async () => {
   plantsApi([P1]);
   const { user } = renderApp("/admin/plants");

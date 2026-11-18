@@ -10,14 +10,16 @@ from sqlalchemy.orm import Session
 from oualimp.modules.identity.models import Plant
 from oualimp.modules.identity.service import IdentityError
 
-PLANT_CODE = re.compile(r"[A-Z0-9]{1,6}")
+PLANT_CODE = re.compile(r"[A-Za-z0-9]{1,6}")
 
 
 def normalize_plant_code(raw: str) -> str:
-    code = raw.strip().upper()
-    if not PLANT_CODE.fullmatch(code):
+    """Validate before upper-casing: Unicode case mapping can change the text (ß → SS),
+    and the code is permanent (it appears in every Delivery Note number)."""
+    code = raw.strip()
+    if not code.isascii() or not PLANT_CODE.fullmatch(code):
         raise IdentityError("plant_code_invalid")
-    return code
+    return code.upper()
 
 
 def list_plants(db: Session) -> list[Plant]:

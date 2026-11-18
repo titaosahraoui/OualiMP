@@ -66,6 +66,7 @@
     "rename": "Renommer",
     "deactivate": "Désactiver",
     "reactivate": "Réactiver",
-    "empty": "Aucun site pour l'instant"
+    "empty": "Aucun site pour l'instant",
+    "rowError": "Site {{code}} : {{message}}"
   }
 }
