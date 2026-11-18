@@ -1,0 +1,22 @@
+name: oualimp-dev
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: oualimp
+      POSTGRES_PASSWORD: oualimp
+      POSTGRES_DB: oualimp
+    ports:
+      - "55432:5432"  # 55432 on the host: avoids clashing with locally installed PostgreSQL servers (5432-5434)
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U oualimp -d oualimp"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  pgdata:

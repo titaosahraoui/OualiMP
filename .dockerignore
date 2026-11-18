@@ -1,0 +1,10 @@
+**/node_modules
+**/.venv
+**/dist
+**/__pycache__
+**/.pytest_cache
+.git
+.claude
+.superpowers
+Brain
+infrastructure/docker/.env

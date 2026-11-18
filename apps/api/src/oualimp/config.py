@@ -1,0 +1,40 @@
+from functools import lru_cache
+
+from pydantic import model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy import URL
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="OUALIMP_", env_file=".env", extra="ignore")
+
+    database_url: str = "postgresql+psycopg://oualimp:oualimp@localhost:55432/oualimp"
+    test_database_url: str = "postgresql+psycopg://oualimp:oualimp@localhost:55432/oualimp_test"
+    session_idle_minutes: int = 30
+    cookie_secure: bool = False
+
+    # Production passes the connection as parts so any password character is safe
+    # (pasting a password into a URL breaks on '@', '%', '/', ...).
+    db_host: str | None = None
+    db_port: int = 5432
+    db_user: str = "oualimp"
+    db_password: str | None = None
+    db_name: str = "oualimp"
+
+    @model_validator(mode="after")
+    def build_database_url_from_parts(self) -> "Settings":
+        if self.db_host and self.db_password is not None:
+            self.database_url = URL.create(
+                "postgresql+psycopg",
+                username=self.db_user,
+                password=self.db_password,
+                host=self.db_host,
+                port=self.db_port,
+                database=self.db_name,
+            ).render_as_string(hide_password=False)
+        return self
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

@@ -1,0 +1,15 @@
+# dependencies / builds
+node_modules/
+dist/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# local env
+.env
+!.env.example
+
+# agent tooling (worktrees, plan ledgers)
+.claude/
+.superpowers/
