@@ -42,6 +42,31 @@
     "invalid_request": "Requête invalide, vérifiez les champs",
     "forbidden_role": "Vous n'avez pas accès à cette page",
     "network": "Serveur injoignable, vérifiez la connexion",
-    "unknown": "Une erreur inattendue s'est produite"
+    "unknown": "Une erreur inattendue s'est produite",
+    "plant_code_taken": "Ce code de site existe déjà",
+    "plant_code_invalid": "Code invalide : 1 à 6 lettres majuscules ou chiffres",
+    "plant_code_immutable": "Le code d'un site ne peut pas être modifié",
+    "plant_not_found": "Site introuvable"
+  },
+  "common": {
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "close": "Fermer"
+  },
+  "plants": {
+    "new": "Nouveau site",
+    "newTitle": "Nouveau site",
+    "renameTitle": "Renommer le site {{code}}",
+    "code": "Code",
+    "codeHelp": "1 à 6 lettres majuscules ou chiffres, non modifiable ensuite",
+    "name": "Nom",
+    "status": "Statut",
+    "active": "Actif",
+    "inactive": "Inactif",
+    "rename": "Renommer",
+    "deactivate": "Désactiver",
+    "reactivate": "Réactiver",
+    "empty": "Aucun site pour l'instant",
+    "rowError": "Site {{code}} : {{message}}"
   }
 }

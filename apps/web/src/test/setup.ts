@@ -19,6 +19,13 @@ Object.defineProperty(window, "matchMedia", {
   }),
 });
 
+// Mantine's ScrollArea uses ResizeObserver, which jsdom lacks.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterEach(() => {
   cleanup();

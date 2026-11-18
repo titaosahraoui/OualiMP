@@ -1,12 +1,14 @@
 import uuid
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from oualimp.modules.identity.models import Role
 from oualimp.modules.identity.passwords import MAX_PASSWORD_LENGTH
 
-# No control characters (PostgreSQL rejects NUL; none belong in a username).
-USERNAME_PATTERN = r"^[^\x00-\x1f\x7f]+$"
+# Free text that people type and that ends up in tables and printed documents:
+# no control characters (PostgreSQL rejects NUL; tabs/newlines/bells break layouts).
+SAFE_TEXT = r"^[^\x00-\x1f\x7f]+$"
+USERNAME_PATTERN = SAFE_TEXT
 
 
 class LoginIn(BaseModel):
@@ -18,6 +20,25 @@ class PlantOut(BaseModel):
     id: uuid.UUID
     code: str
     name: str
+
+
+class PlantAdminOut(PlantOut):
+    active: bool
+
+
+class PlantCreateIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    code: str = Field(max_length=32)
+    name: str = Field(min_length=1, max_length=120, pattern=SAFE_TEXT)
+
+
+class PlantUpdateIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    name: str | None = Field(default=None, min_length=1, max_length=120, pattern=SAFE_TEXT)
+    active: bool | None = None
+    code: str | None = Field(default=None, description="Not changeable; present only to give a clear error.")
 
 
 class MeOut(BaseModel):

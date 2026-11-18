@@ -4,6 +4,41 @@
  */
 
 export interface paths {
+    "/api/admin/plants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Plants */
+        get: operations["list_plants_api_admin_plants_get"];
+        put?: never;
+        /** Create Plant */
+        post: operations["create_plant_api_admin_plants_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/plants/{plant_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Plant */
+        patch: operations["update_plant_api_admin_plants__plant_id__patch"];
+        trace?: never;
+    };
     "/api/auth/login": {
         parameters: {
             query?: never;
@@ -103,6 +138,27 @@ export interface components {
             /** Username */
             username: string;
         };
+        /** PlantAdminOut */
+        PlantAdminOut: {
+            /** Active */
+            active: boolean;
+            /** Code */
+            code: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** PlantCreateIn */
+        PlantCreateIn: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+        };
         /** PlantOut */
         PlantOut: {
             /** Code */
@@ -114,6 +170,18 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+        };
+        /** PlantUpdateIn */
+        PlantUpdateIn: {
+            /** Active */
+            active?: boolean | null;
+            /**
+             * Code
+             * @description Not changeable; present only to give a clear error.
+             */
+            code?: string | null;
+            /** Name */
+            name?: string | null;
         };
         /**
          * Role
@@ -142,6 +210,104 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    list_plants_api_admin_plants_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlantAdminOut"][];
+                };
+            };
+        };
+    };
+    create_plant_api_admin_plants_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlantCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlantAdminOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_plant_api_admin_plants__plant_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlantUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlantAdminOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     login_api_auth_login_post: {
         parameters: {
             query?: never;

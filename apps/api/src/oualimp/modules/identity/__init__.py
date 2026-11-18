@@ -1,7 +1,8 @@
 """Identity: users, roles, Plants and sessions. Public interface of the module."""
 
+from oualimp.modules.identity.api_admin import router as admin_router
 from oualimp.modules.identity.api_auth import router as auth_router
-from oualimp.modules.identity.deps import CurrentUser, get_current_user
+from oualimp.modules.identity.deps import CurrentUser, get_current_user, require_roles
 from oualimp.modules.identity.models import Plant, Role, User
 from oualimp.modules.identity.passwords import (
     MAX_PASSWORD_LENGTH,
@@ -22,7 +23,9 @@ __all__ = [
     "Role",
     "User",
     "UserSession",
+    "admin_router",
     "auth_router",
+    "require_roles",
     "get_current_user",
     "hash_password",
     "normalize_username",
