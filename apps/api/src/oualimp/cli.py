@@ -9,7 +9,7 @@ from contextlib import AbstractContextManager
 from sqlalchemy.orm import Session
 
 from oualimp.db import get_sessionmaker
-from oualimp.modules.audit import count_events, verify_chain
+from oualimp.modules.audit import count_events, head, verify_chain
 from oualimp.modules.identity import MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, IdentityError, create_admin
 
 MESSAGES = {
@@ -49,6 +49,10 @@ def main(
                 print(f"error: audit trail altered at event {broken}", file=sys.stderr)
                 return 1
             print(f"{count_events(db)} events, chain intact")
+            if (h := head(db)) is not None:
+                # Record this outside the database (e.g. with each backup) and compare later:
+                # it is what reveals newest events being removed or the tail being rewritten.
+                print(f"head: #{h[0]} {h[1]}")
         return 0
 
     password = args.password if args.password is not None else _read_password()

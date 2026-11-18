@@ -35,7 +35,7 @@ class AuditPage(BaseModel):
 @router.get("")
 def audit_events(
     limit: int = Query(50, ge=1, le=MAX_PAGE),
-    before: int | None = Query(None, ge=1, description="Return events older than this seq (cursor)"),
+    before: int | None = Query(None, ge=1, le=2**63 - 1, description="Return events older than this seq (cursor)"),
     db: Session = Depends(get_db),
 ) -> AuditPage:
     events, next_before = list_events(db, limit=limit, before=before)

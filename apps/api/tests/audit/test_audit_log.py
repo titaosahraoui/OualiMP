@@ -2,11 +2,13 @@
 
 import uuid
 from contextlib import nullcontext
+from decimal import Decimal
 
 import pytest
 from conftest import login, make_test_client, make_user
 from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError
+from sqlalchemy.orm import Session
 
 from oualimp.cli import main as cli
 from oualimp.modules.audit import AuditEvent, record_event, verify_chain
@@ -63,10 +65,35 @@ def test_chain_verifies_and_detects_tampering(db):
     assert verify_chain(db) == second.seq
 
 
-def test_cli_audit_verify(db, capsys):
+def test_chain_verifies_whatever_the_database_time_zone(db):
     record(db, 2)
+    db.execute(text("set local time zone 'Africa/Algiers'"))
+    db.expire_all()
+    assert verify_chain(db) is None
+
+
+def test_cli_audit_verify_prints_head_to_record_elsewhere(db, capsys):
+    record(db, 2)
+    head = db.scalars(select(AuditEvent).order_by(AuditEvent.seq.desc())).first()
     assert cli(["audit-verify"], session_factory=lambda: nullcontext(db)) == 0
-    assert "2 events, chain intact" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "2 events, chain intact" in out
+    assert f"head: #{head.seq} {head.hash}" in out
+
+
+@pytest.mark.parametrize("bad", [{"amount": 1.5}, {"amount": Decimal("12.50")}, {"n": [1e16]}])
+def test_record_event_refuses_values_that_would_not_hash_stably(db, bad):
+    with pytest.raises(TypeError, match="audit data"):
+        record_event(db, actor_id=None, actor_name=None, action="x.y", entity_type="x", entity_id=None, data=bad)
+
+
+def test_record_event_requires_read_committed(engine):
+    """Under REPEATABLE READ the 'last hash' read predates the lock wait and could fork the chain."""
+    with Session(engine) as s:
+        s.connection(execution_options={"isolation_level": "REPEATABLE READ"})
+        with pytest.raises(RuntimeError, match="READ COMMITTED"):
+            record_event(s, actor_id=None, actor_name=None, action="x.y", entity_type="x", entity_id=None, data={})
+        s.rollback()
 
 
 # --- browsing -------------------------------------------------------------------------------
@@ -101,6 +128,11 @@ def test_default_page_size_is_50(admin_client, db):
 @pytest.mark.parametrize("limit", [0, 201])
 def test_limit_out_of_range(admin_client, limit):
     r = admin_client.get("/api/admin/audit", params={"limit": limit})
+    assert (r.status_code, r.json()) == (422, {"detail": "invalid_request"})
+
+
+def test_cursor_beyond_bigint_is_rejected_not_500(admin_client):
+    r = admin_client.get("/api/admin/audit", params={"before": 2**63})
     assert (r.status_code, r.json()) == (422, {"detail": "invalid_request"})
 
 
