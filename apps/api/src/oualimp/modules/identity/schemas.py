@@ -1,6 +1,7 @@
 import uuid
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from oualimp.modules.identity.models import Role
 from oualimp.modules.identity.passwords import MAX_PASSWORD_LENGTH
@@ -9,6 +10,9 @@ from oualimp.modules.identity.passwords import MAX_PASSWORD_LENGTH
 # no control characters (PostgreSQL rejects NUL; tabs/newlines/bells break layouts).
 SAFE_TEXT = r"^[^\x00-\x1f\x7f]+$"
 USERNAME_PATTERN = SAFE_TEXT
+
+# Text with surrounding spaces removed. Use per field; never on passwords.
+Trimmed = Annotated[str, StringConstraints(strip_whitespace=True)]
 
 
 class LoginIn(BaseModel):
@@ -39,6 +43,35 @@ class PlantUpdateIn(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=120, pattern=SAFE_TEXT)
     active: bool | None = None
     code: str | None = Field(default=None, description="Not changeable; present only to give a clear error.")
+
+
+class UserOut(BaseModel):
+    id: uuid.UUID
+    username: str
+    full_name: str
+    role: Role
+    active: bool
+    plants: list[PlantOut]
+
+
+class UserCreateIn(BaseModel):
+    # No str_strip_whitespace here: it would also trim the password, which must be stored as typed.
+    username: str = Field(max_length=200)  # normalised and checked by the service (username_invalid)
+    full_name: Trimmed = Field(min_length=1, max_length=120, pattern=SAFE_TEXT)
+    password: str = Field(max_length=10_000)  # length rules checked by the service
+    role: Role
+    plant_ids: list[uuid.UUID] = []
+
+
+class UserUpdateIn(BaseModel):
+    full_name: Trimmed | None = Field(default=None, min_length=1, max_length=120, pattern=SAFE_TEXT)
+    role: Role | None = None
+    plant_ids: list[uuid.UUID] | None = None
+    active: bool | None = None
+
+
+class PasswordResetIn(BaseModel):
+    password: str = Field(max_length=10_000)
 
 
 class MeOut(BaseModel):

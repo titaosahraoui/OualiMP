@@ -1,3 +1,4 @@
+import re
 from datetime import timedelta
 
 from fastapi import HTTPException
@@ -21,8 +22,26 @@ LOCK_DURATION = timedelta(minutes=15)
 _DUMMY_HASH = hash_password("dummy-password-for-timing")
 
 
+USERNAME_RULE = re.compile(r"[a-z0-9][a-z0-9._-]{1,63}")
+
+
 def normalize_username(raw: str) -> str:
     return raw.strip().lower()
+
+
+def validate_username(raw: str) -> str:
+    """Normalised username for a new account; 2–64 chars of a-z 0-9 . _ - (no lookalike Unicode)."""
+    name = normalize_username(raw)
+    if not name.isascii() or not USERNAME_RULE.fullmatch(name):
+        raise IdentityError("username_invalid")
+    return name
+
+
+def check_password(password: str) -> None:
+    if len(password) < MIN_PASSWORD_LENGTH:
+        raise IdentityError("password_too_short")
+    if len(password) > MAX_PASSWORD_LENGTH:
+        raise IdentityError("password_too_long")
 
 
 class IdentityError(Exception):
@@ -35,13 +54,8 @@ class IdentityError(Exception):
 
 def create_admin(db: Session, *, username: str, full_name: str, password: str) -> User:
     """Create an Admin (used by the CLI to bootstrap the first account). Does not commit."""
-    if len(password) < MIN_PASSWORD_LENGTH:
-        raise IdentityError("password_too_short")
-    if len(password) > MAX_PASSWORD_LENGTH:
-        raise IdentityError("password_too_long")
-    name = normalize_username(username)
-    if not name:
-        raise IdentityError("username_required")
+    check_password(password)
+    name = validate_username(username)
     if db.scalar(select(User.id).where(User.username == name)) is not None:
         raise IdentityError("username_taken")
     user = User(username=name, full_name=full_name.strip(), password_hash=hash_password(password), role=Role.ADMIN)

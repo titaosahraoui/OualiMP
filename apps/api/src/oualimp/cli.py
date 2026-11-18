@@ -13,7 +13,7 @@ from oualimp.modules.identity import MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, I
 
 MESSAGES = {
     "username_taken": "error: a user with this username already exists",
-    "username_required": "error: username is required",
+    "username_invalid": "error: username must be 2-64 characters: a-z, 0-9, dot, underscore, hyphen",
     "password_too_short": f"error: password must be at least {MIN_PASSWORD_LENGTH} characters",
     "password_too_long": f"error: password must be at most {MAX_PASSWORD_LENGTH} characters",
 }
