@@ -23,6 +23,8 @@ interface AuthState {
   loading: boolean;
   /** True when a signed-in user was sent back to login because their session ended. */
   expired: boolean;
+  /** Id of the user whose session last ended here; only they are sent back to where they were. */
+  lastUserId: string | null;
   login(username: string, password: string): Promise<void>;
   logout(): Promise<void>;
 }
@@ -54,6 +56,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signedIn = useRef(false);
   signedIn.current = Boolean(me.data);
+  const lastUserId = useRef<string | null>(null);
+  if (me.data) lastUserId.current = me.data.id;
 
   useEffect(() => {
     const onSessionLost = () => {
@@ -84,7 +88,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [queryClient]);
 
   const value = useMemo<AuthState>(
-    () => ({ user: me.data ?? null, loading: me.isPending, expired, login, logout }),
+    () => ({
+      user: me.data ?? null,
+      loading: me.isPending,
+      expired,
+      lastUserId: lastUserId.current,
+      login,
+      logout,
+    }),
     [me.data, me.isPending, expired, login, logout],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

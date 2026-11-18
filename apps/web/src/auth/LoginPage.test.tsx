@@ -2,7 +2,7 @@ import { screen } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 
 import { renderApp } from "../test/render";
-import { ADMIN, server } from "../test/server";
+import { ADMIN, CASHIER, server } from "../test/server";
 
 async function submit(user: ReturnType<typeof renderApp>["user"], username = "admin", password = "password123") {
   await user.type(await screen.findByLabelText("Nom d'utilisateur"), username);
@@ -51,6 +51,48 @@ it("logs in and lands on the home page", async () => {
   await submit(user);
   expect(await screen.findByText("Bienvenue, Admin Dev")).toBeInTheDocument();
   expect(window.location.pathname).toBe("/");
+});
+
+/** A server where `who` is the logged-in user (null = nobody); login switches to `next`. */
+function sessionServer(start: typeof ADMIN | null, next: typeof ADMIN) {
+  let who: typeof ADMIN | null = start;
+  server.use(
+    http.get("*/api/auth/me", () =>
+      who ? HttpResponse.json(who) : HttpResponse.json({ detail: "not_authenticated" }, { status: 401 }),
+    ),
+    http.post("*/api/auth/logout", () => {
+      who = null;
+      return new HttpResponse(null, { status: 204 });
+    }),
+    http.post("*/api/auth/login", () => {
+      who = next;
+      return HttpResponse.json(next);
+    }),
+    http.get("*/api/admin/plants", () => HttpResponse.json([])),
+  );
+}
+
+it("after logout, the next person lands on the home page, not the previous user's page", async () => {
+  sessionServer(ADMIN, CASHIER);
+  const { user } = renderApp("/admin/plants");
+  await user.click(await screen.findByRole("button", { name: "Se déconnecter" }));
+  await submit(user, "ali");
+  expect(await screen.findByText("Bienvenue, Ali Caissier")).toBeInTheDocument();
+  expect(window.location.pathname).toBe("/");
+  expect(screen.queryByText("Vous n'avez pas accès à cette page")).toBeNull();
+});
+
+it("the same user signing back in returns to the page they were on", async () => {
+  sessionServer(ADMIN, ADMIN);
+  const { user } = renderApp("/admin/plants");
+  await screen.findByRole("heading", { name: "Sites" });
+  server.use(http.get("*/api/admin/plants", () => HttpResponse.json({ detail: "session_expired" }, { status: 401 })));
+  await user.click(screen.getByRole("button", { name: "Actualiser" }));
+  await screen.findByText("Session expirée, reconnectez-vous");
+  server.use(http.get("*/api/admin/plants", () => HttpResponse.json([])));
+  await submit(user);
+  expect(await screen.findByRole("heading", { name: "Sites" })).toBeInTheDocument();
+  expect(window.location.pathname).toBe("/admin/plants");
 });
 
 it("the login button is disabled until both fields are filled", async () => {

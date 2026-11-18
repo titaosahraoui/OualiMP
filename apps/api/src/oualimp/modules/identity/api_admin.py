@@ -6,15 +6,30 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from oualimp.db import get_db
-from oualimp.modules.identity import plants
+from oualimp.modules.identity import plants, users
 from oualimp.modules.identity.deps import require_roles
-from oualimp.modules.identity.models import Plant, Role
-from oualimp.modules.identity.schemas import PlantAdminOut, PlantCreateIn, PlantUpdateIn
+from oualimp.modules.identity.models import Plant, Role, User
+from oualimp.modules.identity.schemas import (
+    PasswordResetIn,
+    PlantAdminOut,
+    PlantCreateIn,
+    PlantOut,
+    PlantUpdateIn,
+    UserCreateIn,
+    UserOut,
+    UserUpdateIn,
+)
 from oualimp.modules.identity.service import IdentityError
 
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(require_roles(Role.ADMIN))])
 
-STATUS = {"plant_not_found": 404, "plant_code_taken": 409}
+STATUS = {
+    "plant_not_found": 404,
+    "user_not_found": 404,
+    "plant_code_taken": 409,
+    "username_taken": 409,
+    "last_admin": 409,
+}
 
 
 def http_error(e: IdentityError) -> HTTPException:
@@ -50,3 +65,57 @@ def update_plant(plant_id: uuid.UUID, body: PlantUpdateIn, db: Session = Depends
         raise http_error(e) from None
     db.commit()
     return plant_out(plant)
+
+
+def user_out(u: User) -> UserOut:
+    return UserOut(
+        id=u.id,
+        username=u.username,
+        full_name=u.full_name,
+        role=u.role,
+        active=u.active,
+        plants=[PlantOut(id=p.id, code=p.code, name=p.name) for p in u.plants],
+    )
+
+
+@router.get("/users")
+def list_users(db: Session = Depends(get_db)) -> list[UserOut]:
+    return [user_out(u) for u in users.list_users(db)]
+
+
+@router.post("/users", status_code=201, responses={409: {}, 422: {}})
+def create_user(body: UserCreateIn, db: Session = Depends(get_db)) -> UserOut:
+    try:
+        user = users.create_user(
+            db,
+            username=body.username,
+            full_name=body.full_name,
+            password=body.password,
+            role=body.role,
+            plant_ids=body.plant_ids,
+        )
+    except IdentityError as e:
+        raise http_error(e) from None
+    db.commit()
+    return user_out(user)
+
+
+@router.patch("/users/{user_id}", responses={404: {}, 409: {}, 422: {}})
+def update_user(user_id: uuid.UUID, body: UserUpdateIn, db: Session = Depends(get_db)) -> UserOut:
+    try:
+        user = users.update_user(
+            db, user_id, full_name=body.full_name, role=body.role, plant_ids=body.plant_ids, active=body.active
+        )
+    except IdentityError as e:
+        raise http_error(e) from None
+    db.commit()
+    return user_out(user)
+
+
+@router.post("/users/{user_id}/reset-password", status_code=204, responses={404: {}, 422: {}})
+def reset_password(user_id: uuid.UUID, body: PasswordResetIn, db: Session = Depends(get_db)) -> None:
+    try:
+        users.reset_password(db, user_id, body.password)
+    except IdentityError as e:
+        raise http_error(e) from None
+    db.commit()

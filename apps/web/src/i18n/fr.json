@@ -46,7 +46,15 @@
     "plant_code_taken": "Ce code de site existe déjà",
     "plant_code_invalid": "Code invalide : 1 à 6 lettres majuscules ou chiffres",
     "plant_code_immutable": "Le code d'un site ne peut pas être modifié",
-    "plant_not_found": "Site introuvable"
+    "plant_not_found": "Site introuvable",
+    "username_taken": "Ce nom d'utilisateur est déjà pris",
+    "username_invalid": "Nom d'utilisateur invalide : 2 à 64 caractères (lettres, chiffres, point, tiret, tiret bas)",
+    "plant_required": "Choisissez au moins un site",
+    "plant_invalid": "Site inconnu ou désactivé",
+    "password_too_short": "Le mot de passe doit contenir au moins 8 caractères",
+    "password_too_long": "Le mot de passe doit contenir au plus 256 caractères",
+    "last_admin": "Impossible : il doit rester au moins un administrateur actif",
+    "user_not_found": "Utilisateur introuvable"
   },
   "common": {
     "save": "Enregistrer",
@@ -68,5 +76,26 @@
     "reactivate": "Réactiver",
     "empty": "Aucun site pour l'instant",
     "rowError": "Site {{code}} : {{message}}"
+  },
+  "users": {
+    "new": "Nouvel utilisateur",
+    "newTitle": "Nouvel utilisateur",
+    "editTitle": "Modifier {{username}}",
+    "username": "Nom d'utilisateur",
+    "usernameHelp": "2 à 64 caractères : lettres, chiffres, point, tiret, tiret bas. Non modifiable ensuite",
+    "fullName": "Nom complet",
+    "password": "Mot de passe",
+    "passwordHelp": "8 caractères minimum",
+    "role": "Rôle",
+    "plants": "Sites",
+    "allPlants": "Tous les sites",
+    "adminAllPlants": "Un administrateur a accès à tous les sites",
+    "activeAccount": "Compte actif",
+    "edit": "Modifier",
+    "resetPassword": "Mot de passe",
+    "resetTitle": "Réinitialiser le mot de passe de {{username}}",
+    "resetWarning": "Les sessions ouvertes de {{username}} seront fermées.",
+    "newPassword": "Nouveau mot de passe",
+    "resetDone": "Mot de passe de {{username}} réinitialisé"
   }
 }

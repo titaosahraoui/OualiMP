@@ -8,16 +8,21 @@ import { useAuth } from "./AuthProvider";
 
 export function LoginPage() {
   const { t } = useTranslation();
-  const { user, login, expired } = useAuth();
+  const { user, login, expired, lastUserId } = useAuth();
   const location = useLocation();
+  // Captured when the login page opens: whose session ended on this screen.
+  const [previousUserId] = useState(lastUserId);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   if (user) {
-    const from = (location.state as { from?: string } | null)?.from ?? "/";
-    return <Navigate to={from} replace />;
+    // Only the same person goes back to where they were; anyone else starts at home
+    // (on a shared plant PC the previous page may be one this user cannot open).
+    const from = (location.state as { from?: string } | null)?.from;
+    const target = from && (previousUserId === null || previousUserId === user.id) ? from : "/";
+    return <Navigate to={target} replace />;
   }
 
   async function onSubmit(e: FormEvent) {
