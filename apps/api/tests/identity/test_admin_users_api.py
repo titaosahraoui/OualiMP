@@ -1,3 +1,5 @@
+import uuid
+
 import pytest
 from conftest import DEFAULT_PASSWORD, login, make_test_client, make_user
 
@@ -105,6 +107,15 @@ def test_password_is_stored_exactly_as_typed_including_spaces(admin_client, othe
     assert login(other_client, "ahmed", " pass word ").status_code == 200
     admin_client.post(f"/api/admin/users/{uid}/reset-password", json={"password": "  nouveau1  "})
     assert login(other_client, "ahmed", "  nouveau1  ").status_code == 200
+
+
+def test_oversized_plant_list_is_rejected_not_500(admin_client, plant):
+    many = [str(uuid.uuid4()) for _ in range(70_000)]
+    r = new_user(admin_client, plant, plant_ids=many)
+    assert (r.status_code, r.json()) == (422, {"detail": "invalid_request"})
+    uid = new_user(admin_client, plant).json()["id"]
+    r = admin_client.patch(f"/api/admin/users/{uid}", json={"plant_ids": many})
+    assert (r.status_code, r.json()) == (422, {"detail": "invalid_request"})
 
 
 def test_full_name_rejects_control_characters(admin_client, plant):

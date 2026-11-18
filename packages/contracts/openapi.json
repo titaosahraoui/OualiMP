@@ -236,6 +236,7 @@
               "format": "uuid",
               "type": "string"
             },
+            "maxItems": 100,
             "title": "Plant Ids",
             "type": "array"
           },
@@ -332,6 +333,7 @@
                   "format": "uuid",
                   "type": "string"
                 },
+                "maxItems": 100,
                 "type": "array"
               },
               {

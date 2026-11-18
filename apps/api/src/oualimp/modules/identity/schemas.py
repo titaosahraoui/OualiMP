@@ -10,6 +10,7 @@ from oualimp.modules.identity.passwords import MAX_PASSWORD_LENGTH
 # no control characters (PostgreSQL rejects NUL; tabs/newlines/bells break layouts).
 SAFE_TEXT = r"^[^\x00-\x1f\x7f]+$"
 USERNAME_PATTERN = SAFE_TEXT
+MAX_PLANTS_PER_USER = 100  # far above the company's Plant count; keeps queries bounded
 
 # Text with surrounding spaces removed. Use per field; never on passwords.
 Trimmed = Annotated[str, StringConstraints(strip_whitespace=True)]
@@ -60,13 +61,13 @@ class UserCreateIn(BaseModel):
     full_name: Trimmed = Field(min_length=1, max_length=120, pattern=SAFE_TEXT)
     password: str = Field(max_length=10_000)  # length rules checked by the service
     role: Role
-    plant_ids: list[uuid.UUID] = []
+    plant_ids: list[uuid.UUID] = Field(default=[], max_length=MAX_PLANTS_PER_USER)
 
 
 class UserUpdateIn(BaseModel):
     full_name: Trimmed | None = Field(default=None, min_length=1, max_length=120, pattern=SAFE_TEXT)
     role: Role | None = None
-    plant_ids: list[uuid.UUID] | None = None
+    plant_ids: list[uuid.UUID] | None = Field(default=None, max_length=MAX_PLANTS_PER_USER)
     active: bool | None = None
 
 
