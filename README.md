@@ -12,7 +12,7 @@ Architecture: [docs/architecture/overview.md](docs/architecture/overview.md) · 
 ## Development
 
 ```bash
-pnpm dev:db          # PostgreSQL 16 on localhost:5433 (databases: oualimp, oualimp_test)
+pnpm dev:db          # PostgreSQL 16 on localhost:55432 (databases: oualimp, oualimp_test)
 pnpm install         # web + contracts dependencies
 
 cd apps/api
@@ -31,4 +31,4 @@ pnpm --filter web test   # web tests
 pnpm gen:contracts       # regenerate TypeScript API types after changing the API
 ```
 
-The dev database listens on **5433** so it does not clash with a locally installed PostgreSQL on 5432.
+The dev database listens on **55432** so it does not clash with locally installed PostgreSQL servers (5432–5434).
