@@ -35,6 +35,18 @@ def test_create_admin_refuses_short_password(db, capsys):
     assert db.scalar(select(User)) is None
 
 
+def test_create_admin_refuses_password_longer_than_login_accepts(db, capsys):
+    code = run(db, "create-admin", "--username", "admin", "--full-name", "A", "--password", "x" * 257)
+    assert code == 1
+    assert "at most 256" in capsys.readouterr().err
+    assert db.scalar(select(User)) is None
+
+
+def test_create_admin_accepts_the_longest_password_login_accepts(db, client):
+    assert run(db, "create-admin", "--username", "admin", "--full-name", "A", "--password", "x" * 256) == 0
+    assert client.post("/api/auth/login", json={"username": "admin", "password": "x" * 256}).status_code == 200
+
+
 def test_create_admin_prompts_for_password_when_not_given(db, monkeypatch):
     answers = iter(["password123", "password123"])
     monkeypatch.setattr("getpass.getpass", lambda prompt="": next(answers))

@@ -5,7 +5,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from oualimp.modules.identity.models import Role, User
-from oualimp.modules.identity.passwords import MIN_PASSWORD_LENGTH, hash_password, verify_password
+from oualimp.modules.identity.passwords import (
+    MAX_PASSWORD_LENGTH,
+    MIN_PASSWORD_LENGTH,
+    hash_password,
+    verify_password,
+)
 from oualimp.modules.identity.sessions import now
 
 MAX_FAILED_LOGINS = 5
@@ -32,6 +37,8 @@ def create_admin(db: Session, *, username: str, full_name: str, password: str) -
     """Create an Admin (used by the CLI to bootstrap the first account). Does not commit."""
     if len(password) < MIN_PASSWORD_LENGTH:
         raise IdentityError("password_too_short")
+    if len(password) > MAX_PASSWORD_LENGTH:
+        raise IdentityError("password_too_long")
     name = normalize_username(username)
     if not name:
         raise IdentityError("username_required")
@@ -45,7 +52,9 @@ def create_admin(db: Session, *, username: str, full_name: str, password: str) -
 
 def authenticate(db: Session, username: str, password: str) -> User:
     """Return the active user for these credentials, or raise 401 invalid_credentials / 423 account_locked."""
-    user = db.scalar(select(User).where(User.username == normalize_username(username)))
+    # Row lock: parallel attempts for the same username are serialised, so no failure is lost
+    # and the lockout cannot be bypassed by guessing in parallel. Released on commit/rollback.
+    user = db.scalar(select(User).where(User.username == normalize_username(username)).with_for_update())
     if user is None:
         verify_password(password, _DUMMY_HASH)
         raise HTTPException(401, "invalid_credentials")

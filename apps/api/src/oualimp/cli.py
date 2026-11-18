@@ -9,12 +9,13 @@ from contextlib import AbstractContextManager
 from sqlalchemy.orm import Session
 
 from oualimp.db import get_sessionmaker
-from oualimp.modules.identity import MIN_PASSWORD_LENGTH, IdentityError, create_admin
+from oualimp.modules.identity import MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, IdentityError, create_admin
 
 MESSAGES = {
     "username_taken": "error: a user with this username already exists",
     "username_required": "error: username is required",
     "password_too_short": f"error: password must be at least {MIN_PASSWORD_LENGTH} characters",
+    "password_too_long": f"error: password must be at most {MAX_PASSWORD_LENGTH} characters",
 }
 
 

@@ -1,9 +1,18 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 
 import type { components } from "@oualimp/contracts";
 
-import { api, SESSION_EXPIRED_EVENT } from "../api/client";
+import { api, SESSION_LOST_EVENT } from "../api/client";
 import { ApiError, errorCode } from "../api/errors";
 
 export type Me = components["schemas"]["MeOut"];
@@ -12,7 +21,7 @@ export type Role = Me["role"];
 interface AuthState {
   user: Me | null;
   loading: boolean;
-  /** True when the user was sent back to login because their session expired. */
+  /** True when a signed-in user was sent back to login because their session ended. */
   expired: boolean;
   login(username: string, password: string): Promise<void>;
   logout(): Promise<void>;
@@ -20,6 +29,12 @@ interface AuthState {
 
 const AuthContext = createContext<AuthState | null>(null);
 const ME_KEY = ["auth", "me"];
+
+/** Ends the local session: no user, and no cached data left for the next person on this PC. */
+function dropSession(queryClient: QueryClient) {
+  queryClient.setQueryData(ME_KEY, null);
+  queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== ME_KEY[0] });
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
@@ -37,19 +52,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     staleTime: Infinity,
   });
 
+  const signedIn = useRef(false);
+  signedIn.current = Boolean(me.data);
+
   useEffect(() => {
-    const onExpired = () => {
-      setExpired(true);
-      queryClient.setQueryData(ME_KEY, null);
+    const onSessionLost = () => {
+      if (signedIn.current) setExpired(true);
+      dropSession(queryClient);
     };
-    window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
-    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
+    window.addEventListener(SESSION_LOST_EVENT, onSessionLost);
+    return () => window.removeEventListener(SESSION_LOST_EVENT, onSessionLost);
   }, [queryClient]);
 
   const login = useCallback(
     async (username: string, password: string) => {
       const { data, error } = await api.POST("/api/auth/login", { body: { username, password } });
       if (!data) throw new ApiError(errorCode(error));
+      dropSession(queryClient);
       setExpired(false);
       queryClient.setQueryData(ME_KEY, data);
     },
@@ -57,10 +76,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const logout = useCallback(async () => {
-    await api.POST("/api/auth/logout");
-    queryClient.setQueryData(ME_KEY, null);
-    // Drop every other cached response so the next user never sees this user's data.
-    queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== ME_KEY[0] });
+    try {
+      await api.POST("/api/auth/logout");
+    } finally {
+      dropSession(queryClient);
+    }
   }, [queryClient]);
 
   const value = useMemo<AuthState>(

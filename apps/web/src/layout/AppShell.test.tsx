@@ -40,6 +40,41 @@ it("logout returns to the login page", async () => {
   expect(window.location.pathname).toBe("/login");
 });
 
+it("a session lost as not_authenticated (cookie gone at 12 h, logout in another tab) also returns to login", async () => {
+  mockMe(ADMIN);
+  const { user } = renderApp("/");
+  await screen.findByText("Bienvenue, Admin Dev");
+  const gone = () => HttpResponse.json({ detail: "not_authenticated" }, { status: 401 });
+  server.use(http.get("*/api/auth/me", gone), http.get("*/api/health", gone));
+  await user.click(screen.getByRole("button", { name: "Actualiser" }));
+  expect(await screen.findByText("Session expirée, reconnectez-vous")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Se connecter" })).toBeInTheDocument();
+});
+
+it("after a session expires, the next login does not show the previous session's cached data", async () => {
+  mockMe(ADMIN);
+  const { user } = renderApp("/");
+  expect(await screen.findByText("API : en ligne")).toBeInTheDocument();
+
+  const expired = () => HttpResponse.json({ detail: "session_expired" }, { status: 401 });
+  server.use(http.get("*/api/auth/me", expired), http.get("*/api/health", expired));
+  await user.click(screen.getByRole("button", { name: "Actualiser" }));
+  await screen.findByRole("button", { name: "Se connecter" });
+
+  // Next person logs in; their data has not arrived yet (request pending).
+  server.use(
+    http.post("*/api/auth/login", () => HttpResponse.json(CASHIER)),
+    http.get("*/api/auth/me", () => HttpResponse.json(CASHIER)),
+    http.get("*/api/health", () => new Promise<never>(() => {})),
+  );
+  await user.type(screen.getByLabelText("Nom d'utilisateur"), "ali");
+  await user.type(screen.getByLabelText("Mot de passe"), "password123");
+  await user.click(screen.getByRole("button", { name: "Se connecter" }));
+  expect(await screen.findByText("Bienvenue, Ali Caissier")).toBeInTheDocument();
+  expect(screen.getByText("API : vérification…")).toBeInTheDocument();
+  expect(screen.queryByText("API : en ligne")).toBeNull();
+});
+
 it("an expired session sends the user back to login with a message", async () => {
   mockMe(ADMIN);
   const { user } = renderApp("/");

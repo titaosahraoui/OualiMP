@@ -130,6 +130,11 @@ def test_user_disabled_after_login_loses_session(client, db):
     assert client.get("/api/auth/me").json() == {"detail": "session_expired"}
 
 
+def test_control_characters_in_username_are_rejected_not_500(client):
+    r = client.post("/api/auth/login", json={"username": "ad\u0000min", "password": "password123"})
+    assert (r.status_code, r.json()) == (422, {"detail": "invalid_request"})
+
+
 def test_malformed_login_body_returns_error_code(client):
     r = client.post("/api/auth/login", json={"username": "admin"})
     assert (r.status_code, r.json()) == (422, {"detail": "invalid_request"})
