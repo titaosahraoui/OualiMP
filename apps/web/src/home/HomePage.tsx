@@ -1,8 +1,9 @@
-import { Badge, Container, Stack, Title } from "@mantine/core";
+import { Badge, Stack, Text } from "@mantine/core";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 import { api } from "../api/client";
+import { useAuth } from "../auth/AuthProvider";
 
 function useApiHealth() {
   return useQuery({
@@ -18,19 +19,18 @@ function useApiHealth() {
 
 export function HomePage() {
   const { t } = useTranslation();
+  const { user } = useAuth();
   const health = useApiHealth();
 
   const status = health.isPending ? "checking" : health.isSuccess ? "online" : "unreachable";
   const color = { checking: "gray", online: "green", unreachable: "red" }[status];
 
   return (
-    <Container size="sm" py="xl">
-      <Stack gap="md">
-        <Title order={1}>{t("app.name")}</Title>
-        <Badge color={color} size="lg" variant="light">
-          {t(`health.${status}`)}
-        </Badge>
-      </Stack>
-    </Container>
+    <Stack gap="md" align="flex-start">
+      <Text size="xl">{t("shell.welcome", { name: user?.full_name ?? "" })}</Text>
+      <Badge color={color} size="lg" variant="light">
+        {t(`health.${status}`)}
+      </Badge>
+    </Stack>
   );
 }
