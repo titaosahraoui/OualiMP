@@ -3,7 +3,10 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from oualimp.config import Settings, get_settings
-from oualimp.modules.identity import admin_router, auth_router
+from fastapi import Depends
+
+from oualimp.modules.audit import audit_router
+from oualimp.modules.identity import Role, admin_router, auth_router, require_roles
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -23,5 +26,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     api.include_router(auth_router)
     api.include_router(admin_router)
+    # audit has no dependency on identity, so its admin-only guard is applied here.
+    api.include_router(audit_router, prefix="/admin", dependencies=[Depends(require_roles(Role.ADMIN))])
     app.include_router(api)
     return app

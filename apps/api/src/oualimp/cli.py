@@ -9,6 +9,7 @@ from contextlib import AbstractContextManager
 from sqlalchemy.orm import Session
 
 from oualimp.db import get_sessionmaker
+from oualimp.modules.audit import count_events, verify_chain
 from oualimp.modules.identity import MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, IdentityError, create_admin
 
 MESSAGES = {
@@ -37,13 +38,23 @@ def main(
     create.add_argument("--username", required=True)
     create.add_argument("--full-name", required=True)
     create.add_argument("--password", help="omit to be prompted (recommended: keeps it out of shell history)")
+    commands.add_parser("audit-verify", help="check that the audit trail has not been altered")
     args = parser.parse_args(argv)
+    factory = session_factory or get_sessionmaker()
+
+    if args.command == "audit-verify":
+        with factory() as db:
+            broken = verify_chain(db)
+            if broken is not None:
+                print(f"error: audit trail altered at event {broken}", file=sys.stderr)
+                return 1
+            print(f"{count_events(db)} events, chain intact")
+        return 0
 
     password = args.password if args.password is not None else _read_password()
     if password is None:
         return 1
 
-    factory = session_factory or get_sessionmaker()
     with factory() as db:
         try:
             user = create_admin(db, username=args.username, full_name=args.full_name, password=password)

@@ -7,6 +7,8 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from oualimp.modules.identity.auditing import audit, changes
+from oualimp.modules.identity.deps import CurrentUser
 from oualimp.modules.identity.models import Plant, Role, User
 from oualimp.modules.identity.passwords import hash_password
 from oualimp.modules.identity.service import IdentityError, check_password, validate_username
@@ -40,8 +42,19 @@ def _plants_for(
     return plants
 
 
+def _snapshot(u: User) -> dict[str, object]:
+    return {"full_name": u.full_name, "role": u.role.value, "plants": [p.code for p in u.plants], "active": u.active}
+
+
 def create_user(
-    db: Session, *, username: str, full_name: str, password: str, role: Role, plant_ids: Sequence[uuid.UUID]
+    db: Session,
+    *,
+    username: str,
+    full_name: str,
+    password: str,
+    role: Role,
+    plant_ids: Sequence[uuid.UUID],
+    actor: CurrentUser | None,
 ) -> User:
     name = validate_username(username)
     check_password(password)
@@ -55,14 +68,31 @@ def create_user(
             db.flush()
     except IntegrityError:
         raise IdentityError("username_taken") from None
+    snap = _snapshot(user)
+    audit(db, actor, "user.created", "user", user.id,
+          {"username": user.username, "full_name": snap["full_name"], "role": snap["role"], "plants": snap["plants"]})
     return user
 
 
-def _ensure_another_active_admin(db: Session, user: User) -> None:
-    # Lock every active Admin row so two Admins demoting each other at once cannot both succeed.
-    admins = db.scalars(select(User).where(User.role == Role.ADMIN, User.active.is_(True)).with_for_update())
-    if not any(a.id != user.id for a in admins):
-        raise IdentityError("last_admin")
+def _load_for_access_change(db: Session, user_id: uuid.UUID) -> User:
+    """Lock every active Admin row (ordered by id, so concurrent requests never deadlock), then lock
+    and re-read the target. Decisions about the last Admin are then made on current, locked data:
+    two requests demoting/disabling/promoting at once are serialised and cannot leave zero Admins."""
+    db.execute(
+        select(User.id).where(User.role == Role.ADMIN, User.active.is_(True)).order_by(User.id).with_for_update()
+    )
+    user = db.scalar(
+        select(User).where(User.id == user_id).with_for_update().execution_options(populate_existing=True)
+    )
+    if user is None:
+        raise IdentityError("user_not_found")
+    return user
+
+
+def _another_active_admin_exists(db: Session, user: User) -> bool:
+    return db.scalar(
+        select(User.id).where(User.role == Role.ADMIN, User.active.is_(True), User.id != user.id).limit(1)
+    ) is not None
 
 
 def update_user(
@@ -73,19 +103,22 @@ def update_user(
     role: Role | None = None,
     plant_ids: Sequence[uuid.UUID] | None = None,
     active: bool | None = None,
+    actor: CurrentUser | None,
 ) -> User:
-    user = _get(db, user_id)
+    touches_access = role is not None or active is not None
+    user = _load_for_access_change(db, user_id) if touches_access else _get(db, user_id)
     new_role = role if role is not None else user.role
     new_active = active if active is not None else user.active
 
     was_active_admin = user.role is Role.ADMIN and user.active
-    if was_active_admin and (new_role is not Role.ADMIN or not new_active):
-        _ensure_another_active_admin(db, user)
+    if was_active_admin and (new_role is not Role.ADMIN or not new_active) and not _another_active_admin_exists(db, user):
+        raise IdentityError("last_admin")
 
     current = {p.id for p in user.plants}
     wanted = plant_ids if plant_ids is not None else list(current)
     plants = _plants_for(db, new_role, wanted, already_assigned=current)
 
+    before = _snapshot(user)
     access_changed = new_role is not user.role or new_active != user.active or {p.id for p in plants} != current
     if full_name is not None:
         user.full_name = full_name
@@ -93,10 +126,12 @@ def update_user(
     db.flush()
     if access_changed:
         revoke_user_sessions(db, user.id)
+    if diff := changes(before, _snapshot(user)):
+        audit(db, actor, "user.updated", "user", user.id, {"username": user.username, "changes": diff})
     return user
 
 
-def reset_password(db: Session, user_id: uuid.UUID, password: str) -> None:
+def reset_password(db: Session, user_id: uuid.UUID, password: str, *, actor: CurrentUser | None) -> None:
     check_password(password)
     user = _get(db, user_id)
     user.password_hash = hash_password(password)
@@ -104,3 +139,4 @@ def reset_password(db: Session, user_id: uuid.UUID, password: str) -> None:
     user.locked_until = None
     db.flush()
     revoke_user_sessions(db, user.id)
+    audit(db, actor, "user.password_reset", "user", user.id, {"username": user.username})
