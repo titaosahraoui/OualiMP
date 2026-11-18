@@ -7,6 +7,7 @@ import type { components } from "@oualimp/contracts";
 
 import { api } from "../api/client";
 import { ApiError, errorCode, errorMessage } from "../api/errors";
+import { formatDzd, formatPct } from "../format";
 
 type Event = components["schemas"]["AuditEventOut"];
 type Change = { from: unknown; to: unknown };
@@ -21,10 +22,13 @@ const DATE = new Intl.DateTimeFormat("fr-FR", {
 });
 
 /** Fields shown in details, in display order; identifying fields (code, username) are shown as the item. */
-const DETAIL_FIELDS = ["name", "full_name", "role", "plants", "active"];
+const DETAIL_FIELDS = ["name", "full_name", "role", "plants", "active", "credit_limit_max", "discount_max_pct"];
 
 function formatValue(t: TFunction, field: string, value: unknown): string {
+  if (value === null || value === undefined) return field.endsWith("_max") || field.endsWith("_pct") ? t("ceilings.unlimited") : "—";
   if (field === "role" && typeof value === "string") return t(`roles.${value}`, { defaultValue: value });
+  if (field === "credit_limit_max") return formatDzd(value as string);
+  if (field === "discount_max_pct") return formatPct(value as string);
   if (field === "active") return value ? t("plants.active") : t("plants.inactive");
   if (Array.isArray(value)) return value.length ? value.join(", ") : "—";
   return String(value ?? "—");
@@ -34,6 +38,9 @@ function itemLabel(t: TFunction, e: Event): string {
   const d = e.data as Record<string, unknown>;
   if (e.entity_type === "plant") return t("audit.item.plant", { code: d.code });
   if (e.entity_type === "user") return t("audit.item.user", { username: d.username });
+  if (e.entity_type === "role_ceiling") {
+    return t("audit.item.role_ceiling", { role: t(`roles.${String(d.role)}`, { defaultValue: String(d.role) }) });
+  }
   return e.entity_type;
 }
 

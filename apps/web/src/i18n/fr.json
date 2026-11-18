@@ -109,21 +109,36 @@
     "item": {
       "header": "Élément",
       "plant": "Site {{code}}",
-      "user": "Utilisateur {{username}}"
+      "user": "Utilisateur {{username}}",
+      "role_ceiling": "Plafonds {{role}}"
     },
     "action": {
       "plant.created": "Site créé",
       "plant.updated": "Site modifié",
       "user.created": "Utilisateur créé",
       "user.updated": "Utilisateur modifié",
-      "user.password_reset": "Mot de passe réinitialisé"
+      "user.password_reset": "Mot de passe réinitialisé",
+      "role_ceiling.updated": "Plafond modifié"
     },
     "field": {
       "name": "Nom",
       "full_name": "Nom complet",
       "role": "Rôle",
       "plants": "Sites",
-      "active": "Statut"
+      "active": "Statut",
+      "credit_limit_max": "Plafond de crédit",
+      "discount_max_pct": "Remise max"
     }
+  },
+  "ceilings": {
+    "intro": "Montant maximal de Plafond de crédit qu'un rôle peut accorder à un client, et remise maximale qu'il peut consentir sur une commande.",
+    "credit": "Plafond de crédit",
+    "discount": "Remise max",
+    "unlimited": "Illimité",
+    "editTitle": "Plafonds — {{role}}",
+    "creditLabel": "Plafond de crédit (DA)",
+    "creditHelp": "Montant maximal que ce rôle peut accorder, ex. 150 000",
+    "discountLabel": "Remise maximale (%)",
+    "discountHelp": "Entre 0 et 100, ex. 5,5"
   }
 }
