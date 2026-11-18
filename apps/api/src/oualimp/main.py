@@ -3,7 +3,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from oualimp.config import Settings, get_settings
-from oualimp.modules.identity import auth_router
+from oualimp.modules.identity import admin_router, auth_router
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -22,5 +22,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"status": "ok"}
 
     api.include_router(auth_router)
+    api.include_router(admin_router)
     app.include_router(api)
     return app

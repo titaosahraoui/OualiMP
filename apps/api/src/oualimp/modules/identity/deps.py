@@ -1,4 +1,5 @@
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import timedelta
 
@@ -45,3 +46,15 @@ def get_current_user(request: Request, db: Session = Depends(get_db)) -> Current
         role=user.role,
         plant_ids=frozenset(p.id for p in user.plants),
     )
+
+
+def require_roles(*roles: Role) -> Callable[..., CurrentUser]:
+    """Dependency allowing only these roles (Admin always passes); 403 forbidden_role otherwise."""
+    allowed = set(roles) | {Role.ADMIN}
+
+    def check(current: CurrentUser = Depends(get_current_user)) -> CurrentUser:
+        if current.role not in allowed:
+            raise HTTPException(403, "forbidden_role")
+        return current
+
+    return check
