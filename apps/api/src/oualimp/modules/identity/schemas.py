@@ -1,4 +1,5 @@
 import uuid
+from decimal import Decimal
 from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
@@ -73,6 +74,20 @@ class UserUpdateIn(BaseModel):
 
 class PasswordResetIn(BaseModel):
     password: str = Field(max_length=10_000)
+
+
+MAX_CREDIT_LIMIT = Decimal("999999999999.99")  # numeric(14,2)
+
+
+class RoleCeilingOut(BaseModel):
+    role: Role
+    credit_limit_max: Decimal | None  # DZD; None = unlimited (Admin)
+    discount_max_pct: Decimal | None  # 0–100; None = unlimited (Admin)
+
+
+class RoleCeilingIn(BaseModel):
+    credit_limit_max: Decimal = Field(ge=0, le=MAX_CREDIT_LIMIT, decimal_places=2)
+    discount_max_pct: Decimal = Field(ge=0, le=100, decimal_places=2)
 
 
 class MeOut(BaseModel):

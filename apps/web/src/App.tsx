@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from "react-router-dom";
 
 import { AuditPage } from "./admin/AuditPage";
+import { CeilingsPage } from "./admin/CeilingsPage";
 import { PlantsPage } from "./admin/PlantsPage";
 import { UsersPage } from "./admin/UsersPage";
 import { AuthProvider } from "./auth/AuthProvider";
@@ -49,6 +50,7 @@ export function App() {
                   <Route path="plants" element={<PlantsPage />} />
                   <Route path="users" element={<UsersPage />} />
                   <Route path="audit" element={<AuditPage />} />
+                  <Route path="ceilings" element={<CeilingsPage />} />
                   <Route path="*" element={<ComingSoon />} />
                 </Route>
               </Route>

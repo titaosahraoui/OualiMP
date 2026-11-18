@@ -11,5 +11,7 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
     globals: true,
+    // Form tests type character by character; under parallel jsdom load they can pass 5 s.
+    testTimeout: 15_000,
   },
 });

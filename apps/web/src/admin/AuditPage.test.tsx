@@ -75,6 +75,33 @@ it("shows changes as before → after in French, never raw codes", async () => {
   expect(within(row).getByText("Sites : P1 → P1, P2")).toBeInTheDocument();
 });
 
+it("shows ceiling changes with DZD amounts and percentages", async () => {
+  auditApi([
+    {
+      items: [
+        event(7, {
+          action: "role_ceiling.updated",
+          entity_type: "role_ceiling",
+          entity_id: null,
+          data: {
+            role: "manager",
+            changes: {
+              credit_limit_max: { from: "0.00", to: "500000.00" },
+              discount_max_pct: { from: "0.00", to: "10.50" },
+            },
+          },
+        }),
+      ],
+      next_before: null,
+    },
+  ]);
+  renderApp("/admin/audit");
+  const row = await screen.findByRole("row", { name: /Plafond modifié/ });
+  expect(within(row).getByText("Plafonds Responsable")).toBeInTheDocument();
+  expect(within(row).getByText(/^Plafond de crédit : 0,00\sDA → 500\s000,00\sDA$/)).toBeInTheDocument();
+  expect(within(row).getByText("Remise max : 0,00 % → 10,50 %")).toBeInTheDocument();
+});
+
 it("shows Système for actions done from the command line", async () => {
   auditApi([
     {

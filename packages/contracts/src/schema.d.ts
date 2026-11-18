@@ -56,6 +56,40 @@ export interface paths {
         patch: operations["update_plant_api_admin_plants__plant_id__patch"];
         trace?: never;
     };
+    "/api/admin/role-ceilings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Role Ceilings */
+        get: operations["list_role_ceilings_api_admin_role_ceilings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/role-ceilings/{role}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Role Ceiling */
+        put: operations["update_role_ceiling_api_admin_role_ceilings__role__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/users": {
         parameters: {
             query?: never;
@@ -291,6 +325,21 @@ export interface components {
          * @enum {string}
          */
         Role: "commercial_agent" | "cashier" | "gate_guard" | "manager" | "admin";
+        /** RoleCeilingIn */
+        RoleCeilingIn: {
+            /** Credit Limit Max */
+            credit_limit_max: number | string;
+            /** Discount Max Pct */
+            discount_max_pct: number | string;
+        };
+        /** RoleCeilingOut */
+        RoleCeilingOut: {
+            /** Credit Limit Max */
+            credit_limit_max: string | null;
+            /** Discount Max Pct */
+            discount_max_pct: string | null;
+            role: components["schemas"]["Role"];
+        };
         /** UserCreateIn */
         UserCreateIn: {
             /** Full Name */
@@ -476,6 +525,59 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_role_ceilings_api_admin_role_ceilings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleCeilingOut"][];
+                };
+            };
+        };
+    };
+    update_role_ceiling_api_admin_role_ceilings__role__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role: components["schemas"]["Role"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleCeilingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleCeilingOut"];
+                };
             };
             /** @description Unprocessable Content */
             422: {
