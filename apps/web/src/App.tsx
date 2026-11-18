@@ -16,7 +16,7 @@ import { LoginPage } from "./auth/LoginPage";
 import { RequireAuth } from "./auth/RequireAuth";
 import { CustomerPage } from "./customers/CustomerPage";
 import { CustomersPage } from "./customers/CustomersPage";
-import { HomePage }from "./home/HomePage";
+import { HomePage } from "./home/HomePage";
 import { AppShell } from "./layout/AppShell";
 
 function ComingSoon() {

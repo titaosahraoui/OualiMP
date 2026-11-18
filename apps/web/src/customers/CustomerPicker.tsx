@@ -23,7 +23,7 @@ export function CustomerPicker({
   const [text, setText] = useState("");
   const [selected, setSelected] = useState<Customer | null>(null);
   const [q] = useDebouncedValue(text.trim(), 250);
-  const found = useCustomerSearch(q, q.length >= 2);
+  const found = useCustomerSearch(q, { enabled: q.length >= 2 });
 
   // Keep the chosen Customer in the options so its label survives a new search.
   const customers = new Map<string, Customer>();

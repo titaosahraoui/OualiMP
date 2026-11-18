@@ -16,13 +16,15 @@ export function errorText(error: unknown, translate: (code: string) => string): 
 }
 
 /** Customers matching `q` (name, company, phone or NIF); an empty `q` lists the first ones. */
-export function useCustomerSearch(q: string, enabled = true) {
+export function useCustomerSearch(q: string, { includeInactive = false, enabled = true } = {}) {
   return useQuery({
-    queryKey: [...CUSTOMERS_KEY, "search", q],
+    queryKey: [...CUSTOMERS_KEY, "search", q, includeInactive],
     enabled,
     retry: false,
     queryFn: async () => {
-      const { data, error } = await api.GET("/api/customers", { params: { query: { q } } });
+      const { data, error } = await api.GET("/api/customers", {
+        params: { query: { q, include_inactive: includeInactive } },
+      });
       if (!data) throw new ApiError(errorCode(error));
       return data;
     },

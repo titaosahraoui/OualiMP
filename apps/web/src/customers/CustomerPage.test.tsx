@@ -1,10 +1,10 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 
 import type { components } from "@oualimp/contracts";
 
 import { renderApp } from "../test/render";
-import { AGENT, CASHIER, mockMe, server, type Me } from "../test/server";
+import { AGENT, CASHIER, MANAGER, mockMe, server, type Me } from "../test/server";
 
 type Customer = components["schemas"]["CustomerOut"];
 type Account = components["schemas"]["AccountOut"];
@@ -106,6 +106,31 @@ it("a cashier has no 'Modifier la limite' button but can edit the customer", asy
   await screen.findByText("Dette");
   expect(screen.queryByRole("button", { name: "Modifier la limite" })).toBeNull();
   expect(screen.getByRole("button", { name: "Modifier" })).toBeInTheDocument();
+});
+
+it("manager sees the Actif switch in edit and it sends active", async () => {
+  setup(MANAGER);
+  const patches: unknown[] = [];
+  server.use(
+    http.patch("*/api/customers/:id", async ({ request }) => {
+      patches.push(await request.json());
+      return HttpResponse.json({ ...CUSTOMER, active: false });
+    }),
+  );
+  const { user } = renderApp(`/customers/${CUSTOMER.id}`);
+  await user.click(await screen.findByRole("button", { name: "Modifier" }));
+  await user.click(screen.getByLabelText("Actif"));
+  await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+  await waitFor(() => expect(patches).toHaveLength(1));
+  expect(patches[0]).toMatchObject({ active: false });
+});
+
+it.each([AGENT, CASHIER])("$role has no Actif switch in edit", async (me) => {
+  setup(me);
+  const { user } = renderApp(`/customers/${CUSTOMER.id}`);
+  await user.click(await screen.findByRole("button", { name: "Modifier" }));
+  await screen.findByLabelText("Raison sociale");
+  expect(screen.queryByLabelText("Actif")).toBeNull();
 });
 
 it("loads older entries with 'Charger plus' using before", async () => {

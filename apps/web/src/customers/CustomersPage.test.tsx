@@ -42,6 +42,33 @@ it("searching customers queries the API with q and lists the match", async () =>
   expect(screen.getByText(/^100\s000,00\sDA$/)).toBeInTheDocument();
 });
 
+it("asks for inactive customers too and shows the Inactif badge", async () => {
+  const flags: (string | null)[] = [];
+  server.use(
+    http.get("*/api/customers", ({ request }) => {
+      flags.push(new URL(request.url).searchParams.get("include_inactive"));
+      return HttpResponse.json([{ ...BATIR, active: false }]);
+    }),
+  );
+  renderApp("/customers");
+  expect(await screen.findByText("Inactif")).toBeInTheDocument();
+  expect(flags).toContain("true");
+});
+
+it("does not query for a single character", async () => {
+  const queries: string[] = [];
+  server.use(
+    http.get("*/api/customers", ({ request }) => {
+      queries.push(new URL(request.url).searchParams.get("q") ?? "");
+      return HttpResponse.json([]);
+    }),
+  );
+  const { user } = renderApp("/customers");
+  await user.type(await screen.findByLabelText("Rechercher un client"), "b");
+  await new Promise((r) => setTimeout(r, 400));
+  expect(queries).not.toContain("b");
+});
+
 it("creating a business without company name shows the French server error", async () => {
   server.use(
     http.get("*/api/customers", () => HttpResponse.json([])),

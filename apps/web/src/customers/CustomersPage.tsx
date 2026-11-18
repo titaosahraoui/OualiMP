@@ -15,7 +15,7 @@ export function CustomersPage() {
   const [text, setText] = useState("");
   const [q] = useDebouncedValue(text.trim(), 250);
   const [creating, setCreating] = useState(false);
-  const customers = useCustomerSearch(q);
+  const customers = useCustomerSearch(q, { includeInactive: true, enabled: q.length === 0 || q.length >= 2 });
 
   return (
     <Stack>
