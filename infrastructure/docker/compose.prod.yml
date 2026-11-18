@@ -30,6 +30,7 @@ services:
       # Migrations run as the database owner; the application itself never does.
       OUALIMP_MIGRATION_DB_PASSWORD: ${POSTGRES_PASSWORD}
       OUALIMP_COOKIE_SECURE: "true"
+      OUALIMP_COMPANY_NAME: ${OUALIMP_COMPANY_NAME:-OualiMP}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
       interval: 5s
