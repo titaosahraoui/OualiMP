@@ -26,8 +26,3 @@ def audit(
         entity_id=entity_id,
         data=data,
     )
-
-
-def changes(before: dict[str, Any], after: dict[str, Any]) -> dict[str, dict[str, Any]]:
-    """Only the fields whose value changed, as {field: {"from": old, "to": new}}."""
-    return {k: {"from": before[k], "to": after[k]} for k in after if before[k] != after[k]}

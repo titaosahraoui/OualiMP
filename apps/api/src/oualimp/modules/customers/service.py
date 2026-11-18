@@ -9,7 +9,7 @@ from sqlalchemy import case, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from oualimp.modules.audit import record_event
+from oualimp.modules.audit import changes, record_event
 from oualimp.modules.customers.models import Customer, CustomerKind
 from oualimp.modules.customers.schemas import CustomerIn, CustomerPatch
 from oualimp.modules.identity import CurrentUser, Role, get_role_ceiling
@@ -36,11 +36,6 @@ def _audit(db: Session, actor: CurrentUser, action: str, customer: Customer, dat
         entity_id=customer.id,
         data=data,
     )
-
-
-def _changes(before: dict[str, Any], after: dict[str, Any]) -> dict[str, dict[str, Any]]:
-    """Only the fields whose value changed, as {field: {"from": old, "to": new}}."""
-    return {k: {"from": before[k], "to": after[k]} for k in after if before[k] != after[k]}
 
 
 def _normalise_phone(raw: str | None) -> str | None:
@@ -165,7 +160,7 @@ def update_customer(db: Session, customer_id: uuid.UUID, data: CustomerPatch, ac
     if data.active is not None:
         customer.active = data.active
     _flush_unique_nif(db, customer)
-    if diff := _changes(before, _snapshot(customer)):
+    if diff := changes(before, _snapshot(customer)):
         _audit(db, actor, "customer.updated", customer, {"display_name": customer.display_name, "changes": diff})
     return customer
 
