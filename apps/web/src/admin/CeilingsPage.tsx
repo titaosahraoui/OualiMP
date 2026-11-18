@@ -7,7 +7,7 @@ import type { components } from "@oualimp/contracts";
 
 import { api } from "../api/client";
 import { ApiError, errorCode, errorMessage } from "../api/errors";
-import { formatDzd, formatPct, parseDecimalInput } from "../format";
+import { formatDzd, formatPct, looksLikeGroupedThousands, parseDecimalInput } from "../format";
 
 type Ceiling = components["schemas"]["RoleCeilingOut"];
 const CEILINGS_KEY = ["admin", "role-ceilings"];
@@ -22,11 +22,20 @@ function CeilingForm({ ceiling, onClose }: { ceiling: Ceiling; onClose: () => vo
   const [credit, setCredit] = useState(ceiling.credit_limit_max ?? "");
   const [discount, setDiscount] = useState(ceiling.discount_max_pct ?? "");
 
+  const creditValue = parseDecimalInput(credit);
+  const discountValue = parseDecimalInput(discount);
+  const fieldError = (raw: string, value: string | null) =>
+    !raw.trim() || value !== null
+      ? undefined
+      : looksLikeGroupedThousands(raw)
+        ? t("ceilings.ambiguous")
+        : t("ceilings.invalidNumber");
+
   const save = useMutation({
     mutationFn: async () => {
       const { data, error } = await api.PUT("/api/admin/role-ceilings/{role}", {
         params: { path: { role: ceiling.role } },
-        body: { credit_limit_max: parseDecimalInput(credit), discount_max_pct: parseDecimalInput(discount) },
+        body: { credit_limit_max: creditValue ?? "", discount_max_pct: discountValue ?? "" },
       });
       if (!data) throw new ApiError(errorCode(error));
       return data;
@@ -61,21 +70,28 @@ function CeilingForm({ ceiling, onClose }: { ceiling: Ceiling; onClose: () => vo
             description={t("ceilings.creditHelp")}
             inputMode="decimal"
             value={credit}
+            error={fieldError(credit, creditValue)}
             onChange={(e) => setCredit(e.currentTarget.value)}
             data-autofocus
           />
+          {creditValue !== null && (
+            <Text size="sm" c="dimmed" mt={-8}>
+              = {formatDzd(creditValue)}
+            </Text>
+          )}
           <TextInput
             label={t("ceilings.discountLabel")}
             description={t("ceilings.discountHelp")}
             inputMode="decimal"
             value={discount}
+            error={fieldError(discount, discountValue)}
             onChange={(e) => setDiscount(e.currentTarget.value)}
           />
           <Group justify="flex-end">
             <Button variant="default" onClick={onClose}>
               {t("common.cancel")}
             </Button>
-            <Button type="submit" loading={save.isPending} disabled={!credit.trim() || !discount.trim()}>
+            <Button type="submit" loading={save.isPending} disabled={creditValue === null || discountValue === null}>
               {t("common.save")}
             </Button>
           </Group>

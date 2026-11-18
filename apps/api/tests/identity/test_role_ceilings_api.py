@@ -59,6 +59,13 @@ def test_unchanged_values_record_nothing(admin_client, db):
     assert db.scalar(select(AuditEvent).where(AuditEvent.action == "role_ceiling.updated")) is None
 
 
+@pytest.mark.parametrize("zero", ["-0", "-0.00", -0.0])
+def test_negative_zero_is_plain_zero_and_records_nothing(admin_client, db, zero):
+    r = put(admin_client, "cashier", zero, zero)
+    assert (r.status_code, r.json()["credit_limit_max"], r.json()["discount_max_pct"]) == (200, "0.00", "0.00")
+    assert db.scalar(select(AuditEvent).where(AuditEvent.action == "role_ceiling.updated")) is None
+
+
 def test_admin_row_is_fixed(admin_client):
     r = put(admin_client, "admin", "1", "1")
     assert (r.status_code, r.json()) == (422, {"detail": "admin_ceiling_fixed"})
@@ -66,7 +73,10 @@ def test_admin_row_is_fixed(admin_client):
 
 @pytest.mark.parametrize(
     ("credit", "discount"),
-    [("-1", "0"), ("0", "-0.5"), ("0", "100.01"), ("0.001", "0"), ("10000000000000", "0"), ("abc", "0"), (None, "0")],
+    [
+        ("-1", "0"), ("0", "-0.5"), ("0", "100.01"), ("0.001", "0"), ("10000000000000", "0"), ("abc", "0"),
+        (None, "0"), ("NaN", "0"), ("Infinity", "0"),
+    ],
 )
 def test_invalid_values_rejected(admin_client, credit, discount):
     r = put(admin_client, "manager", credit, discount)

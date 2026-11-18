@@ -76,6 +76,34 @@ it("edits a ceiling, accepting French number input", async () => {
   expect(within(row("Agent commercial")).getByText(/^150\s000,00\sDA$/)).toBeInTheDocument();
 });
 
+it("refuses '150.000' on the field instead of saving 150 DA", async () => {
+  const sent = ceilingsApi();
+  const { user } = renderApp("/admin/ceilings");
+  await screen.findByText("Caissier");
+  await user.click(within(row("Caissier")).getByRole("button", { name: "Modifier" }));
+  const dialog = await screen.findByRole("dialog");
+  const credit = within(dialog).getByLabelText("Plafond de crédit (DA)");
+  await user.clear(credit);
+  await user.type(credit, "150.000");
+  expect(
+    within(dialog).getByText("Montant ambigu : utilisez l'espace pour les milliers et la virgule pour les décimales (ex. 150 000,50)"),
+  ).toBeInTheDocument();
+  expect(within(dialog).getByRole("button", { name: "Enregistrer" })).toBeDisabled();
+  expect(sent).toEqual([]);
+});
+
+it("shows what will be saved before saving", async () => {
+  ceilingsApi();
+  const { user } = renderApp("/admin/ceilings");
+  await screen.findByText("Caissier");
+  await user.click(within(row("Caissier")).getByRole("button", { name: "Modifier" }));
+  const dialog = await screen.findByRole("dialog");
+  const credit = within(dialog).getByLabelText("Plafond de crédit (DA)");
+  await user.clear(credit);
+  await user.type(credit, "1 500 000,5");
+  expect(within(dialog).getByText(/^= 1\s500\s000,50\sDA$/)).toBeInTheDocument();
+});
+
 it("shows the French error when the server refuses the values", async () => {
   ceilingsApi();
   server.use(

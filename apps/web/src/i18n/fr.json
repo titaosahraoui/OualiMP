@@ -139,6 +139,8 @@
     "creditLabel": "Plafond de crédit (DA)",
     "creditHelp": "Montant maximal que ce rôle peut accorder, ex. 150 000",
     "discountLabel": "Remise maximale (%)",
-    "discountHelp": "Entre 0 et 100, ex. 5,5"
+    "discountHelp": "Entre 0 et 100, ex. 5,5",
+    "ambiguous": "Montant ambigu : utilisez l'espace pour les milliers et la virgule pour les décimales (ex. 150 000,50)",
+    "invalidNumber": "Nombre invalide (ex. 150 000,50)"
   }
 }

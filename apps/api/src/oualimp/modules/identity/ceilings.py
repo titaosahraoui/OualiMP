@@ -14,6 +14,11 @@ ROLE_ORDER = list(Role)
 CENTS = Decimal("0.01")
 
 
+def _cents(value: Decimal) -> Decimal:
+    """Exactly two decimals; `+ 0` turns a signed zero (-0.00) into 0.00 so it can't look like a change."""
+    return value.quantize(CENTS) + 0
+
+
 def _money(value: Decimal | None) -> str | None:
     """Audit stores money/percentages as fixed 2-decimal strings (ADR 0003)."""
     return None if value is None else f"{value:.2f}"
@@ -39,8 +44,8 @@ def update_ceiling(
         raise IdentityError("admin_ceiling_fixed")
     ceiling = db.scalar(select(RoleCeiling).where(RoleCeiling.role == role).with_for_update())
     before = {"credit_limit_max": _money(ceiling.credit_limit_max), "discount_max_pct": _money(ceiling.discount_max_pct)}
-    ceiling.credit_limit_max = credit_limit_max.quantize(CENTS)
-    ceiling.discount_max_pct = discount_max_pct.quantize(CENTS)
+    ceiling.credit_limit_max = _cents(credit_limit_max)
+    ceiling.discount_max_pct = _cents(discount_max_pct)
     db.flush()
     after = {"credit_limit_max": _money(ceiling.credit_limit_max), "discount_max_pct": _money(ceiling.discount_max_pct)}
     if diff := changes(before, after):
