@@ -58,3 +58,10 @@ def require_roles(*roles: Role) -> Callable[..., CurrentUser]:
         return current
 
     return check
+
+
+def ensure_plant_access(actor: CurrentUser, plant_id: uuid.UUID) -> None:
+    """Admin passes; everyone else must be assigned the Plant (403 plant_forbidden)."""
+    if actor.role is Role.ADMIN or plant_id in actor.plant_ids:
+        return
+    raise HTTPException(403, "plant_forbidden")
