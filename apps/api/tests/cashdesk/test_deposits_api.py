@@ -128,3 +128,13 @@ def test_deposit_just_after_algiers_midnight(db, customer, freezer):
     assert deposit(cashier_client, customer).json()["number"] == "RC-2027-000001"
     assert len(cashier_client.get("/api/deposits?day=2027-01-01").json()) == 1
     assert cashier_client.get("/api/deposits?day=2026-12-31").json() == []
+
+
+@pytest.mark.parametrize("method", ["cash", "card"])
+def test_cash_and_card_need_no_reference_or_bank(cashier_client, customer, method):
+    r = deposit(cashier_client, customer, method=method)
+    assert (r.status_code, r.json()["reference"], r.json()["bank"]) == (201, None, None)
+
+
+def test_guard_cannot_list_deposits(guard_client):
+    assert guard_client.get("/api/deposits").json() == {"detail": "forbidden_role"}
