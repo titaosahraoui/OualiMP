@@ -4,8 +4,8 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from oualimp.modules.identity.models import User
-from oualimp.modules.identity.passwords import hash_password, verify_password
+from oualimp.modules.identity.models import Role, User
+from oualimp.modules.identity.passwords import MIN_PASSWORD_LENGTH, hash_password, verify_password
 from oualimp.modules.identity.sessions import now
 
 MAX_FAILED_LOGINS = 5
@@ -18,6 +18,29 @@ _DUMMY_HASH = hash_password("dummy-password-for-timing")
 
 def normalize_username(raw: str) -> str:
     return raw.strip().lower()
+
+
+class IdentityError(Exception):
+    """A rule violation with a stable code (e.g. username_taken), mapped to HTTP by the API layer."""
+
+    def __init__(self, code: str) -> None:
+        super().__init__(code)
+        self.code = code
+
+
+def create_admin(db: Session, *, username: str, full_name: str, password: str) -> User:
+    """Create an Admin (used by the CLI to bootstrap the first account). Does not commit."""
+    if len(password) < MIN_PASSWORD_LENGTH:
+        raise IdentityError("password_too_short")
+    name = normalize_username(username)
+    if not name:
+        raise IdentityError("username_required")
+    if db.scalar(select(User.id).where(User.username == name)) is not None:
+        raise IdentityError("username_taken")
+    user = User(username=name, full_name=full_name.strip(), password_hash=hash_password(password), role=Role.ADMIN)
+    db.add(user)
+    db.flush()
+    return user
 
 
 def authenticate(db: Session, username: str, password: str) -> User:
