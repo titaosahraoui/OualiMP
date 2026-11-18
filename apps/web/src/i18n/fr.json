@@ -7,7 +7,41 @@
     "online": "API : en ligne",
     "unreachable": "API : injoignable"
   },
+  "login": {
+    "title": "Connexion",
+    "username": "Nom d'utilisateur",
+    "password": "Mot de passe",
+    "submit": "Se connecter"
+  },
+  "shell": {
+    "logout": "Se déconnecter",
+    "refresh": "Actualiser",
+    "welcome": "Bienvenue, {{name}}"
+  },
+  "nav": {
+    "plants": "Sites",
+    "users": "Utilisateurs",
+    "ceilings": "Plafonds",
+    "audit": "Journal"
+  },
+  "pages": {
+    "comingSoon": "Bientôt disponible"
+  },
+  "roles": {
+    "commercial_agent": "Agent commercial",
+    "cashier": "Caissier",
+    "gate_guard": "Agent de porte",
+    "manager": "Responsable",
+    "admin": "Administrateur"
+  },
   "errors": {
+    "invalid_credentials": "Nom d'utilisateur ou mot de passe incorrect",
+    "account_locked": "Compte bloqué pendant 15 minutes après 5 tentatives échouées",
+    "session_expired": "Session expirée, reconnectez-vous",
+    "not_authenticated": "Veuillez vous connecter",
+    "invalid_request": "Requête invalide, vérifiez les champs",
+    "forbidden_role": "Vous n'avez pas accès à cette page",
+    "network": "Serveur injoignable, vérifiez la connexion",
     "unknown": "Une erreur inattendue s'est produite"
   }
 }

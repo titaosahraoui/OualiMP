@@ -1,0 +1,75 @@
+from datetime import timedelta
+
+from fastapi import HTTPException
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from oualimp.modules.identity.models import Role, User
+from oualimp.modules.identity.passwords import (
+    MAX_PASSWORD_LENGTH,
+    MIN_PASSWORD_LENGTH,
+    hash_password,
+    verify_password,
+)
+from oualimp.modules.identity.sessions import now
+
+MAX_FAILED_LOGINS = 5
+LOCK_DURATION = timedelta(minutes=15)
+
+# Verifying against a real hash for unknown usernames keeps response time the same,
+# so timing does not reveal which usernames exist.
+_DUMMY_HASH = hash_password("dummy-password-for-timing")
+
+
+def normalize_username(raw: str) -> str:
+    return raw.strip().lower()
+
+
+class IdentityError(Exception):
+    """A rule violation with a stable code (e.g. username_taken), mapped to HTTP by the API layer."""
+
+    def __init__(self, code: str) -> None:
+        super().__init__(code)
+        self.code = code
+
+
+def create_admin(db: Session, *, username: str, full_name: str, password: str) -> User:
+    """Create an Admin (used by the CLI to bootstrap the first account). Does not commit."""
+    if len(password) < MIN_PASSWORD_LENGTH:
+        raise IdentityError("password_too_short")
+    if len(password) > MAX_PASSWORD_LENGTH:
+        raise IdentityError("password_too_long")
+    name = normalize_username(username)
+    if not name:
+        raise IdentityError("username_required")
+    if db.scalar(select(User.id).where(User.username == name)) is not None:
+        raise IdentityError("username_taken")
+    user = User(username=name, full_name=full_name.strip(), password_hash=hash_password(password), role=Role.ADMIN)
+    db.add(user)
+    db.flush()
+    return user
+
+
+def authenticate(db: Session, username: str, password: str) -> User:
+    """Return the active user for these credentials, or raise 401 invalid_credentials / 423 account_locked."""
+    # Row lock: parallel attempts for the same username are serialised, so no failure is lost
+    # and the lockout cannot be bypassed by guessing in parallel. Released on commit/rollback.
+    user = db.scalar(select(User).where(User.username == normalize_username(username)).with_for_update())
+    if user is None:
+        verify_password(password, _DUMMY_HASH)
+        raise HTTPException(401, "invalid_credentials")
+
+    if user.locked_until is not None and user.locked_until > now():
+        raise HTTPException(423, "account_locked")
+
+    if not verify_password(password, user.password_hash) or not user.active:
+        user.failed_logins += 1
+        if user.failed_logins >= MAX_FAILED_LOGINS:
+            user.failed_logins = 0
+            user.locked_until = now() + LOCK_DURATION
+        db.commit()
+        raise HTTPException(401, "invalid_credentials")
+
+    user.failed_logins = 0
+    user.locked_until = None
+    return user

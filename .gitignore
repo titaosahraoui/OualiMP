@@ -13,3 +13,5 @@ __pycache__/
 # agent tooling (worktrees, plan ledgers)
 .claude/
 .superpowers/
+.playwright-mcp/
+*.tsbuildinfo

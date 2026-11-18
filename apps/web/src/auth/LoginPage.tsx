@@ -1,0 +1,70 @@
+import { Alert, Button, Center, Paper, PasswordInput, Stack, TextInput, Title } from "@mantine/core";
+import { useState, type FormEvent } from "react";
+import { useTranslation } from "react-i18next";
+import { Navigate, useLocation } from "react-router-dom";
+
+import { ApiError, errorMessage } from "../api/errors";
+import { useAuth } from "./AuthProvider";
+
+export function LoginPage() {
+  const { t } = useTranslation();
+  const { user, login, expired } = useAuth();
+  const location = useLocation();
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  if (user) {
+    const from = (location.state as { from?: string } | null)?.from ?? "/";
+    return <Navigate to={from} replace />;
+  }
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setSubmitting(true);
+    try {
+      await login(username, password);
+    } catch (err) {
+      setError(errorMessage(err instanceof ApiError ? err.code : "network"));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  const notice = error ?? (expired ? t("errors.session_expired") : null);
+
+  return (
+    <Center mih="100vh" p="md">
+      <Paper withBorder shadow="sm" p="xl" w="100%" maw={380}>
+        <form onSubmit={onSubmit}>
+          <Stack>
+            <Title order={2}>{t("login.title")}</Title>
+            {notice && (
+              <Alert color={error ? "red" : "yellow"} role="alert">
+                {notice}
+              </Alert>
+            )}
+            <TextInput
+              label={t("login.username")}
+              autoComplete="username"
+              autoFocus
+              value={username}
+              onChange={(e) => setUsername(e.currentTarget.value)}
+            />
+            <PasswordInput
+              label={t("login.password")}
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.currentTarget.value)}
+            />
+            <Button type="submit" loading={submitting} disabled={!username.trim() || !password}>
+              {t("login.submit")}
+            </Button>
+          </Stack>
+        </form>
+      </Paper>
+    </Center>
+  );
+}

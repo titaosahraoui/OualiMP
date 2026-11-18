@@ -3,6 +3,7 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import create_engine, pool
 
+import oualimp.all_models  # noqa: F401  (populates Base.metadata)
 from oualimp.config import get_settings
 from oualimp.db import Base
 
