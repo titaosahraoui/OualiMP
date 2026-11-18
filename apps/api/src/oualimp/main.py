@@ -6,6 +6,7 @@ from oualimp.config import Settings, get_settings
 from fastapi import Depends
 
 from oualimp.modules.audit import audit_router
+from oualimp.modules.customers import router as customers_router
 from oualimp.modules.identity import Role, admin_router, auth_router, require_roles
 
 
@@ -26,6 +27,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     api.include_router(auth_router)
     api.include_router(admin_router)
+    api.include_router(customers_router)
     # audit has no dependency on identity, so its admin-only guard is applied here.
     api.include_router(audit_router, prefix="/admin", dependencies=[Depends(require_roles(Role.ADMIN))])
     app.include_router(api)

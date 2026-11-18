@@ -1,17 +1,18 @@
 import pathlib
 from collections.abc import Iterator, Sequence
+from decimal import Decimal
 
 import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, create_engine, make_url, text
+from sqlalchemy import Engine, create_engine, make_url, select, text
 from sqlalchemy.orm import Session
 
 from oualimp.config import Settings, get_settings
 from oualimp.db import get_db
 from oualimp.main import create_app
-from oualimp.modules.identity import Plant, Role, User, hash_password
+from oualimp.modules.identity import Plant, Role, RoleCeiling, User, hash_password
 
 API_ROOT = pathlib.Path(__file__).parents[1]
 
@@ -94,3 +95,67 @@ def make_user(
 
 def login(client: TestClient, username: str, password: str = DEFAULT_PASSWORD):
     return client.post("/api/auth/login", json={"username": username, "password": password})
+
+
+# --- shared helpers for API tests of business modules -----------------------------------------
+
+
+def client_as(db: Session, role: Role, username: str | None = None) -> TestClient:
+    """A logged-in client for a new user with `role` (non-admins get the shared Plant 'P1').
+
+    Several clients may share one `db`: each has its own cookie jar."""
+    username = username or role.value
+    plants: list[Plant] = []
+    if role is not Role.ADMIN:
+        plant = db.scalar(select(Plant).where(Plant.code == "P1"))
+        if plant is None:
+            plant = Plant(code="P1", name="Centrale 1")
+            db.add(plant)
+            db.flush()
+        plants = [plant]
+    make_user(db, username=username, role=role, plants=plants)
+    c = make_test_client(db)
+    assert login(c, username).status_code == 200
+    return c
+
+
+@pytest.fixture
+def agent_client(db: Session) -> TestClient:
+    return client_as(db, Role.COMMERCIAL_AGENT)
+
+
+@pytest.fixture
+def cashier_client(db: Session) -> TestClient:
+    return client_as(db, Role.CASHIER)
+
+
+@pytest.fixture
+def manager_client(db: Session) -> TestClient:
+    return client_as(db, Role.MANAGER)
+
+
+@pytest.fixture
+def guard_client(db: Session) -> TestClient:
+    return client_as(db, Role.GATE_GUARD)
+
+
+@pytest.fixture
+def admin_client(db: Session) -> TestClient:
+    return client_as(db, Role.ADMIN)
+
+
+@pytest.fixture
+def customer(db: Session):
+    from oualimp.modules.customers import Customer, CustomerKind
+
+    c = Customer(kind=CustomerKind.INDIVIDUAL, name="Ali Benali")
+    db.add(c)
+    db.flush()
+    db.refresh(c)
+    return c
+
+
+def set_ceiling(db: Session, role: Role, credit_limit_max: str) -> None:
+    ceiling = db.get(RoleCeiling, role)
+    ceiling.credit_limit_max = Decimal(credit_limit_max)
+    db.flush()
