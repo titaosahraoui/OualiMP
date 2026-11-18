@@ -1,36 +1,17 @@
-import re
 import uuid
 from datetime import datetime
-from typing import Annotated
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, StringConstraints
+from pydantic import BaseModel, ConfigDict
 
 from oualimp.modules.customers.models import CustomerKind
 from oualimp.money import Money
+from oualimp.text import optional_text
 
-CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f]")
-
-
-def _clean(value: str | None) -> str | None:
-    """Trimmed (by the type) and empty -> None; control characters are refused."""
-    if value is None or value == "":
-        return None
-    if CONTROL_CHARS.search(value):
-        raise ValueError("control characters")
-    return value
-
-
-def _text(max_length: int):
-    return Annotated[
-        str | None, StringConstraints(strip_whitespace=True, max_length=max_length), AfterValidator(_clean)
-    ]
-
-
-Name = _text(120)
-CompanyName = _text(160)
-Phone = _text(40)  # normalised and checked by the service (phone_invalid)
-Nif = _text(60)  # normalised and checked by the service (nif_invalid)
-Rc = _text(32)
+Name = optional_text(120)
+CompanyName = optional_text(160)
+Phone = optional_text(40)  # normalised and checked by the service (phone_invalid)
+Nif = optional_text(60)  # normalised and checked by the service (nif_invalid)
+Rc = optional_text(32)
 
 
 class CustomerIn(BaseModel):

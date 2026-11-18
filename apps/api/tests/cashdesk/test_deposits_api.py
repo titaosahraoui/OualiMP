@@ -1,0 +1,130 @@
+import pytest
+from conftest import client_as
+
+from oualimp.modules.identity import Role
+
+
+def deposit(c, customer, **kw):
+    return c.post("/api/deposits", json={"customer_id": str(customer.id), "method": "cash", "amount": "15000.00"} | kw)
+
+
+def test_deposit_credits_account_and_numbers_receipt(db, customer, freezer):
+    freezer.move_to("2026-11-18T09:00:00Z")
+    cashier_client = client_as(db, Role.CASHIER)  # sessions are time-bound: log in after moving the clock
+    r = deposit(cashier_client, customer)
+    assert r.status_code == 201
+    d = r.json()
+    assert (d["number"], d["balance_after"], d["customer_name"]) == ("RC-2026-000001", "15000.00", customer.display_name)
+    assert (d["amount"], d["method"], d["cashier_name"], d["cancelled_at"]) == ("15000.00", "cash", "cashier", None)
+    entry = cashier_client.get(f"/api/customers/{customer.id}/account").json()["entries"][0]
+    assert (entry["kind"], entry["label"], entry["amount"]) == ("deposit", "RC-2026-000001", "15000.00")
+    assert deposit(cashier_client, customer).json()["number"] == "RC-2026-000002"
+
+
+@pytest.mark.parametrize(
+    "extra,code",
+    [
+        ({"method": "cheque", "bank": "BNA"}, "reference_required"),
+        ({"method": "cheque", "reference": "123"}, "bank_required"),
+        ({"method": "transfer"}, "reference_required"),
+        ({"method": "bank_deposit", "reference": "9"}, "bank_required"),
+    ],
+)
+def test_method_details_required(cashier_client, customer, extra, code):
+    assert deposit(cashier_client, customer, **extra).json() == {"detail": code}
+
+
+def test_blank_reference_counts_as_missing(cashier_client, customer):
+    r = deposit(cashier_client, customer, method="transfer", reference="   ")
+    assert r.json() == {"detail": "reference_required"}
+
+
+def test_control_characters_refused(cashier_client, customer):
+    assert deposit(cashier_client, customer, note="a\x00b").json() == {"detail": "invalid_request"}
+
+
+def test_failed_deposit_leaves_no_gap(cashier_client, customer):
+    deposit(cashier_client, customer, method="cheque")  # refused
+    assert deposit(cashier_client, customer).json()["number"].endswith("000001")
+
+
+@pytest.mark.parametrize("amount", ["0", "-5", "1.001", "1000000000000.00"])
+def test_bad_amounts(cashier_client, customer, amount):
+    assert deposit(cashier_client, customer, amount=amount).json() == {"detail": "invalid_request"}
+
+
+def test_inactive_customer_refused(cashier_client, db, customer):
+    customer.active = False
+    db.flush()
+    assert deposit(cashier_client, customer).json() == {"detail": "customer_inactive"}
+
+
+def test_unknown_customer(cashier_client, customer):
+    r = cashier_client.post(
+        "/api/deposits",
+        json={"customer_id": "00000000-0000-4000-8000-000000000000", "method": "cash", "amount": "1.00"},
+    )
+    assert (r.status_code, r.json()) == (404, {"detail": "customer_not_found"})
+
+
+def test_agent_cannot_record_deposit(agent_client, customer):
+    assert deposit(agent_client, customer).json() == {"detail": "forbidden_role"}
+
+
+def test_manager_cannot_record_deposit(manager_client, customer):
+    assert deposit(manager_client, customer).json() == {"detail": "forbidden_role"}
+
+
+def test_receipt(cashier_client, customer):
+    d = deposit(cashier_client, customer, method="cheque", reference="0012", bank="BNA").json()
+    rc = cashier_client.get(f"/api/deposits/{d['id']}/receipt").json()
+    assert rc["company_name"] == "OualiMP" and rc["customer"]["display_name"] == customer.display_name
+    assert (rc["reference"], rc["bank"], rc["amount"], rc["number"]) == ("0012", "BNA", "15000.00", d["number"])
+    assert rc["cancelled_at"] is None and rc["cashier_name"] == "cashier"
+
+
+def test_receipt_unknown_deposit(cashier_client):
+    r = cashier_client.get("/api/deposits/00000000-0000-4000-8000-000000000000/receipt")
+    assert (r.status_code, r.json()) == (404, {"detail": "deposit_not_found"})
+
+
+def test_cashier_lists_only_own_deposits(cashier_client, cashier2_client, manager_client, agent_client, customer):
+    mine = deposit(cashier_client, customer, amount="1.00").json()
+    theirs = deposit(cashier2_client, customer, amount="2.00").json()
+    assert [d["id"] for d in cashier_client.get("/api/deposits").json()] == [mine["id"]]
+    assert [d["id"] for d in cashier2_client.get("/api/deposits").json()] == [theirs["id"]]
+    assert [d["id"] for d in manager_client.get("/api/deposits").json()] == [mine["id"], theirs["id"]]
+    r = cashier2_client.get(f"/api/deposits/{mine['id']}/receipt")
+    assert (r.status_code, r.json()) == (404, {"detail": "deposit_not_found"})
+    assert manager_client.get(f"/api/deposits/{mine['id']}/receipt").status_code == 200
+    assert agent_client.get("/api/deposits").json() == {"detail": "forbidden_role"}
+
+
+def test_list_filters_by_customer(cashier_client, db, customer):
+    from oualimp.modules.customers import Customer, CustomerKind
+
+    other = Customer(kind=CustomerKind.INDIVIDUAL, name="Autre Client")
+    db.add(other)
+    db.flush()
+    a = deposit(cashier_client, customer).json()
+    deposit(cashier_client, other)
+    rows = cashier_client.get(f"/api/deposits?customer_id={customer.id}").json()
+    assert [d["id"] for d in rows] == [a["id"]]
+
+
+def test_list_defaults_to_today_and_is_oldest_first(db, customer, freezer):
+    freezer.move_to("2026-11-18T09:00:00Z")
+    cashier_client = client_as(db, Role.CASHIER)
+    first = deposit(cashier_client, customer).json()
+    freezer.tick(60)
+    second = deposit(cashier_client, customer).json()
+    assert [d["id"] for d in cashier_client.get("/api/deposits").json()] == [first["id"], second["id"]]
+    assert cashier_client.get("/api/deposits?day=2026-11-17").json() == []
+
+
+def test_deposit_just_after_algiers_midnight(db, customer, freezer):
+    freezer.move_to("2026-12-31T23:30:00Z")
+    cashier_client = client_as(db, Role.CASHIER)
+    assert deposit(cashier_client, customer).json()["number"] == "RC-2027-000001"
+    assert len(cashier_client.get("/api/deposits?day=2027-01-01").json()) == 1
+    assert cashier_client.get("/api/deposits?day=2026-12-31").json() == []

@@ -1,0 +1,144 @@
+"""Deposits at the cash desk. Services never commit; the caller owns the transaction."""
+
+import uuid
+from datetime import date
+from decimal import Decimal
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from oualimp.clock import algiers_day, day_bounds_utc, now_utc
+from oualimp.modules.accounts import EntryKind, post_entry
+from oualimp.modules.audit import record_event
+from oualimp.modules.cashdesk.models import Deposit, DepositMethod
+from oualimp.modules.customers import get_customer
+from oualimp.modules.identity import CurrentUser, Role
+from oualimp.modules.numbering import next_number
+from oualimp.money import to_str
+
+NEEDS_REFERENCE = {DepositMethod.CHEQUE, DepositMethod.TRANSFER, DepositMethod.BANK_DEPOSIT}
+NEEDS_BANK = {DepositMethod.CHEQUE, DepositMethod.BANK_DEPOSIT}
+
+
+class CashdeskError(Exception):
+    def __init__(self, code: str) -> None:
+        super().__init__(code)
+        self.code = code
+
+
+def sees_all(actor: CurrentUser) -> bool:
+    """Everyone but a Cashier (Manager, Admin) sees every Cashier's Deposits."""
+    return actor.role is not Role.CASHIER
+
+
+def record_deposit(
+    db: Session,
+    *,
+    customer_id: uuid.UUID,
+    method: DepositMethod,
+    amount: Decimal,
+    reference: str | None,
+    bank: str | None,
+    note: str | None,
+    actor: CurrentUser,
+) -> Deposit:
+    # Validate everything before taking a number, so a refusal never leaves a gap.
+    customer = get_customer(db, customer_id)  # raises CustomerError("customer_not_found")
+    if not customer.active:
+        raise CashdeskError("customer_inactive")
+    if method in NEEDS_REFERENCE and reference is None:
+        raise CashdeskError("reference_required")
+    if method in NEEDS_BANK and bank is None:
+        raise CashdeskError("bank_required")
+
+    at = now_utc()
+    deposit = Deposit(
+        number=next_number(db, "RC", at=at),
+        customer_id=customer.id,
+        method=method,
+        amount=amount,
+        reference=reference,
+        bank=bank,
+        note=note,
+        cashier_id=actor.id,
+        cashier_name=actor.username,
+        at=at,
+    )
+    db.add(deposit)
+    db.flush()
+    post_entry(
+        db,
+        customer_id=customer.id,
+        kind=EntryKind.DEPOSIT,
+        amount=amount,
+        actor=actor,
+        label=deposit.number,
+        ref_type="deposit",
+        ref_id=deposit.id,
+    )
+    return deposit
+
+
+def get_deposit(db: Session, deposit_id: uuid.UUID, actor: CurrentUser) -> Deposit:
+    """A Cashier only sees their own Deposits; another's is reported as not found."""
+    deposit = db.get(Deposit, deposit_id)
+    if deposit is None or (not sees_all(actor) and deposit.cashier_id != actor.id):
+        raise CashdeskError("deposit_not_found")
+    return deposit
+
+
+def list_deposits(
+    db: Session, actor: CurrentUser, *, day: date, customer_id: uuid.UUID | None = None
+) -> list[Deposit]:
+    start, end = day_bounds_utc(day)
+    stmt = select(Deposit).where(Deposit.at >= start, Deposit.at < end)
+    if not sees_all(actor):
+        stmt = stmt.where(Deposit.cashier_id == actor.id)
+    if customer_id is not None:
+        stmt = stmt.where(Deposit.customer_id == customer_id)
+    return list(db.scalars(stmt.order_by(Deposit.at, Deposit.number)))
+
+
+def cancel_deposit(db: Session, deposit_id: uuid.UUID, *, reason: str, actor: CurrentUser) -> Deposit:
+    """Cancel by reversal: the Deposit stays, its number is never reused, the ledger gets a negative entry."""
+    deposit = db.scalar(select(Deposit).where(Deposit.id == deposit_id).with_for_update(of=Deposit))
+    if deposit is None:
+        raise CashdeskError("deposit_not_found")
+    if actor.role is Role.CASHIER and (
+        deposit.cashier_id != actor.id or algiers_day(deposit.at) != algiers_day(now_utc())
+    ):
+        raise CashdeskError("cancel_not_allowed")
+    if deposit.cancelled_at is not None:
+        raise CashdeskError("already_cancelled")
+
+    deposit.cancelled_at = now_utc()
+    deposit.cancelled_by = actor.id
+    deposit.cancel_reason = reason
+    db.flush()
+    post_entry(
+        db,
+        customer_id=deposit.customer_id,
+        kind=EntryKind.REVERSAL,
+        amount=-deposit.amount,
+        actor=actor,
+        label=deposit.number,
+        ref_type="deposit",
+        ref_id=deposit.id,
+        note=reason,
+    )
+    record_event(
+        db,
+        actor_id=actor.id,
+        actor_name=actor.username,
+        action="deposit.cancelled",
+        entity_type="deposit",
+        entity_id=deposit.id,
+        data={
+            "number": deposit.number,
+            "amount": to_str(deposit.amount),
+            "method": deposit.method.value,
+            "customer_id": str(deposit.customer_id),
+            "reason": reason,
+        },
+    )
+    return deposit

@@ -130,6 +130,11 @@ def cashier_client(db: Session) -> TestClient:
 
 
 @pytest.fixture
+def cashier2_client(db: Session) -> TestClient:
+    return client_as(db, Role.CASHIER, "cashier2")
+
+
+@pytest.fixture
 def manager_client(db: Session) -> TestClient:
     return client_as(db, Role.MANAGER)
 
