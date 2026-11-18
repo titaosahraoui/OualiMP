@@ -10,7 +10,12 @@ from oualimp.modules.identity.deps import CurrentUser
 
 
 def audit(
-    db: Session, actor: CurrentUser | None, action: str, entity_type: str, entity_id: uuid.UUID, data: dict[str, Any]
+    db: Session,
+    actor: CurrentUser | None,
+    action: str,
+    entity_type: str,
+    entity_id: uuid.UUID | None,
+    data: dict[str, Any],
 ) -> None:
     record_event(
         db,

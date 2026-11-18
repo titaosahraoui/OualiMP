@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from oualimp.db import get_db
-from oualimp.modules.identity import plants, users
+from oualimp.modules.identity import ceilings, plants, users
 from oualimp.modules.identity.deps import CurrentUser, get_current_user, require_roles
 from oualimp.modules.identity.models import Plant, Role, User
 from oualimp.modules.identity.schemas import (
@@ -15,6 +15,8 @@ from oualimp.modules.identity.schemas import (
     PlantCreateIn,
     PlantOut,
     PlantUpdateIn,
+    RoleCeilingIn,
+    RoleCeilingOut,
     UserCreateIn,
     UserOut,
     UserUpdateIn,
@@ -139,3 +141,26 @@ def reset_password(
     except IdentityError as e:
         raise http_error(e) from None
     db.commit()
+
+
+def ceiling_out(c) -> RoleCeilingOut:
+    return RoleCeilingOut(role=c.role, credit_limit_max=c.credit_limit_max, discount_max_pct=c.discount_max_pct)
+
+
+@router.get("/role-ceilings")
+def list_role_ceilings(db: Session = Depends(get_db)) -> list[RoleCeilingOut]:
+    return [ceiling_out(c) for c in ceilings.list_ceilings(db)]
+
+
+@router.put("/role-ceilings/{role}", responses={422: {}})
+def update_role_ceiling(
+    role: Role, body: RoleCeilingIn, db: Session = Depends(get_db), me: CurrentUser = Depends(get_current_user)
+) -> RoleCeilingOut:
+    try:
+        ceiling = ceilings.update_ceiling(
+            db, role, credit_limit_max=body.credit_limit_max, discount_max_pct=body.discount_max_pct, actor=me
+        )
+    except IdentityError as e:
+        raise http_error(e) from None
+    db.commit()
+    return ceiling_out(ceiling)

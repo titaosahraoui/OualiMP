@@ -2,8 +2,9 @@
 
 from oualimp.modules.identity.api_admin import router as admin_router
 from oualimp.modules.identity.api_auth import router as auth_router
+from oualimp.modules.identity.ceilings import get_role_ceiling
 from oualimp.modules.identity.deps import CurrentUser, get_current_user, require_roles
-from oualimp.modules.identity.models import Plant, Role, User
+from oualimp.modules.identity.models import Plant, Role, RoleCeiling, User
 from oualimp.modules.identity.passwords import (
     MAX_PASSWORD_LENGTH,
     MIN_PASSWORD_LENGTH,
@@ -19,8 +20,10 @@ __all__ = [
     "CurrentUser",
     "IdentityError",
     "create_admin",
+    "get_role_ceiling",
     "Plant",
     "Role",
+    "RoleCeiling",
     "User",
     "UserSession",
     "admin_router",

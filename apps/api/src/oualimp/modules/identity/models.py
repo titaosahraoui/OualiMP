@@ -1,7 +1,8 @@
 from datetime import datetime
+from decimal import Decimal
 from enum import StrEnum
 
-from sqlalchemy import CheckConstraint, Column, DateTime, Enum, ForeignKey, String, Table
+from sqlalchemy import CheckConstraint, Column, DateTime, Enum, ForeignKey, Numeric, String, Table
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from oualimp.db import Base, Timestamps, UUIDPk
@@ -45,3 +46,17 @@ class User(UUIDPk, Timestamps, Base):
     failed_logins: Mapped[int] = mapped_column(default=0)
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     plants: Mapped[list[Plant]] = relationship(secondary=user_plant, order_by=Plant.code)
+
+
+class RoleCeiling(Base):
+    """What each role may grant: the highest Credit Limit (DZD) and the highest discount (%).
+    NULL means unlimited (the Admin row)."""
+
+    __tablename__ = "role_ceiling"
+
+    role: Mapped[Role] = mapped_column(
+        Enum(Role, name="role", values_callable=lambda e: [m.value for m in e], create_type=False),
+        primary_key=True,
+    )
+    credit_limit_max: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    discount_max_pct: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))

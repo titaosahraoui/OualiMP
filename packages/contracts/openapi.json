@@ -304,6 +304,78 @@
         "title": "Role",
         "type": "string"
       },
+      "RoleCeilingIn": {
+        "properties": {
+          "credit_limit_max": {
+            "anyOf": [
+              {
+                "maximum": 999999999999.99,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Credit Limit Max"
+          },
+          "discount_max_pct": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Discount Max Pct"
+          }
+        },
+        "required": [
+          "credit_limit_max",
+          "discount_max_pct"
+        ],
+        "title": "RoleCeilingIn",
+        "type": "object"
+      },
+      "RoleCeilingOut": {
+        "properties": {
+          "credit_limit_max": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credit Limit Max"
+          },
+          "discount_max_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discount Max Pct"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          }
+        },
+        "required": [
+          "role",
+          "credit_limit_max",
+          "discount_max_pct"
+        ],
+        "title": "RoleCeilingOut",
+        "type": "object"
+      },
       "UserCreateIn": {
         "properties": {
           "full_name": {
@@ -661,6 +733,75 @@
           }
         },
         "summary": "Update Plant",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/role-ceilings": {
+      "get": {
+        "operationId": "list_role_ceilings_api_admin_role_ceilings_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RoleCeilingOut"
+                  },
+                  "title": "Response List Role Ceilings Api Admin Role Ceilings Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Role Ceilings",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/role-ceilings/{role}": {
+      "put": {
+        "operationId": "update_role_ceiling_api_admin_role_ceilings__role__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "role",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Role"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleCeilingIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleCeilingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Update Role Ceiling",
         "tags": [
           "admin"
         ]
