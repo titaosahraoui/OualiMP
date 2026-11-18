@@ -5,7 +5,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, create_engine, text
+from sqlalchemy import Engine, create_engine, make_url, text
 from sqlalchemy.orm import Session
 
 from oualimp.config import get_settings
@@ -15,10 +15,18 @@ from oualimp.main import create_app
 API_ROOT = pathlib.Path(__file__).parents[1]
 
 
+def ensure_test_database(url: str) -> None:
+    """The engine fixture drops the public schema: never let it touch a non-test database."""
+    name = make_url(url).database or ""
+    if not name.endswith("_test"):
+        raise RuntimeError(f"refusing to reset database {name!r}: test database names must end in '_test'")
+
+
 @pytest.fixture(scope="session")
 def engine() -> Iterator[Engine]:
     """Fresh schema in the test database, migrated to head once per test run."""
     url = get_settings().test_database_url
+    ensure_test_database(url)
     eng = create_engine(url)
     with eng.begin() as conn:
         conn.execute(text("drop schema public cascade"))
