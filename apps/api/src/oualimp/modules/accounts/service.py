@@ -30,6 +30,9 @@ def lock_account(db: Session, customer_id: uuid.UUID) -> None:
 
     Call it before `balance()` whenever a decision depends on the balance and a post may follow,
     so concurrent transactions for the same Customer are serialised.
+
+    Lock order across modules: Cashier (cashdesk) -> Customer account (this lock) -> document number
+    counter (`next_number`) -> audit. Take this lock before numbering, never after.
     """
     db.execute(
         text("select pg_advisory_xact_lock(hashtextextended(:customer_id, 0))"), {"customer_id": str(customer_id)}

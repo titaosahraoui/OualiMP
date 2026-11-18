@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from oualimp.clock import algiers_day, day_bounds_utc, now_utc
-from oualimp.modules.accounts import EntryKind, post_entry
+from oualimp.modules.accounts import EntryKind, lock_account, post_entry
 from oualimp.modules.audit import record_event
 from oualimp.modules.cashdesk.closings import is_closed, lock_cashier
 from oualimp.modules.cashdesk.errors import CashdeskError
@@ -17,6 +17,11 @@ from oualimp.modules.customers import get_customer
 from oualimp.modules.identity import CurrentUser, Role
 from oualimp.modules.numbering import next_number
 from oualimp.money import to_str
+
+# Lock order for every path that touches money here (Plan 3 must follow it too, to avoid deadlocks):
+# cashier (`lock_cashier`) -> Customer account (`lock_account`) -> RC number counter (`next_number`)
+# -> audit. The account lock comes before the company-wide number counter so a slow account holder
+# never stalls Receipt numbering for everyone.
 
 NEEDS_REFERENCE = {DepositMethod.CHEQUE, DepositMethod.TRANSFER, DepositMethod.BANK_DEPOSIT}
 NEEDS_BANK = {DepositMethod.CHEQUE, DepositMethod.BANK_DEPOSIT}
@@ -49,6 +54,7 @@ def record_deposit(
 
     at = now_utc()
     lock_cashier(db, actor.id)  # serialise with close_cash_desk
+    lock_account(db, customer.id)  # before the number counter: see the lock order above
     if is_closed(db, actor.id, algiers_day(at)):
         raise CashdeskError("cash_desk_closed")
     deposit = Deposit(
@@ -100,13 +106,15 @@ def list_deposits(
 
 def cancel_deposit(db: Session, deposit_id: uuid.UUID, *, reason: str, actor: CurrentUser) -> Deposit:
     """Cancel by reversal: the Deposit stays, its number is never reused, the ledger gets a negative entry."""
-    deposit = db.scalar(select(Deposit).where(Deposit.id == deposit_id).with_for_update(of=Deposit))
-    if deposit is None:
-        raise CashdeskError("deposit_not_found")
     if actor.role is Role.CASHIER:
-        lock_cashier(db, actor.id)  # serialise with close_cash_desk
+        lock_cashier(db, actor.id)  # first in the lock order; serialises with close_cash_desk
+    deposit = db.scalar(select(Deposit).where(Deposit.id == deposit_id).with_for_update(of=Deposit))
+    if deposit is None or (actor.role is Role.CASHIER and deposit.cashier_id != actor.id):
+        raise CashdeskError("deposit_not_found")  # another Cashier's Deposit is not revealed, as for the Receipt
+    lock_account(db, deposit.customer_id)
+    if actor.role is Role.CASHIER:
         today = algiers_day(now_utc())
-        if deposit.cashier_id != actor.id or algiers_day(deposit.at) != today or is_closed(db, actor.id, today):
+        if algiers_day(deposit.at) != today or is_closed(db, actor.id, today):
             raise CashdeskError("cancel_not_allowed")
     if deposit.cancelled_at is not None:
         raise CashdeskError("already_cancelled")

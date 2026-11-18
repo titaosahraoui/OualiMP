@@ -1,8 +1,12 @@
+from decimal import Decimal
+
 import pytest
-from conftest import client_as
+from conftest import client_as, make_user
 from helpers import deposit
 
-from oualimp.modules.identity import Role
+from oualimp.modules.cashdesk import deposits as deposits_service
+from oualimp.modules.cashdesk.models import DepositMethod
+from oualimp.modules.identity import CurrentUser, Role
 
 
 def test_deposit_credits_account_and_numbers_receipt(db, customer, freezer):
@@ -141,3 +145,34 @@ def test_guard_cannot_list_deposits(guard_client):
 def test_deposit_amount_with_three_decimals_refused(cashier_client, customer, amount):
     r = deposit(cashier_client, customer, amount=amount)
     assert (r.status_code, r.json()) == (422, {"detail": "invalid_request"})
+
+
+def test_deposit_and_cancel_take_cashier_then_account_then_number(db, customer, monkeypatch):
+    """Lock order cashier -> account -> number counter -> audit, so Plan 3 cannot deadlock with it."""
+    calls: list[str] = []
+    for name in ("lock_cashier", "lock_account", "next_number"):
+        real = getattr(deposits_service, name)
+
+        def spy(*a, _real=real, _name=name, **kw):
+            calls.append(_name)
+            return _real(*a, **kw)
+
+        monkeypatch.setattr(deposits_service, name, spy)
+    user = make_user(db, username="lockorder", role=Role.CASHIER)
+    actor = CurrentUser(
+        id=user.id, username=user.username, full_name=user.full_name, role=user.role, plant_ids=frozenset()
+    )
+    d = deposits_service.record_deposit(
+        db,
+        customer_id=customer.id,
+        method=DepositMethod.CASH,
+        amount=Decimal("5"),
+        reference=None,
+        bank=None,
+        note=None,
+        actor=actor,
+    )
+    assert calls[:3] == ["lock_cashier", "lock_account", "next_number"]
+    calls.clear()
+    deposits_service.cancel_deposit(db, d.id, reason="erreur", actor=actor)
+    assert calls == ["lock_cashier", "lock_account"]

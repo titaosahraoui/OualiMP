@@ -1,8 +1,14 @@
+from decimal import Decimal
+
 import pytest
+from conftest import make_user
 from sqlalchemy import text
 from sqlalchemy.exc import ProgrammingError
 
 from oualimp.cli import main
+from oualimp.modules.cashdesk import cancel_deposit, record_deposit
+from oualimp.modules.cashdesk.models import DepositMethod
+from oualimp.modules.identity import CurrentUser, Role
 
 
 def as_app(db):
@@ -51,6 +57,30 @@ def test_every_table_is_granted_to_app_role(db):
         .all()
     )
     assert missing == []
+
+
+def test_app_role_can_record_and_cancel_a_deposit(db, customer):
+    """Every privilege the cash desk paths need: insert deposit/account_entry/audit_event/doc_counter,
+    update deposit/doc_counter, use sequences."""
+    user = make_user(db, username="approle", role=Role.CASHIER)
+    actor = CurrentUser(
+        id=user.id, username=user.username, full_name=user.full_name, role=user.role, plant_ids=frozenset()
+    )
+    as_app(db)
+    d = record_deposit(
+        db,
+        customer_id=customer.id,
+        method=DepositMethod.CASH,
+        amount=Decimal("1000"),
+        reference=None,
+        bank=None,
+        note=None,
+        actor=actor,
+    )
+    cancelled = cancel_deposit(db, d.id, reason="erreur de saisie", actor=actor)
+    assert cancelled.cancelled_at is not None
+    assert db.execute(text("select count(*) from account_entry where customer_id = :c"), {"c": customer.id}).scalar() == 2
+    assert db.execute(text("select count(*) from audit_event where action = 'deposit.cancelled'")).scalar() == 1
 
 
 def test_set_app_db_password_requires_password(monkeypatch, capsys):

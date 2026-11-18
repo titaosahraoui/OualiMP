@@ -61,12 +61,12 @@ def test_agent_cannot_cancel(agent_client, cashier_client, customer):
     assert cancel(agent_client, d, "erreur").json() == {"detail": "forbidden_role"}
 
 
-def test_cashier_cannot_cancel_another_cashiers_deposit_manager_can(
+def test_cashier_cancelling_another_cashiers_deposit_sees_not_found_manager_can(
     cashier_client, cashier2_client, manager_client, customer
 ):
     d = deposit(cashier_client, customer).json()
     r = cancel(cashier2_client, d, "erreur")
-    assert (r.status_code, r.json()) == (403, {"detail": "cancel_not_allowed"})
+    assert (r.status_code, r.json()) == (404, {"detail": "deposit_not_found"})  # same as the Receipt: no leak
     assert cancel(manager_client, d, "erreur").status_code == 200
 
 
