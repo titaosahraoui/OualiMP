@@ -24,4 +24,5 @@ testpaths = ["tests"]
 dev = [
     "httpx2>=2.16.2",
     "pytest>=9.2.0",
+    "pytest-freezer>=0.4.9",
 ]

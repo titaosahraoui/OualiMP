@@ -1,5 +1,5 @@
 import pathlib
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 
 import pytest
 from alembic import command
@@ -8,9 +8,10 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine, make_url, text
 from sqlalchemy.orm import Session
 
-from oualimp.config import get_settings
+from oualimp.config import Settings, get_settings
 from oualimp.db import get_db
 from oualimp.main import create_app
+from oualimp.modules.identity import Plant, Role, User, hash_password
 
 API_ROOT = pathlib.Path(__file__).parents[1]
 
@@ -54,9 +55,42 @@ def db(engine: Engine) -> Iterator[Session]:
             outer.rollback()
 
 
+def make_test_client(db: Session, settings: Settings | None = None) -> TestClient:
+    app = create_app(settings)
+    app.dependency_overrides[get_db] = lambda: db
+    return TestClient(app)
+
+
 @pytest.fixture
 def client(db: Session) -> Iterator[TestClient]:
-    app = create_app()
-    app.dependency_overrides[get_db] = lambda: db
-    with TestClient(app) as c:
+    with make_test_client(db) as c:
         yield c
+
+
+DEFAULT_PASSWORD = "password123"
+
+
+def make_user(
+    db: Session,
+    *,
+    username: str = "admin",
+    password: str = DEFAULT_PASSWORD,
+    role: Role = Role.ADMIN,
+    plants: Sequence[Plant] = (),
+    active: bool = True,
+) -> User:
+    user = User(
+        username=username,
+        full_name=username.title(),
+        password_hash=hash_password(password),
+        role=role,
+        plants=list(plants),
+        active=active,
+    )
+    db.add(user)
+    db.flush()
+    return user
+
+
+def login(client: TestClient, username: str, password: str = DEFAULT_PASSWORD):
+    return client.post("/api/auth/login", json={"username": username, "password": password})
