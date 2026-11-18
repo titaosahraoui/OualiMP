@@ -1,8 +1,9 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from oualimp.money import Money
 from oualimp.text import optional_text, required_text
 
 Name = required_text(1, 120)
@@ -47,4 +48,53 @@ class AdmixtureOut(BaseModel):
     name: str
     dosage: str | None
     active: bool
+    created_at: datetime
+
+
+# --- price lists ----------------------------------------------------------------------------
+
+
+class ProductPriceIn(BaseModel):
+    product_id: uuid.UUID
+    amount: Money
+
+
+class AdmixturePriceIn(BaseModel):
+    admixture_id: uuid.UUID
+    amount: Money
+
+
+class PriceListIn(BaseModel):
+    valid_from: date
+    transport_km: Money
+    pump_m3: Money
+    pump_km: Money
+    products: list[ProductPriceIn]
+    admixtures: list[AdmixturePriceIn] = []
+
+
+class ProductPriceOut(BaseModel):
+    product_id: uuid.UUID
+    code: str
+    name: str
+    amount: Money
+
+
+class AdmixturePriceOut(BaseModel):
+    admixture_id: uuid.UUID
+    name: str
+    dosage: str | None
+    amount: Money
+
+
+class PriceListOut(BaseModel):
+    id: uuid.UUID
+    plant_id: uuid.UUID
+    valid_from: date
+    transport_km: Money
+    pump_m3: Money
+    pump_km: Money
+    products: list[ProductPriceOut]
+    admixtures: list[AdmixturePriceOut]
+    created_by_name: str
     created_at: datetime

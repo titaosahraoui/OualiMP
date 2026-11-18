@@ -3,6 +3,8 @@
 from oualimp.modules.pricing.api import router
 from oualimp.modules.pricing.catalogue import PricingError, get_admixture, get_product
 from oualimp.modules.pricing.models import Admixture, PriceItem, PriceKind, PriceList, Product
+from oualimp.modules.pricing.price_lists import create_price_list, current_prices
+from oualimp.modules.pricing.quote import VAT_RATE, Prices, Quote, quote
 
 __all__ = [
     "Admixture",
@@ -11,6 +13,12 @@ __all__ = [
     "PriceList",
     "PricingError",
     "Product",
+    "Prices",
+    "Quote",
+    "VAT_RATE",
+    "create_price_list",
+    "current_prices",
+    "quote",
     "get_admixture",
     "get_product",
     "router",
