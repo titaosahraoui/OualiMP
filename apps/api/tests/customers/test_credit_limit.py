@@ -62,3 +62,17 @@ def test_limit_on_unknown_customer_and_inactive_customer(admin_client, customer)
     customer.active = False
     r = admin_client.put(f"/api/customers/{customer.id}/credit-limit", json={"credit_limit": "1"})
     assert r.status_code == 200
+
+
+@pytest.mark.parametrize("bad", ["150.000", "1.000", "150000.500", "0.001"])
+def test_more_than_two_decimals_refused_even_with_trailing_zeros(admin_client, customer, bad):
+    r = admin_client.put(f"/api/customers/{customer.id}/credit-limit", json={"credit_limit": bad})
+    assert (r.status_code, r.json()) == (422, {"detail": "invalid_request"})
+
+
+@pytest.mark.parametrize(
+    ("good", "stored"), [("150000", "150000.00"), ("150000.5", "150000.50"), ("150000.50", "150000.50")]
+)
+def test_up_to_two_decimals_accepted(admin_client, customer, good, stored):
+    r = admin_client.put(f"/api/customers/{customer.id}/credit-limit", json={"credit_limit": good})
+    assert (r.status_code, r.json()["credit_limit"]) == (200, stored)

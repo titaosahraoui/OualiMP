@@ -76,6 +76,16 @@ it("credit limit '150.000' is refused as ambiguous and not sent", async () => {
   expect(puts).toHaveLength(0);
 });
 
+it("credit limit '150,000' is refused as ambiguous and not sent", async () => {
+  const puts = setup(AGENT);
+  const { user } = renderApp(`/customers/${CUSTOMER.id}`);
+  await user.click(await screen.findByRole("button", { name: "Modifier la limite" }));
+  await user.type(screen.getByLabelText(/Limite de crédit \(DA\)/), "150,000{Enter}");
+  expect(await screen.findByText(/Montant ambigu/)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Enregistrer" })).toBeDisabled();
+  expect(puts).toHaveLength(0);
+});
+
 it("sends a valid credit limit as a decimal string", async () => {
   const puts = setup(AGENT);
   const { user } = renderApp(`/customers/${CUSTOMER.id}`);

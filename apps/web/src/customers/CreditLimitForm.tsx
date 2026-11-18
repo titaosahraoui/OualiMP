@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import { api } from "../api/client";
 import { ApiError, errorCode, errorMessage } from "../api/errors";
+import { toCents } from "../cash/cents";
 import { formatDzd, looksLikeGroupedThousands, parseDecimalInput } from "../format";
 import { CUSTOMERS_KEY, errorText, type Customer } from "./queries";
 
@@ -13,7 +14,8 @@ export function CreditLimitForm({ customer, onClose }: { customer: Customer; onC
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [raw, setRaw] = useState("");
-  const value = parseDecimalInput(raw);
+  const parsed = parseDecimalInput(raw);
+  const value = parsed !== null && toCents(parsed) !== null ? parsed : null;
   const fieldError =
     !raw.trim() || value !== null
       ? undefined

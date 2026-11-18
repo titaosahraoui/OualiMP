@@ -1,15 +1,10 @@
 import uuid
 from datetime import datetime
-from decimal import Decimal
-from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, PlainSerializer
+from pydantic import BaseModel, ConfigDict
 
 from oualimp.modules.accounts.models import EntryKind
-from oualimp.money import to_str
-
-# Ledger amounts are signed, so they cannot use `Money` (which is non-negative).
-SignedMoney = Annotated[Decimal, PlainSerializer(to_str, return_type=str)]
+from oualimp.money import SignedMoney
 
 
 class EntryOut(BaseModel):

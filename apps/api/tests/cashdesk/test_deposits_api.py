@@ -135,3 +135,9 @@ def test_cash_and_card_need_no_reference_or_bank(cashier_client, customer, metho
 
 def test_guard_cannot_list_deposits(guard_client):
     assert guard_client.get("/api/deposits").json() == {"detail": "forbidden_role"}
+
+
+@pytest.mark.parametrize("amount", ["150.000", "1.000"])
+def test_deposit_amount_with_three_decimals_refused(cashier_client, customer, amount):
+    r = deposit(cashier_client, customer, amount=amount)
+    assert (r.status_code, r.json()) == (422, {"detail": "invalid_request"})

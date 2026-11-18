@@ -35,15 +35,16 @@ export function formatPct(value: string | number): string {
 /**
  * Reads a non-negative amount the way people type it here — spaces for thousands, comma (or dot)
  * for decimals: "150 000", "1 000,50", "10.5" — and returns a plain decimal string ("1000.50").
- * Returns null for anything ambiguous or invalid. In particular "150.000" is refused: a dot is
- * often a thousands separator here, and guessing wrong would store 150 instead of 150 000.
+ * Returns null for anything ambiguous or invalid. In particular "150.000" and "150,000" are refused: a
+ * dot or comma followed by exactly three digits is often a thousands separator here, and guessing wrong would store 150 instead of 150 000.
  */
 export function parseDecimalInput(raw: string): string | null {
   const s = raw.replace(/[\s  ]/g, "");
-  if (/^\d+(,\d+)?$/.test(s)) return s.replace(",", ".");
-  const dotted = /^(\d+)\.(\d+)$/.exec(s);
-  if (dotted && dotted[2].length !== 3) return s;
-  return null;
+  const m = /^(\d+)(?:([.,])(\d+))?$/.exec(s);
+  if (!m) return null;
+  if (m[2] === undefined) return s;
+  if (m[3].length === 3) return null; // exactly three digits after a separator reads as thousands
+  return `${m[1]}.${m[3]}`;
 }
 
 /** True when the input looks like dot- or comma-grouped thousands ("150.000", "1.000,50", "1,000,50"). */

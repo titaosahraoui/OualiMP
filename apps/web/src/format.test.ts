@@ -1,4 +1,4 @@
-import { formatDateTime, parseDecimalInput, todayAlgiers } from "./format";
+import { formatDateTime, looksLikeGroupedThousands, parseDecimalInput, todayAlgiers } from "./format";
 
 it.each([
   ["150 000", "150000"],
@@ -15,6 +15,8 @@ it.each([
 
 it.each([
   "150.000", // dot as thousands separator (common here): would silently mean 150
+  "150,000", // comma followed by exactly three digits: also a thousands separator
+  "1,000",
   "1.500.000",
   "1.000,50",
   "1,000,50",
@@ -41,4 +43,9 @@ it("todayAlgiers gives the Algiers calendar day, not the UTC one", () => {
   } finally {
     vi.useRealTimers();
   }
+});
+
+it("reports '150,000' as ambiguous grouped thousands", () => {
+  expect(looksLikeGroupedThousands("150,000")).toBe(true);
+  expect(looksLikeGroupedThousands("10,5")).toBe(false);
 });
