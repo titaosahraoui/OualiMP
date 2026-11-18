@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from oualimp.db import get_db
 from oualimp.modules.identity import plants, users
-from oualimp.modules.identity.deps import require_roles
+from oualimp.modules.identity.deps import CurrentUser, get_current_user, require_roles
 from oualimp.modules.identity.models import Plant, Role, User
 from oualimp.modules.identity.schemas import (
     PasswordResetIn,
@@ -46,9 +46,11 @@ def list_plants(db: Session = Depends(get_db)) -> list[PlantAdminOut]:
 
 
 @router.post("/plants", status_code=201, responses={409: {}, 422: {}})
-def create_plant(body: PlantCreateIn, db: Session = Depends(get_db)) -> PlantAdminOut:
+def create_plant(
+    body: PlantCreateIn, db: Session = Depends(get_db), me: CurrentUser = Depends(get_current_user)
+) -> PlantAdminOut:
     try:
-        plant = plants.create_plant(db, code=body.code, name=body.name)
+        plant = plants.create_plant(db, code=body.code, name=body.name, actor=me)
     except IdentityError as e:
         raise http_error(e) from None
     db.commit()
@@ -56,11 +58,16 @@ def create_plant(body: PlantCreateIn, db: Session = Depends(get_db)) -> PlantAdm
 
 
 @router.patch("/plants/{plant_id}", responses={404: {}, 422: {}})
-def update_plant(plant_id: uuid.UUID, body: PlantUpdateIn, db: Session = Depends(get_db)) -> PlantAdminOut:
+def update_plant(
+    plant_id: uuid.UUID,
+    body: PlantUpdateIn,
+    db: Session = Depends(get_db),
+    me: CurrentUser = Depends(get_current_user),
+) -> PlantAdminOut:
     if body.code is not None:
         raise HTTPException(422, "plant_code_immutable")
     try:
-        plant = plants.update_plant(db, plant_id, name=body.name, active=body.active)
+        plant = plants.update_plant(db, plant_id, name=body.name, active=body.active, actor=me)
     except IdentityError as e:
         raise http_error(e) from None
     db.commit()
@@ -84,7 +91,9 @@ def list_users(db: Session = Depends(get_db)) -> list[UserOut]:
 
 
 @router.post("/users", status_code=201, responses={409: {}, 422: {}})
-def create_user(body: UserCreateIn, db: Session = Depends(get_db)) -> UserOut:
+def create_user(
+    body: UserCreateIn, db: Session = Depends(get_db), me: CurrentUser = Depends(get_current_user)
+) -> UserOut:
     try:
         user = users.create_user(
             db,
@@ -93,6 +102,7 @@ def create_user(body: UserCreateIn, db: Session = Depends(get_db)) -> UserOut:
             password=body.password,
             role=body.role,
             plant_ids=body.plant_ids,
+            actor=me,
         )
     except IdentityError as e:
         raise http_error(e) from None
@@ -101,10 +111,15 @@ def create_user(body: UserCreateIn, db: Session = Depends(get_db)) -> UserOut:
 
 
 @router.patch("/users/{user_id}", responses={404: {}, 409: {}, 422: {}})
-def update_user(user_id: uuid.UUID, body: UserUpdateIn, db: Session = Depends(get_db)) -> UserOut:
+def update_user(
+    user_id: uuid.UUID,
+    body: UserUpdateIn,
+    db: Session = Depends(get_db),
+    me: CurrentUser = Depends(get_current_user),
+) -> UserOut:
     try:
         user = users.update_user(
-            db, user_id, full_name=body.full_name, role=body.role, plant_ids=body.plant_ids, active=body.active
+            db, user_id, full_name=body.full_name, role=body.role, plant_ids=body.plant_ids, active=body.active, actor=me
         )
     except IdentityError as e:
         raise http_error(e) from None
@@ -113,9 +128,14 @@ def update_user(user_id: uuid.UUID, body: UserUpdateIn, db: Session = Depends(ge
 
 
 @router.post("/users/{user_id}/reset-password", status_code=204, responses={404: {}, 422: {}})
-def reset_password(user_id: uuid.UUID, body: PasswordResetIn, db: Session = Depends(get_db)) -> None:
+def reset_password(
+    user_id: uuid.UUID,
+    body: PasswordResetIn,
+    db: Session = Depends(get_db),
+    me: CurrentUser = Depends(get_current_user),
+) -> None:
     try:
-        users.reset_password(db, user_id, body.password)
+        users.reset_password(db, user_id, body.password, actor=me)
     except IdentityError as e:
         raise http_error(e) from None
     db.commit()

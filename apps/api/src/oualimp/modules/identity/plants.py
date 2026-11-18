@@ -7,6 +7,8 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from oualimp.modules.identity.auditing import audit, changes
+from oualimp.modules.identity.deps import CurrentUser
 from oualimp.modules.identity.models import Plant
 from oualimp.modules.identity.service import IdentityError
 
@@ -26,27 +28,39 @@ def list_plants(db: Session) -> list[Plant]:
     return list(db.scalars(select(Plant).order_by(Plant.code)))
 
 
-def create_plant(db: Session, *, code: str, name: str) -> Plant:
+def create_plant(db: Session, *, code: str, name: str, actor: CurrentUser | None) -> Plant:
     code = normalize_plant_code(code)
     if db.scalar(select(Plant.id).where(Plant.code == code)) is not None:
         raise IdentityError("plant_code_taken")
     plant = Plant(code=code, name=name)
-    db.add(plant)
     try:
-        with db.begin_nested():  # a concurrent insert of the same code lands here
+        # A concurrent insert of the same code lands here; adding inside the savepoint keeps the
+        # session usable afterwards (the audit write shares it).
+        with db.begin_nested():
+            db.add(plant)
             db.flush()
     except IntegrityError:
         raise IdentityError("plant_code_taken") from None
+    audit(db, actor, "plant.created", "plant", plant.id, {"code": plant.code, "name": plant.name})
     return plant
 
 
-def update_plant(db: Session, plant_id: uuid.UUID, *, name: str | None, active: bool | None) -> Plant:
+def _snapshot(p: Plant) -> dict[str, object]:
+    return {"name": p.name, "active": p.active}
+
+
+def update_plant(
+    db: Session, plant_id: uuid.UUID, *, name: str | None, active: bool | None, actor: CurrentUser | None
+) -> Plant:
     plant = db.get(Plant, plant_id)
     if plant is None:
         raise IdentityError("plant_not_found")
+    before = _snapshot(plant)
     if name is not None:
         plant.name = name
     if active is not None:
         plant.active = active
     db.flush()
+    if diff := changes(before, _snapshot(plant)):
+        audit(db, actor, "plant.updated", "plant", plant.id, {"code": plant.code, "changes": diff})
     return plant
