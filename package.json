@@ -1,0 +1,9 @@
+{
+  "name": "oualimp",
+  "private": true,
+  "packageManager": "pnpm@11.2.2",
+  "scripts": {
+    "dev:db": "docker compose -f infrastructure/docker/compose.dev.yml up -d db",
+    "test:api": "cd apps/api && uv run pytest"
+  }
+}
