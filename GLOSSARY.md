@@ -50,7 +50,7 @@ The maximum Debt a Customer is allowed to reach. Set per Customer by a Commercia
 _Avoid_: Dette max, plafond, solde min
 
 **Override**:
-A one-off, recorded approval by a Manager or Admin letting a Withdrawal exceed the Customer's Credit Limit.
+A one-off, recorded approval by a Manager or Admin letting a Payment Confirmation take a Customer beyond their Credit Limit.
 _Avoid_: Exception, dérogation
 
 **Receipt**:

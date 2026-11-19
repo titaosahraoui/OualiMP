@@ -47,4 +47,13 @@ sh infrastructure/docker/smoke.sh https://<your-domain>   # checks API health an
 
 Operator commands (inside the API container): `docker compose -f infrastructure/docker/compose.prod.yml --env-file infrastructure/docker/.env exec api oualimp create-admin --username U --full-name N` and `... exec api oualimp audit-verify`. `sh infrastructure/docker/walk-plan2.sh` walks customers, credit limits, deposits and cash closing over HTTP on a fresh stack (see its header).
 
+`sh infrastructure/docker/walk-plan3.sh` walks pricing, order taking, the discount ceiling, credit check, Override and Payment Confirmation (see its header; throwaway stack only).
+
+## Pages by role
+
+- **Admin:** Catalogue (products, admixtures), Tarifs (per-Plant Price Lists, immutable and dated), Plafonds (role ceilings), Plants, Users, Audit.
+- **Commercial agent:** Clients, Commandes (list and details), Nouvelle commande (live quote; cancel an unconfirmed Order).
+- **Manager:** the agent pages plus manager actions on an Order: raise the discount, approve an Internal Order, grant an Override.
+- **Cashier:** Versements, Clôtures, Commandes à confirmer (credit check, Payment Confirmation).
+
 With `OUALIMP_DOMAIN=localhost`, Caddy uses its own local certificate authority (browsers will warn unless you trust it); with a real domain pointing at the server, it obtains a Let's Encrypt certificate automatically. Ports 80 and 443 must be open.
