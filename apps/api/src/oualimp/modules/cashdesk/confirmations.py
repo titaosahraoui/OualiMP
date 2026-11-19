@@ -18,13 +18,15 @@ from oualimp.modules.audit import record_event
 from oualimp.modules.cashdesk.errors import CashdeskError
 from oualimp.modules.cashdesk.models import Override
 from oualimp.modules.concrete import (
+    ConcreteError,
     IncreaseStatus,
     Order,
-    OrderIncrease,
     OrderKind,
     OrderStatus,
     apply_increase,
+    get_increase,
     get_order,
+    lock_increase,
     lock_order,
     mark_confirmed,
     pending_increase,
@@ -53,6 +55,7 @@ class ConfirmationResult:
     order: Order
     balance_after: Decimal
     override_used: bool
+    amount_ttc: Decimal = Decimal("0.00")
 
 
 def _check_payable(order: Order) -> None:
@@ -138,9 +141,10 @@ def grant_override(db: Session, order_id: uuid.UUID, *, reason: str, actor: Curr
 
 
 def increase_preview(db: Session, increase_id: uuid.UUID, actor: CurrentUser) -> PaymentPreview:
-    inc = db.get(OrderIncrease, increase_id)
-    if inc is None:
-        raise CashdeskError("increase_not_found")
+    try:
+        inc = get_increase(db, increase_id, actor)
+    except ConcreteError as e:
+        raise CashdeskError(e.code) from None
     order = get_order(db, inc.order_id, actor)
     if order.kind is not OrderKind.SALE:
         raise CashdeskError("not_sale")
@@ -165,18 +169,17 @@ def increase_preview(db: Session, increase_id: uuid.UUID, actor: CurrentUser) ->
 
 
 def confirm_increase(db: Session, increase_id: uuid.UUID, actor: CurrentUser) -> ConfirmationResult:
-    inc = db.get(OrderIncrease, increase_id)
-    if inc is None:
-        raise CashdeskError("increase_not_found")
+    try:
+        inc = get_increase(db, increase_id, actor)
+    except ConcreteError as e:
+        raise CashdeskError(e.code) from None
     order = lock_order(db, inc.order_id, actor)
     if order.kind is not OrderKind.SALE:
         raise CashdeskError("not_sale")
-    inc = db.execute(
-        select(OrderIncrease)
-        .where(OrderIncrease.id == increase_id)
-        .with_for_update(of=OrderIncrease)
-        .execution_options(populate_existing=True)
-    ).scalar_one()
+    try:
+        inc = lock_increase(db, increase_id, actor)
+    except ConcreteError as e:
+        raise CashdeskError(e.code) from None
     if inc.status != IncreaseStatus.PENDING:
         raise CashdeskError("increase_not_pending")
     customer = get_customer(db, order.customer_id)
@@ -214,7 +217,12 @@ def confirm_increase(db: Session, increase_id: uuid.UUID, actor: CurrentUser) ->
             entity_id=override.id,
             data={"number": order.number, "debt_after": to_str(override.debt_after), "needed": needed},
         )
-    return ConfirmationResult(order=order, balance_after=after, override_used=override is not None)
+    return ConfirmationResult(
+        order=order,
+        balance_after=after,
+        override_used=override is not None,
+        amount_ttc=inc.amount_ttc or Decimal("0.00"),
+    )
 
 
 def confirm_payment(db: Session, order_id: uuid.UUID, actor: CurrentUser) -> ConfirmationResult:
@@ -256,7 +264,12 @@ def confirm_payment(db: Session, order_id: uuid.UUID, actor: CurrentUser) -> Con
             entity_id=override.id,
             data={"number": order.number, "debt_after": to_str(override.debt_after), "needed": needed},
         )
-    return ConfirmationResult(order=order, balance_after=after, override_used=override is not None)
+    return ConfirmationResult(
+        order=order,
+        balance_after=after,
+        override_used=override is not None,
+        amount_ttc=order.total_ttc,
+    )
 
 
 def void_unused_override(db: Session, order: Order, actor: CurrentUser) -> None:

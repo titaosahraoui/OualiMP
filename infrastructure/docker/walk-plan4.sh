@@ -65,11 +65,11 @@ call agent 409 POST "/api/orders/$OID/withdrawals" '{"quantity_m3":"0.51","truck
 expect 'quantity_exceeds_remaining'
 
 # Gate guard scans exit with lower-case input -> 200
-call guard 200 POST /api/gate/exits "{\"bl_number\":\"bl-p1-$YEAR-000001\"}"
+call guard 200 POST /api/gate/exits "{\"number\":\"bl-p1-$YEAR-000001\"}"
 expect '"product_code":"B25"'
 
 # Second scan -> 409 already_exited
-call guard 409 POST /api/gate/exits "{\"bl_number\":\"BL-P1-$YEAR-000001\"}"
+call guard 409 POST /api/gate/exits "{\"number\":\"BL-P1-$YEAR-000001\"}"
 expect 'already_exited'
 
 # Agent requests quantity increase +1.00 m3
@@ -80,7 +80,7 @@ expect '"status":"pending"'
 
 # Cashier confirms increase
 call cashier 200 POST "/api/order-increases/$INC_ID/confirm-payment"
-expect '"status":"open"'
+expect '"status":"in_progress"'
 
 # Agent creates second withdrawal of 0.50 m3
 call agent 201 POST "/api/orders/$OID/withdrawals" '{"quantity_m3":"0.50","truck":"12345-123-16","driver":"Ahmed"}'
@@ -88,7 +88,7 @@ expect "\"number\":\"BL-P1-$YEAR-000002\""
 W2_ID=$(id)
 
 # Guard scans second exit
-call guard 200 POST /api/gate/exits "{\"bl_number\":\"BL-P1-$YEAR-000002\"}"
+call guard 200 POST /api/gate/exits "{\"number\":\"BL-P1-$YEAR-000002\"}"
 
 # Manager closes early (unwithdrawn 1.00 m3 credited back = 10710.00)
 login manager walkmanager

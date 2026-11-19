@@ -1,6 +1,5 @@
 from datetime import date
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from oualimp.clock import algiers_day, day_bounds_utc, now_utc
@@ -8,10 +7,11 @@ from oualimp.modules.concrete import (
     Withdrawal,
     WithdrawalStatus,
     find_by_number,
+    list_exited_between,
     lock_withdrawal_by_number,
     mark_exited,
 )
-from oualimp.modules.identity import CurrentUser, Role, ensure_plant_access
+from oualimp.modules.identity import CurrentUser, ensure_plant_access
 
 
 class GateError(Exception):
@@ -47,12 +47,4 @@ def list_today_exits(db: Session, actor: CurrentUser, day: date | None = None) -
     if day is None:
         day = algiers_day(now_utc())
     start, end = day_bounds_utc(day)
-    stmt = select(Withdrawal).where(
-        Withdrawal.status == WithdrawalStatus.EXITED,
-        Withdrawal.exited_at >= start,
-        Withdrawal.exited_at < end,
-    )
-    if actor.role is not Role.ADMIN:
-        stmt = stmt.where(Withdrawal.plant_id.in_(actor.plant_ids))
-    stmt = stmt.order_by(Withdrawal.exited_at.desc())
-    return list(db.scalars(stmt))
+    return list_exited_between(db, actor, start=start, end=end)

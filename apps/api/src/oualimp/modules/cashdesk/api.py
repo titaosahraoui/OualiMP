@@ -25,7 +25,7 @@ from oualimp.modules.cashdesk.schemas import (
     ReceiptCustomer,
     ReceiptOut,
 )
-from oualimp.modules.concrete import ConcreteError, OrderIncrease
+from oualimp.modules.concrete import ConcreteError
 from oualimp.modules.customers import CustomerError
 from oualimp.modules.identity import CurrentUser, Role, require_roles
 from oualimp.money import to_str
@@ -266,13 +266,11 @@ def confirm_increase(
     except (CashdeskError, ConcreteError) as e:
         raise http_error(e) from None
     o = result.order
-    inc = db.get(OrderIncrease, id)
-    amount = inc.amount_ttc if inc is not None and inc.amount_ttc is not None else Decimal("0.00")
     out = ConfirmationOut(
         order_id=o.id,
         number=o.number,
         status=o.status,
-        total_ttc=amount,
+        total_ttc=result.amount_ttc,
         balance_after=result.balance_after,
         override_used=result.override_used,
     )

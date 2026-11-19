@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ApiError, errorMessage } from "../api/errors";
+import { looksLikeGroupedThousands } from "../format";
 import { parseQuantity } from "./parse";
 import { useCreateWithdrawal, type Order, type Withdrawal } from "./queries";
 
@@ -29,7 +30,9 @@ export function WithdrawalForm({
   let qtyError: string | null = null;
   if (rawQuantity.trim()) {
     if (parsedQty === null) {
-      qtyError = t("orders.quantityInvalid");
+      qtyError = looksLikeGroupedThousands(rawQuantity)
+        ? t("orders.quantityAmbiguous")
+        : t("orders.quantityInvalid");
     } else if (exceedsRemaining) {
       qtyError = t("withdrawals.quantityExceedsRemaining", { remaining: order.remaining_m3 });
     }

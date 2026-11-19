@@ -1,3 +1,4 @@
+from datetime import datetime
 import uuid
 from decimal import Decimal
 
@@ -9,7 +10,7 @@ from oualimp.modules.audit import record_event
 from oualimp.modules.concrete.errors import ConcreteError
 from oualimp.modules.concrete.models import Adjustment, Order, OrderStatus, Withdrawal, WithdrawalStatus
 from oualimp.modules.concrete.orders import get_order, lock_order
-from oualimp.modules.identity import CurrentUser, ensure_plant_access
+from oualimp.modules.identity import CurrentUser, Role, ensure_plant_access
 from oualimp.modules.numbering import next_number
 from oualimp.money import to_str
 
@@ -164,3 +165,21 @@ def mark_exited(db: Session, w: Withdrawal, actor: CurrentUser) -> None:
     w.exited_by = actor.id
     w.exited_by_name = actor.full_name
     db.flush()
+
+
+def list_exited_between(
+    db: Session,
+    actor: CurrentUser,
+    *,
+    start: datetime,
+    end: datetime,
+) -> list[Withdrawal]:
+    stmt = select(Withdrawal).where(
+        Withdrawal.status == WithdrawalStatus.EXITED,
+        Withdrawal.exited_at >= start,
+        Withdrawal.exited_at < end,
+    )
+    if actor.role is not Role.ADMIN:
+        stmt = stmt.where(Withdrawal.plant_id.in_(actor.plant_ids))
+    stmt = stmt.order_by(Withdrawal.exited_at.desc())
+    return list(db.scalars(stmt))

@@ -14,6 +14,7 @@ import {
   useChangeDiscount,
   useConfirmPayment,
   useGrantOverride,
+  useIncreasePaymentPreview,
   useOrder,
   usePaymentPreview,
   type Order,
@@ -96,7 +97,10 @@ function CancelModal({ order, onClose }: { order: Order; onClose: () => void }) 
 
 function OverrideModal({ order, onClose }: { order: Order; onClose: () => void }) {
   const { t } = useTranslation();
-  const preview = usePaymentPreview(order.id, true);
+  const isIncrease = !!order.pending_increase;
+  const orderPreview = usePaymentPreview(order.id, !isIncrease);
+  const increasePreview = useIncreasePaymentPreview(order.pending_increase?.id ?? "", isIncrease);
+  const preview = isIncrease ? increasePreview : orderPreview;
   const grant = useGrantOverride(order.id);
   const p = preview.data;
   return (
@@ -226,7 +230,7 @@ export function OrderPage() {
               {t("orders.changeDiscount")}
             </Button>
           )}
-          {awaiting && isManager && isSale && (
+          {isManager && isSale && (awaiting || !!order.pending_increase) && (
             <Button variant="light" onClick={() => setDialog("override")}>
               {t("orders.override")}
             </Button>

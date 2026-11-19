@@ -121,20 +121,34 @@ def apply_increase(db: Session, order: Order, increase: OrderIncrease, actor: Cu
     db.flush()
 
 
-def approve_increase(db: Session, increase_id: uuid.UUID, actor: CurrentUser) -> OrderIncrease:
+def get_increase(db: Session, increase_id: uuid.UUID, actor: CurrentUser) -> OrderIncrease:
     inc = db.get(OrderIncrease, increase_id)
     if inc is None:
         raise ConcreteError("increase_not_found")
     ensure_plant_access(actor, inc.order.plant_id)
-    order = lock_order(db, inc.order_id, actor)
-    if order.kind != OrderKind.INTERNAL:
-        raise ConcreteError("not_internal")
-    inc = db.execute(
+    return inc
+
+
+def lock_increase(db: Session, increase_id: uuid.UUID, actor: CurrentUser) -> OrderIncrease:
+    stmt = (
         select(OrderIncrease)
         .where(OrderIncrease.id == increase_id)
         .with_for_update(of=OrderIncrease)
         .execution_options(populate_existing=True)
-    ).scalar_one()
+    )
+    inc = db.scalar(stmt)
+    if inc is None:
+        raise ConcreteError("increase_not_found")
+    ensure_plant_access(actor, inc.order.plant_id)
+    return inc
+
+
+def approve_increase(db: Session, increase_id: uuid.UUID, actor: CurrentUser) -> OrderIncrease:
+    inc = get_increase(db, increase_id, actor)
+    order = lock_order(db, inc.order_id, actor)
+    if order.kind != OrderKind.INTERNAL:
+        raise ConcreteError("not_internal")
+    inc = lock_increase(db, increase_id, actor)
     if inc.status != IncreaseStatus.PENDING:
         raise ConcreteError("increase_not_pending")
     apply_increase(db, order, inc, actor)
@@ -146,12 +160,17 @@ def list_increases(
     actor: CurrentUser,
     *,
     status: str | None = None,
+    kind: OrderKind | None = None,
     oldest_first: bool = True,
     limit: int = 50,
 ) -> list[OrderIncrease]:
     stmt = select(OrderIncrease).join(OrderIncrease.order)
     if actor.role is not Role.ADMIN:
         stmt = stmt.where(Order.plant_id.in_(actor.plant_ids))
+    if actor.role == Role.CASHIER:
+        stmt = stmt.where(Order.kind == OrderKind.SALE)
+    elif kind is not None:
+        stmt = stmt.where(Order.kind == kind)
     if status is not None:
         stmt = stmt.where(OrderIncrease.status == status)
     order_cols = (

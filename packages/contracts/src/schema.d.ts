@@ -3345,6 +3345,7 @@ export interface operations {
         parameters: {
             query?: {
                 status?: string | null;
+                kind?: components["schemas"]["OrderKind"] | null;
                 order?: "asc" | "desc";
                 limit?: number;
             };

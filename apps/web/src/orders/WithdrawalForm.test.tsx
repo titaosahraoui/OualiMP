@@ -140,4 +140,24 @@ describe("WithdrawalForm", () => {
     expect(await screen.findByText("BON DE LIVRAISON")).toBeInTheDocument();
     expect(screen.getByText("BL-P1-2026-000001")).toBeInTheDocument();
   });
+
+  it("refuses ambiguous grouped-thousands quantity input", async () => {
+    mockMe({ ...AGENT, plants: [P1] });
+    server.use(
+      http.get("*/api/orders/o1", () => HttpResponse.json(ORDER)),
+      http.get("*/api/orders/o1/withdrawals", () => HttpResponse.json([])),
+    );
+
+    const user = userEvent.setup();
+    renderApp("/orders/o1");
+
+    const newBtn = await screen.findByRole("button", { name: "Nouveau bon" });
+    await user.click(newBtn);
+
+    const qtyInput = await screen.findByLabelText(/Quantité/);
+    await user.type(qtyInput, "10.500");
+
+    expect(await screen.findByText(/ambiguë/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Créer le bon" })).toBeDisabled();
+  });
 });

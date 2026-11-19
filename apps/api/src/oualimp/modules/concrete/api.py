@@ -417,7 +417,7 @@ def create_withdrawal(
 def list_withdrawals(
     order_id: uuid.UUID,
     db: Session = Depends(get_db),
-    me: CurrentUser = DESK,
+    me: CurrentUser = NOTE_VIEWERS,
 ) -> list[WithdrawalOut]:
     try:
         items = withdrawal_service.list_withdrawals(db, order_id, me)
@@ -566,12 +566,15 @@ def approve_increase(
 @order_increases_router.get("", responses={403: {}, 422: {}})
 def list_increases(
     status: str | None = Query("pending"),
+    kind: OrderKind | None = None,
     order: Literal["asc", "desc"] = "asc",
     limit: int = Query(50, ge=1, le=200),
     db: Session = Depends(get_db),
     me: CurrentUser = CASHIER_OR_MANAGER,
 ) -> list[OrderIncreaseOut]:
-    items = changes_service.list_increases(db, me, status=status, oldest_first=(order == "asc"), limit=limit)
+    items = changes_service.list_increases(
+        db, me, status=status, kind=kind, oldest_first=(order == "asc"), limit=limit
+    )
     return [increase_out(inc) for inc in items]
 
 
