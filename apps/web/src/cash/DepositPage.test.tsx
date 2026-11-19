@@ -3,6 +3,7 @@ import { http, HttpResponse } from "msw";
 
 import type { components } from "@oualimp/contracts";
 
+import { money } from "../test/money";
 import { renderApp } from "../test/render";
 import { CASHIER, mockMe, server } from "../test/server";
 
@@ -138,6 +139,29 @@ it("customer picker sends no request for 1 character and one ?q= after the debou
   await waitFor(() => expect(queries).toEqual(["bat"]));
   await new Promise((r) => setTimeout(r, 400));
   expect(queries).toEqual(["bat"]);
+});
+
+it("shows the Customer's account and the balance after the typed amount", async () => {
+  server.use(
+    http.get("*/api/customers/:id/account", () =>
+      HttpResponse.json({
+        customer_id: BATIR.id,
+        balance: "-40000.00",
+        debt: "40000.00",
+        credit_limit: "100000.00",
+        available_credit: "60000.00",
+        entries: [],
+        next_before: null,
+      }),
+    ),
+  );
+  const { user } = renderApp("/cash/deposits/new");
+  await pickCustomer(user);
+  const summary = await screen.findByRole("region", { name: "Compte client" });
+  expect(await within(summary).findByText(money("-40000.00"))).toBeInTheDocument();
+  await user.type(screen.getByLabelText("Montant (DA)"), "15000");
+  const after = await within(summary).findByText("Solde après versement");
+  expect(within(after.parentElement!).getByText(money("-25000.00"))).toBeInTheDocument();
 });
 
 it("deposit page preselects customer from ?customer=", async () => {

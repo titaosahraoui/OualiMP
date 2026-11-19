@@ -1,4 +1,4 @@
-import { Alert, Anchor, Button, SegmentedControl, Stack, Text, TextInput, Title } from "@mantine/core";
+import { Alert, Anchor, Button, Card, Grid, Group, SegmentedControl, Stack, Text, TextInput, Title } from "@mantine/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
@@ -8,10 +8,11 @@ import type { components } from "@oualimp/contracts";
 
 import { api } from "../api/client";
 import { ApiError, errorCode, errorMessage } from "../api/errors";
+import { CustomerAccountSummary } from "../customers/CustomerAccountSummary";
 import { CustomerPicker } from "../customers/CustomerPicker";
 import { CUSTOMERS_KEY } from "../customers/queries";
 import { formatDzd, looksLikeGroupedThousands, parseDecimalInput } from "../format";
-import { toCents } from "./cents";
+import { fromCents, toCents } from "./cents";
 
 type Method = components["schemas"]["DepositMethod"];
 
@@ -90,7 +91,7 @@ export function DepositPage() {
 
   return (
     <form onSubmit={onSubmit}>
-      <Stack maw={560}>
+      <Stack>
         <Title order={2}>{t("cash.depositTitle")}</Title>
         {code && (
           <Alert color="red" role="alert">
@@ -102,46 +103,75 @@ export function DepositPage() {
             )}
           </Alert>
         )}
-        <CustomerPicker label={t("cash.customer")} value={customerId} initial={initial.data} onChange={(id) => setCustomerId(id)} />
-        <div>
-          <Text size="sm" fw={500} mb={4}>
-            {t("cash.method")}
-          </Text>
-          <SegmentedControl
-            fullWidth
-            value={method}
-            onChange={(v) => setMethod(v as Method)}
-            data={METHODS.map((m) => ({ value: m, label: t(`methods.${m}`) }))}
-          />
-        </div>
-        <TextInput
-          label={t("cash.amount")}
-          description={t("cash.amountHelp")}
-          inputMode="decimal"
-          value={amount}
-          error={amountError}
-          onChange={(e) => setAmount(e.currentTarget.value)}
-        />
-        {amountOk && amountValue !== null && (
-          <Text size="sm" c="dimmed" mt={-8}>
-            = {formatDzd(amountValue)}
-          </Text>
-        )}
-        {showReference && (
-          <TextInput
-            label={t("cash.reference")}
-            required={NEEDS_REFERENCE.includes(method)}
-            value={reference}
-            onChange={(e) => setReference(e.currentTarget.value)}
-          />
-        )}
-        {showBank && (
-          <TextInput label={t("cash.bank")} required value={bank} onChange={(e) => setBank(e.currentTarget.value)} />
-        )}
-        <TextInput label={t("cash.note")} value={note} onChange={(e) => setNote(e.currentTarget.value)} />
-        <Button type="submit" loading={save.isPending} disabled={!valid}>
-          {t("cash.submit")}
-        </Button>
+        <Grid gutter="lg" align="flex-start">
+          <Grid.Col span={{ base: 12, md: 7 }}>
+            <Card>
+              <Stack>
+                <CustomerPicker label={t("cash.customer")} value={customerId} initial={initial.data} onChange={(id) => setCustomerId(id)} />
+                <div>
+                  <Text size="sm" fw={500} mb={4}>
+                    {t("cash.method")}
+                  </Text>
+                  <SegmentedControl
+                    fullWidth
+                    value={method}
+                    onChange={(v) => setMethod(v as Method)}
+                    data={METHODS.map((m) => ({ value: m, label: t(`methods.${m}`) }))}
+                  />
+                </div>
+                <TextInput
+                  label={t("cash.amount")}
+                  description={t("cash.amountHelp")}
+                  size="lg"
+                  inputMode="decimal"
+                  value={amount}
+                  error={amountError}
+                  onChange={(e) => setAmount(e.currentTarget.value)}
+                />
+                {amountOk && amountValue !== null && (
+                  <Text size="sm" c="dimmed" mt={-8}>
+                    = {formatDzd(amountValue)}
+                  </Text>
+                )}
+                {showReference && (
+                  <TextInput
+                    label={t("cash.reference")}
+                    required={NEEDS_REFERENCE.includes(method)}
+                    value={reference}
+                    onChange={(e) => setReference(e.currentTarget.value)}
+                  />
+                )}
+                {showBank && (
+                  <TextInput label={t("cash.bank")} required value={bank} onChange={(e) => setBank(e.currentTarget.value)} />
+                )}
+                <TextInput label={t("cash.note")} value={note} onChange={(e) => setNote(e.currentTarget.value)} />
+              </Stack>
+            </Card>
+          </Grid.Col>
+          <Grid.Col span={{ base: 12, md: 5 }}>
+            <Stack>
+              <CustomerAccountSummary customerId={customerId}>
+                {(account) => {
+                  const balance = toCents(account.balance);
+                  if (!amountOk || cents === null || balance === null) return null;
+                  return (
+                    <Group justify="space-between" wrap="nowrap" pt={8} style={{ borderTop: "1px solid var(--mantine-color-default-border)" }}>
+                      <Text size="sm" fw={600}>
+                        {t("cash.balanceAfter")}
+                      </Text>
+                      <Text size="sm" fw={700} c={balance + cents < 0n ? "red" : "green"}>
+                        {formatDzd(fromCents(balance + cents))}
+                      </Text>
+                    </Group>
+                  );
+                }}
+              </CustomerAccountSummary>
+              <Button type="submit" size="md" loading={save.isPending} disabled={!valid}>
+                {t("cash.submit")}
+              </Button>
+            </Stack>
+          </Grid.Col>
+        </Grid>
       </Stack>
     </form>
   );

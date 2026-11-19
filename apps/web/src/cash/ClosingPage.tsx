@@ -1,4 +1,4 @@
-import { Alert, Button, Group, Modal, Paper, SimpleGrid, Stack, Text, Textarea, TextInput, Title } from "@mantine/core";
+import { Alert, Button, Group, Modal, SimpleGrid, Stack, Text, Textarea, TextInput, Title } from "@mantine/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
@@ -8,24 +8,10 @@ import type { components } from "@oualimp/contracts";
 import { api } from "../api/client";
 import { ApiError, errorCode, errorMessage } from "../api/errors";
 import { formatDateTime, formatDzd, looksLikeGroupedThousands, parseDecimalInput, todayAlgiers } from "../format";
+import { StatCard } from "../layout/StatCard";
 import { fromCents, toCents } from "./cents";
 
 type Closing = components["schemas"]["ClosingOut"];
-
-function Figure({ label, value, testId, color }: { label: string; value: string; testId?: string; color?: string }) {
-  return (
-    <Paper withBorder p="sm">
-      <Text size="sm" c="dimmed">
-        {label}
-      </Text>
-      <Text size="lg" fw={600} data-testid={testId} style={color ? { color } : undefined}>
-        {value}
-      </Text>
-    </Paper>
-  );
-}
-
-const RED = "var(--mantine-color-red-filled)";
 
 function ClosedView({ closing }: { closing: Closing }) {
   const { t } = useTranslation();
@@ -34,12 +20,12 @@ function ClosedView({ closing }: { closing: Closing }) {
     <Stack>
       <Alert color="green">{t("closing.doneTitle")}</Alert>
       <SimpleGrid cols={{ base: 1, sm: 3 }}>
-        <Figure label={t("closing.expected")} value={formatDzd(closing.expected_cash)} />
-        <Figure label={t("closing.counted")} value={formatDzd(closing.counted_cash)} />
-        <Figure
+        <StatCard label={t("closing.expected")} value={formatDzd(closing.expected_cash)} />
+        <StatCard label={t("closing.counted")} value={formatDzd(closing.counted_cash)} />
+        <StatCard
           label={t("closing.difference")}
           value={formatDzd(closing.difference)}
-          color={nonZero ? RED : undefined}
+          color={nonZero ? "red" : undefined}
         />
       </SimpleGrid>
       <Text size="sm">
@@ -133,8 +119,8 @@ export function ClosingPage() {
         <form onSubmit={onSubmit}>
           <Stack>
             <SimpleGrid cols={{ base: 1, sm: 2 }}>
-              <Figure label={t("closing.expected")} value={formatDzd(p.expected_cash)} />
-              <Figure label={t("closing.count")} value={String(p.cash_deposit_count)} />
+              <StatCard label={t("closing.expected")} value={formatDzd(p.expected_cash)} />
+              <StatCard label={t("closing.count")} value={String(p.cash_deposit_count)} />
             </SimpleGrid>
             {close.isError && (
               <Alert color="red" role="alert">
@@ -150,11 +136,12 @@ export function ClosingPage() {
               onChange={(e) => setCounted(e.currentTarget.value)}
             />
             {diffCents !== null && (
-              <Figure
+              <StatCard
                 label={t("closing.difference")}
                 value={formatDzd(fromCents(diffCents))}
                 testId="difference"
-                color={diffCents !== 0n ? RED : undefined}
+                color={diffCents !== 0n ? "red" : "green"}
+                hint={diffCents === 0n ? t("closing.balanced") : t("closing.unbalanced")}
               />
             )}
             <Textarea
@@ -178,13 +165,13 @@ export function ClosingPage() {
         >
           <Stack>
             <SimpleGrid cols={3}>
-              <Figure label={t("closing.expected")} value={formatDzd(p.expected_cash)} testId="confirm-expected" />
-              <Figure label={t("closing.counted")} value={formatDzd(fromCents(countedCents ?? 0n))} testId="confirm-counted" />
-              <Figure
+              <StatCard label={t("closing.expected")} value={formatDzd(p.expected_cash)} testId="confirm-expected" />
+              <StatCard label={t("closing.counted")} value={formatDzd(fromCents(countedCents ?? 0n))} testId="confirm-counted" />
+              <StatCard
                 label={t("closing.difference")}
                 value={formatDzd(fromCents(diffCents))}
                 testId="confirm-difference"
-                color={diffCents !== 0n ? RED : undefined}
+                color={diffCents !== 0n ? "red" : undefined}
               />
             </SimpleGrid>
             <Text>{t("closing.confirmWarning")}</Text>

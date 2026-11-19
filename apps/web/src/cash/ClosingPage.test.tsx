@@ -48,7 +48,7 @@ it("closing shows écart and requires a note when non-zero", async () => {
   await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Confirmer la clôture" }));
   expect(await screen.findByText("Caisse clôturée")).toBeInTheDocument();
   expect(body).toMatchObject({ counted_cash: "990", note: "Billet déchiré" });
-  expect(screen.queryByLabelText("Espèces comptées")).toBeNull();
+  expect(screen.queryByRole("textbox", { name: "Espèces comptées" })).toBeNull();
 });
 
 it("a zero écart needs no note", async () => {
@@ -58,12 +58,24 @@ it("a zero écart needs no note", async () => {
   expect(screen.getByRole("button", { name: "Clôturer la caisse" })).toBeEnabled();
 });
 
+it("the difference card says in words whether the cash is right", async () => {
+  server.use(http.get("*/api/cash-closings/preview", () => HttpResponse.json(PREVIEW)));
+  const { user } = renderApp("/cash/closing");
+  const counted = await screen.findByLabelText("Espèces comptées");
+  await user.type(counted, "1000");
+  const card = () => screen.getByRole("group", { name: "Écart" });
+  expect(within(card()).getByText("Caisse juste")).toBeInTheDocument();
+  await user.clear(counted);
+  await user.type(counted, "990");
+  expect(within(card()).getByText("Écart à justifier dans la note")).toBeInTheDocument();
+});
+
 it("already-closed day shows closing read-only", async () => {
   server.use(http.get("*/api/cash-closings/preview", () => HttpResponse.json({ ...PREVIEW, closed: CLOSED })));
   renderApp("/cash/closing");
   expect(await screen.findByText("Caisse clôturée")).toBeInTheDocument();
   expect(screen.getByText("Billet déchiré")).toBeInTheDocument();
-  expect(screen.queryByLabelText("Espèces comptées")).toBeNull();
+  expect(screen.queryByRole("textbox", { name: "Espèces comptées" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Clôturer la caisse" })).toBeNull();
 });
 

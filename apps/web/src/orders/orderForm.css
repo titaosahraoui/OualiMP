@@ -1,0 +1,7 @@
+/* The price stays in view while the Agent fills the fields (desktop only; stacked on phones). */
+@media (min-width: 62em) {
+  .order-summary {
+    position: sticky;
+    top: calc(var(--app-shell-header-height, 60px) + var(--mantine-spacing-md));
+  }
+}

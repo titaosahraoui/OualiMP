@@ -15,6 +15,22 @@ export function errorText(error: unknown, translate: (code: string) => string): 
   return translate(error instanceof ApiError ? error.code : "network");
 }
 
+/** A Customer's balance, Credit Limit and available credit (the statement's first line only). */
+export function useCustomerAccount(customerId: string | null) {
+  return useQuery({
+    queryKey: [...CUSTOMERS_KEY, customerId, "account", "summary"],
+    enabled: customerId !== null,
+    retry: false,
+    queryFn: async () => {
+      const { data, error } = await api.GET("/api/customers/{customer_id}/account", {
+        params: { path: { customer_id: customerId! }, query: { limit: 1 } },
+      });
+      if (!data) throw new ApiError(errorCode(error));
+      return data;
+    },
+  });
+}
+
 /** Customers matching `q` (name, company, phone or NIF); an empty `q` lists the first ones. */
 export function useCustomerSearch(q: string, { includeInactive = false, enabled = true } = {}) {
   return useQuery({

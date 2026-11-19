@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 
 import { money } from "../test/money";
@@ -226,4 +226,50 @@ it("order form shows the discount ceiling hint", async () => {
   );
   renderApp("/orders/new");
   expect(await screen.findByText("Remise max : 5.00 %")).toBeInTheDocument();
+});
+
+describe("Customer account beside the form", () => {
+  const ACCOUNT = {
+    customer_id: "c1",
+    balance: "-100000.00",
+    debt: "100000.00",
+    credit_limit: "150000.00",
+    available_credit: "50000.00",
+    entries: [],
+    next_before: null,
+  };
+  const OVER = "Le total dépasse le crédit disponible : un versement ou une dérogation sera nécessaire.";
+
+  it("shows the picked Customer's balance and available credit", async () => {
+    mockApi();
+    server.use(http.get("*/api/customers/:id/account", () => HttpResponse.json(ACCOUNT)));
+    const { user } = renderApp("/orders/new");
+    await user.click(await screen.findByRole("textbox", { name: "Client" }));
+    await user.paste("Sarl");
+    await user.click(await screen.findByRole("option", { name: /Sarl Batir/ }));
+    const summary = await screen.findByRole("region", { name: "Compte client" });
+    expect(await within(summary).findByText(money("50000.00"))).toBeInTheDocument();
+    expect(within(summary).getByText(money("-100000.00"))).toBeInTheDocument();
+  });
+
+  it("warns when the Quote's total exceeds the available credit", async () => {
+    mockApi();
+    server.use(http.get("*/api/customers/:id/account", () => HttpResponse.json(ACCOUNT)));
+    const { user } = renderApp("/orders/new");
+    await fillSale(user);
+    expect(await screen.findByText(OVER)).toBeInTheDocument();
+  }, 40000);
+
+  it("does not warn when the available credit covers the total", async () => {
+    mockApi();
+    server.use(
+      http.get("*/api/customers/:id/account", () =>
+        HttpResponse.json({ ...ACCOUNT, balance: "0.00", debt: "0.00", available_credit: "150000.00" }),
+      ),
+    );
+    const { user } = renderApp("/orders/new");
+    await fillSale(user);
+    await screen.findByText(money("142612.58"));
+    expect(screen.queryByText(OVER)).toBeNull();
+  }, 40000);
 });
