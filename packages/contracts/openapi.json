@@ -2348,6 +2348,56 @@
         "title": "OverrideOut",
         "type": "object"
       },
+      "PaperWithdrawalIn": {
+        "description": "A paper Delivery Note written during an outage, entered afterwards with the exit time on the paper.",
+        "properties": {
+          "driver": {
+            "maxLength": 80,
+            "minLength": 2,
+            "title": "Driver",
+            "type": "string"
+          },
+          "exited_at": {
+            "format": "date-time",
+            "title": "Exited At",
+            "type": "string"
+          },
+          "paper_number": {
+            "maxLength": 28,
+            "minLength": 1,
+            "title": "Paper Number",
+            "type": "string"
+          },
+          "quantity_m3": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 9999.99,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Quantity M3"
+          },
+          "truck": {
+            "maxLength": 20,
+            "minLength": 2,
+            "title": "Truck",
+            "type": "string"
+          }
+        },
+        "required": [
+          "quantity_m3",
+          "truck",
+          "driver",
+          "paper_number",
+          "exited_at"
+        ],
+        "title": "PaperWithdrawalIn",
+        "type": "object"
+      },
       "PasswordResetIn": {
         "properties": {
           "password": {
@@ -3494,6 +3544,10 @@
             "title": "Order Number",
             "type": "string"
           },
+          "paper": {
+            "title": "Paper",
+            "type": "boolean"
+          },
           "quantity_m3": {
             "title": "Quantity M3",
             "type": "string"
@@ -3520,7 +3574,8 @@
           "exited_at",
           "exited_by_name",
           "cancelled_at",
-          "cancel_reason"
+          "cancel_reason",
+          "paper"
         ],
         "title": "WithdrawalOut",
         "type": "object"
@@ -5972,6 +6027,62 @@
         "summary": "Grant Override",
         "tags": [
           "cashdesk"
+        ]
+      }
+    },
+    "/api/orders/{order_id}/paper-withdrawals": {
+      "post": {
+        "operationId": "create_paper_withdrawal_api_orders__order_id__paper_withdrawals_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaperWithdrawalIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WithdrawalOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Create Paper Withdrawal",
+        "tags": [
+          "concrete",
+          "concrete"
         ]
       }
     },

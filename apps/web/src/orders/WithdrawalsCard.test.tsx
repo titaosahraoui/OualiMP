@@ -4,7 +4,7 @@ import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
 import { renderApp } from "../test/render";
-import { AGENT, mockMe, server } from "../test/server";
+import { AGENT, CASHIER, mockMe, server } from "../test/server";
 
 const P1 = { id: "pl1", code: "P1", name: "Centrale 1" };
 
@@ -57,6 +57,7 @@ const WITHDRAWALS = [
     exited_by_name: null,
     cancelled_at: null,
     cancel_reason: null,
+    paper: false,
   },
 ];
 
@@ -112,5 +113,40 @@ describe("WithdrawalsCard", () => {
     await waitFor(() => {
       expect(cancelledBodies).toEqual([{ reason: "Camion en panne" }]);
     });
+  });
+
+  it("marks paper notes and offers no print for them", async () => {
+    mockMe({ ...AGENT, plants: [P1] });
+    const paper = {
+      ...WITHDRAWALS[0],
+      id: "w2",
+      number: "BLP-P1-000123",
+      status: "exited",
+      exited_at: "2026-01-05T14:30:00Z",
+      exited_by_name: "Karim Commercial",
+      paper: true,
+    };
+    server.use(
+      http.get("*/api/orders/o1", () => HttpResponse.json(ORDER)),
+      http.get("*/api/orders/o1/withdrawals", () => HttpResponse.json([WITHDRAWALS[0], paper])),
+    );
+    renderApp("/orders/o1");
+    const row = (await screen.findByText("BLP-P1-000123")).closest("tr")!;
+    expect(within(row).getByText("Papier")).toBeInTheDocument();
+    expect(within(row).queryByRole("link", { name: "Bon" })).not.toBeInTheDocument();
+    const systemRow = screen.getByText("BL-P1-2026-000001").closest("tr")!;
+    expect(within(systemRow).getByRole("link", { name: "Bon" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Saisir un BL papier" })).toBeInTheDocument();
+  });
+
+  it("does not offer paper entry to a cashier", async () => {
+    mockMe({ ...CASHIER, plants: [P1] });
+    server.use(
+      http.get("*/api/orders/o1", () => HttpResponse.json(ORDER)),
+      http.get("*/api/orders/o1/withdrawals", () => HttpResponse.json(WITHDRAWALS)),
+    );
+    renderApp("/orders/o1");
+    expect(await screen.findByText("BL-P1-2026-000001")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Saisir un BL papier" })).not.toBeInTheDocument();
   });
 });

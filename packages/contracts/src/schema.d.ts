@@ -727,6 +727,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orders/{order_id}/paper-withdrawals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Paper Withdrawal */
+        post: operations["create_paper_withdrawal_api_orders__order_id__paper_withdrawals_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/orders/{order_id}/payment": {
         parameters: {
             query?: never;
@@ -1672,6 +1689,25 @@ export interface components {
             /** Used At */
             used_at: string | null;
         };
+        /**
+         * PaperWithdrawalIn
+         * @description A paper Delivery Note written during an outage, entered afterwards with the exit time on the paper.
+         */
+        PaperWithdrawalIn: {
+            /** Driver */
+            driver: string;
+            /**
+             * Exited At
+             * Format: date-time
+             */
+            exited_at: string;
+            /** Paper Number */
+            paper_number: string;
+            /** Quantity M3 */
+            quantity_m3: number | string;
+            /** Truck */
+            truck: string;
+        };
         /** PasswordResetIn */
         PasswordResetIn: {
             /** Password */
@@ -2064,6 +2100,8 @@ export interface components {
             order_id: string;
             /** Order Number */
             order_number: string;
+            /** Paper */
+            paper: boolean;
             /** Quantity M3 */
             quantity_m3: string;
             status: components["schemas"]["WithdrawalStatus"];
@@ -4145,6 +4183,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OverrideOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_paper_withdrawal_api_orders__order_id__paper_withdrawals_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaperWithdrawalIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WithdrawalOut"];
                 };
             };
             /** @description Forbidden */
