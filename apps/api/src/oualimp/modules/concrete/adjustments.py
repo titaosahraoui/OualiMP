@@ -14,8 +14,8 @@ from oualimp.modules.concrete.models import (
     Withdrawal,
     WithdrawalStatus,
 )
-from oualimp.modules.concrete.orders import get_order, lock_order
-from oualimp.modules.concrete.withdrawals import refresh_status
+from oualimp.modules.concrete.orders import get_order, lock_order, value_of
+from oualimp.modules.concrete.withdrawals import refresh_status, withdrawn_m3
 from oualimp.modules.identity import CurrentUser, ensure_plant_access
 from oualimp.money import to_str
 
@@ -56,10 +56,19 @@ def create_adjustment(
     if quantity_returned_m3 > max_returnable:
         raise ConcreteError("quantity_returned_too_large")
 
-    if credit_amount > Decimal("0.00"):
-        if order.kind != OrderKind.SALE:
-            raise ConcreteError("not_sale")
-        if credit_amount > order.total_ttc:
+    if credit_amount > Decimal("0.00") and order.kind != OrderKind.SALE:
+        raise ConcreteError("not_sale")
+    if order.kind == OrderKind.SALE:
+        # Returned concrete goes back to the Order (re-delivered, or credited by a reduction or an
+        # early close), so credits may only cover concrete the Customer keeps: all the Order's
+        # Adjustment credits together never exceed the value of what stays delivered.
+        credited = db.scalar(
+            select(func.coalesce(func.sum(Adjustment.credit_amount), Decimal("0.00"))).where(
+                Adjustment.order_id == order.id
+            )
+        ) or Decimal("0.00")
+        delivered_after = withdrawn_m3(db, order) - quantity_returned_m3
+        if credited + credit_amount > value_of(order, delivered_after):
             raise ConcreteError("credit_too_large")
 
     adj = Adjustment(

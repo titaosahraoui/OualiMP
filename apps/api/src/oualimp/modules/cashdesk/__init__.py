@@ -73,5 +73,6 @@ __all__ = [
     "void_unused_override",
 ]
 
-from oualimp.modules.concrete import register_close_hook
+from oualimp.modules.concrete import register_close_hook, register_increase_cancel_hook
 register_close_hook(void_unused_override)
+register_increase_cancel_hook(void_unused_override)

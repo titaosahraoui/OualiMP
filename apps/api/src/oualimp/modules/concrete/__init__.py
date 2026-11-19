@@ -15,6 +15,7 @@ from oualimp.modules.concrete.changes import (
     lock_increase,
     pending_increase,
     reduce_quantity,
+    register_increase_cancel_hook,
     request_increase,
 )
 from oualimp.modules.concrete.errors import ConcreteError
@@ -127,6 +128,7 @@ __all__ = [
     "reduce_quantity",
     "refresh_status",
     "register_close_hook",
+    "register_increase_cancel_hook",
     "request_increase",
     "router",
     "stored_prices",

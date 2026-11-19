@@ -93,6 +93,7 @@ _Avoid_: Consommation interne, free order
 
 **Adjustment**:
 A Manager's recorded correction to an Order after a Gate Exit (quantity and/or account credit), always with a reason.
+Returned quantity goes back to the Order (re-delivered, or credited by a reduction or an early close); a credit only covers concrete the Customer keeps, so an Order's Adjustment credits together never exceed the value of what stays delivered.
 _Avoid_: Correction, edit, retour
 
 **Withdrawal**:

@@ -15,18 +15,31 @@ from oualimp.modules.numbering import next_number
 from oualimp.money import to_str
 
 
+def withdrawn_m3_many(db: Session, order_ids: list[uuid.UUID]) -> dict[uuid.UUID, Decimal]:
+    """Withdrawn quantity per Order = Σ non-cancelled Withdrawals − Σ returned Adjustments (never below 0)."""
+    if not order_ids:
+        return {}
+    taken = dict(
+        db.execute(
+            select(Withdrawal.order_id, func.sum(Withdrawal.quantity_m3))
+            .where(Withdrawal.order_id.in_(order_ids), Withdrawal.status != WithdrawalStatus.CANCELLED)
+            .group_by(Withdrawal.order_id)
+        ).all()
+    )
+    returned = dict(
+        db.execute(
+            select(Adjustment.order_id, func.sum(Adjustment.quantity_returned_m3))
+            .where(Adjustment.order_id.in_(order_ids))
+            .group_by(Adjustment.order_id)
+        ).all()
+    )
+    zero = Decimal("0.00")
+    return {i: max(zero, (taken.get(i) or zero) - (returned.get(i) or zero)) for i in order_ids}
+
+
 def withdrawn_m3(db: Session, order: Order) -> Decimal:
     """Withdrawn quantity of an Order = Σ non-cancelled Withdrawals − Σ returned Adjustments."""
-    stmt = select(func.coalesce(func.sum(Withdrawal.quantity_m3), Decimal("0.00"))).where(
-        Withdrawal.order_id == order.id,
-        Withdrawal.status != WithdrawalStatus.CANCELLED,
-    )
-    withdrawn = db.scalar(stmt) or Decimal("0.00")
-    adj_stmt = select(func.coalesce(func.sum(Adjustment.quantity_returned_m3), Decimal("0.00"))).where(
-        Adjustment.order_id == order.id,
-    )
-    returned = db.scalar(adj_stmt) or Decimal("0.00")
-    return max(Decimal("0.00"), withdrawn - returned)
+    return withdrawn_m3_many(db, [order.id])[order.id]
 
 
 def refresh_status(db: Session, order: Order) -> None:

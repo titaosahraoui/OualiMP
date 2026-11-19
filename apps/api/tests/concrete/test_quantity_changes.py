@@ -159,7 +159,7 @@ def test_close_early_with_nothing_withdrawn_credits_everything(agent_client, cas
     o = confirmed_order(agent_client, cashier_client, db, customer)
     r = manager_client.post(f"/api/orders/{o['id']}/close", json={"reason": "Annulé après confirmation"})
     assert r.status_code == 200
-    assert (r.json()["status"], r.json()["total_ttc"]) == ("closed_early", "23324.00")
+    assert (r.json()["status"], r.json()["total_ttc"]) == ("closed_early", "0.00")  # #18/#19: nothing delivered
     entries = cashier_client.get(f"/api/customers/{customer.id}/account").json()["entries"]
     credits = [e for e in entries if e["kind"] == "order_credit"]
     assert len(credits) == 1

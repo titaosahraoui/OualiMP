@@ -1560,6 +1560,15 @@
         "title": "IncreaseIn",
         "type": "object"
       },
+      "IncreaseStatus": {
+        "enum": [
+          "pending",
+          "confirmed",
+          "cancelled"
+        ],
+        "title": "IncreaseStatus",
+        "type": "string"
+      },
       "LoginIn": {
         "properties": {
           "password": {
@@ -5000,7 +5009,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "$ref": "#/components/schemas/IncreaseStatus"
                 },
                 {
                   "type": "null"

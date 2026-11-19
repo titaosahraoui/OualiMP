@@ -1408,6 +1408,11 @@ export interface components {
             /** Quantity M3 */
             quantity_m3: number | string;
         };
+        /**
+         * IncreaseStatus
+         * @enum {string}
+         */
+        IncreaseStatus: "pending" | "confirmed" | "cancelled";
         /** LoginIn */
         LoginIn: {
             /** Password */
@@ -3344,7 +3349,7 @@ export interface operations {
     list_increases_api_order_increases_get: {
         parameters: {
             query?: {
-                status?: string | null;
+                status?: components["schemas"]["IncreaseStatus"] | null;
                 kind?: components["schemas"]["OrderKind"] | null;
                 order?: "asc" | "desc";
                 limit?: number;
