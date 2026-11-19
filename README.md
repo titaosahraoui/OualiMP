@@ -57,7 +57,7 @@ Operator commands (inside the API container): `docker compose -f infrastructure/
 
 ## Pages by role
 
-- **Admin:** Catalogue (products, admixtures), Tarifs (per-Plant Price Lists, immutable and dated), Plafonds (role ceilings), Plants, Users, Audit.
+- **Admin:** Tableau de bord (landing page: period figures per Plant, cash, customer debt, charts by day / Plant / payment method, attention list), Catalogue (products, admixtures), Tarifs (per-Plant Price Lists, immutable and dated), Plafonds (role ceilings), Plants, Users, Audit.
 - **Commercial agent:** Clients, Commandes (list and details), Nouvelle commande (live quote; cancel an unconfirmed Order), Bons de livraison (creation, print A5 with Code128 barcode, cancellation, paper Delivery Notes entered after an outage), quantity increase request.
 - **Manager:** the agent pages plus manager actions on an Order: raise the discount, approve an Internal Order, grant an Override, approve internal order increase, reduce quantity, close order early, record adjustment on exited delivery note.
 - **Cashier:** Versements, Clôtures, Commandes à confirmer (credit check, Payment Confirmation), Augmentations à confirmer (confirm quantity increase payment).

@@ -70,21 +70,20 @@ Prisma, `packages/ui`, `packages/config`, `packages/logger` from the first sketc
 
 ## 4. Backend modules
 
-Each module lives in `apps/api/src/oualimp/modules/<name>/`. **Rule:** a module imports another module only through that module's package (`from oualimp.modules.accounts import post_entry`), never its internal files, and never reads another module's tables. An architecture test enforces this.
+Each module lives in `apps/api/src/oualimp/modules/<name>/`. **Rule:** a module imports another module only through that module's package (`from oualimp.modules.accounts import post_entry`), never its internal files, and never reads another module's tables. An architecture test enforces the import rule. **One exception:** `dashboard` only reads: it queries other modules' tables through their public models (`from oualimp.modules.concrete import Withdrawal`) to compute aggregates, and never writes or audits.
 
 | Module | Owns | Used by |
 |---|---|---|
 | `identity` | Users, roles, Plants, Plant access, sessions, role ceilings | all |
 | `audit` | Append-only log of sensitive actions | all |
 | `numbering` | Gapless yearly document numbers (`RC-…`, `BL-…`) | cashdesk, concrete |
-| `customers` | Customers (business / individual), Credit Limits | cashdesk, concrete |
+| `customers` | Customers (business / individual), Credit Limits, the CSV import of Customers + Opening Balances (`customers/importing.py`, `oualimp import-customers`) | cashdesk, concrete |
 | `accounts` | Customer Account ledger ([ADR 0002](../adr/0002-customer-account-ledger.md)) | cashdesk, concrete |
 | `cashdesk` | Deposits, Receipts, Payment Confirmation, Overrides, Cash Closing | — |
 | `pricing` | Price Lists per Plant, Unit Price calculation, discount ceilings | concrete |
 | `concrete` | Orders, Internal Orders, Withdrawals, Delivery Notes, Adjustments | gate, cashdesk |
 | `gate` | Exit scan → Withdrawal *Exited* | — |
-| `dashboard` | Read-only aggregates | — |
-| `imports` | Customer + Opening Balance import | — |
+| `dashboard` | Read-only aggregates for the Admin dashboard (`GET /api/dashboard`) | — |
 
 Roles: `commercial_agent`, `cashier`, `gate_guard`, `manager`, `admin`. One role per user; non-admins are limited to their assigned Plants.
 
@@ -154,6 +153,12 @@ override(id, order_id, customer_id, approved_by, reason, balance_at_grant, creat
 - **Withdrawn** = Σ non-cancelled Withdrawals − Σ returned Adjustment quantities, computed the same way for the order page and the order list (`withdrawn_m3_many`).
 - Credit Limit set per Customer by Agent / Manager / Admin within `role_ceiling.credit_limit_max` (Admin unlimited).
 - Only `cash` deposits count in the Cash Closing.
+- **Dashboard figures** (Admin, `GET /api/dashboard?from=&to=`, Algiers days, both inclusive, at most 366):
+  - Delivered = exited Withdrawals by exit time (paper ones included, Adjustments not subtracted).
+  - Sales TTC = −Σ `order_charge`; Credits = Σ `order_credit` + `adjustment`, by entry time.
+  - Deposits = live (not cancelled) Deposits by time, per method; cash is company-wide (Deposits have no Plant).
+  - Per Plant: delivered, loads, Orders confirmed, sales; one row per day of the period for the charts.
+  - As of now, whatever the period: total Debt, Customers over their Credit Limit, Orders awaiting confirmation, pending increases, unexited Withdrawals.
 
 **Concrete flow**
 ```
