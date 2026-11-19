@@ -89,6 +89,34 @@ class OrderIn(BaseModel):
     discount_pct: Percent = Decimal("0.00")
 
 
+class IncreaseIn(BaseModel):
+    quantity_m3: Quantity
+
+
+class OrderIncreaseOut(BaseModel):
+    id: uuid.UUID
+    order_id: uuid.UUID
+    order_number: str
+    plant_code: str
+    customer_name: str | None = None
+    internal_recipient: str | None = None
+    quantity_m3: Quantity
+    new_quantity_m3: Quantity
+    amount_ttc: Money | None = None
+    status: str
+    requested_by_name: str
+    requested_at: datetime
+
+
+class PendingIncreaseOut(BaseModel):
+    id: uuid.UUID
+    quantity_m3: Quantity
+    new_quantity_m3: Quantity
+    amount_ttc: Money | None = None
+    requested_by_name: str
+    requested_at: datetime
+
+
 class CancelIn(BaseModel):
     reason: required_text(3, 500)
 
@@ -162,6 +190,7 @@ class OrderOut(BaseModel):
     vat: Money | None
     total_ttc: Money | None
     status: OrderStatus
+    pending_increase: PendingIncreaseOut | None = None
     created_by_name: str
     created_at: datetime
     confirmed_by_name: str | None

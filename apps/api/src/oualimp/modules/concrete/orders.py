@@ -259,6 +259,18 @@ def mark_confirmed(db: Session, order: Order, actor: CurrentUser) -> None:
     db.flush()
 
 
+def stored_prices(order: Order) -> Prices:
+    """The unit prices copied onto the Order when it was taken."""
+    return Prices(
+        price_list_id=order.price_list_id,
+        product_m3=order.product_m3,
+        admixture_m3=order.admixture_m3,
+        transport_km=order.transport_km,
+        pump_m3=order.pump_m3,
+        pump_km=order.pump_km,
+    )
+
+
 def change_discount(db: Session, order_id: uuid.UUID, *, discount_pct: Decimal, actor: CurrentUser) -> Order:
     """Manager action on a sale awaiting confirmation. Totals are recomputed from the prices
     stored on the Order, never from the current Price List."""
@@ -270,14 +282,7 @@ def change_discount(db: Session, order_id: uuid.UUID, *, discount_pct: Decimal, 
     ceiling = _check_ceiling(db, discount_pct, actor)
     if discount_pct == order.discount_pct:
         return order
-    prices = pricing.Prices(
-        price_list_id=order.price_list_id,
-        product_m3=order.product_m3,
-        admixture_m3=order.admixture_m3,
-        transport_km=order.transport_km,
-        pump_m3=order.pump_m3,
-        pump_km=order.pump_km,
-    )
+    prices = stored_prices(order)
     q = pricing.quote(
         prices,
         km=order.km,

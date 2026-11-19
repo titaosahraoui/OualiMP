@@ -7,10 +7,19 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from oualimp.db import get_db
+from oualimp.modules.concrete import changes as changes_service
 from oualimp.modules.concrete import orders as service
 from oualimp.modules.concrete import withdrawals as withdrawal_service
 from oualimp.modules.concrete.errors import ConcreteError
-from oualimp.modules.concrete.models import Order, OrderKind, OrderStatus, Withdrawal, WithdrawalStatus
+from oualimp.modules.concrete.models import (
+    IncreaseStatus,
+    Order,
+    OrderIncrease,
+    OrderKind,
+    OrderStatus,
+    Withdrawal,
+    WithdrawalStatus,
+)
 from oualimp.modules.concrete.schemas import (
     CancelIn,
     DeliveryNoteAdmixtureOut,
@@ -19,12 +28,15 @@ from oualimp.modules.concrete.schemas import (
     DeliveryNotePlantOut,
     DeliveryNoteProductOut,
     DiscountIn,
+    IncreaseIn,
     OrderAdmixtureOut,
     OrderIn,
+    OrderIncreaseOut,
     OrderOut,
     OrderPlantOut,
     OrderPricesOut,
     OrderProductOut,
+    PendingIncreaseOut,
     QuoteOut,
     WithdrawalIn,
     WithdrawalOut,
@@ -35,9 +47,11 @@ from oualimp.modules.pricing import PricingError, pricing_http_error
 
 orders_router = APIRouter(prefix="/orders", tags=["concrete"])
 withdrawals_router = APIRouter(prefix="/withdrawals", tags=["concrete"])
+order_increases_router = APIRouter(prefix="/order-increases", tags=["concrete"])
 router = APIRouter(tags=["concrete"])
 router.include_router(orders_router)
 router.include_router(withdrawals_router)
+router.include_router(order_increases_router)
 
 STATUS = {
     "order_not_found": 404,
@@ -51,6 +65,13 @@ STATUS = {
     "already_exited": 409,
     "already_cancelled": 409,
     "withdrawal_cancelled": 409,
+    "order_not_changeable": 409,
+    "increase_pending": 409,
+    "increase_not_found": 404,
+    "increase_not_pending": 409,
+    "not_internal": 422,
+    "not_sale": 422,
+    "total_too_large": 422,
 }
 
 DESK = Depends(require_roles(Role.COMMERCIAL_AGENT, Role.CASHIER, Role.MANAGER))
@@ -59,6 +80,7 @@ TAKERS = Depends(require_roles(Role.COMMERCIAL_AGENT, Role.MANAGER))
 NOTE_VIEWERS = Depends(
     require_roles(Role.COMMERCIAL_AGENT, Role.CASHIER, Role.MANAGER, Role.GATE_GUARD)
 )
+CASHIER_OR_MANAGER = Depends(require_roles(Role.CASHIER, Role.MANAGER))
 
 
 def http_error(e: ConcreteError | CustomerError | PricingError) -> HTTPException:
@@ -67,10 +89,26 @@ def http_error(e: ConcreteError | CustomerError | PricingError) -> HTTPException
     return HTTPException(STATUS.get(e.code, 422), e.code)
 
 
-def order_out(db: Session, o: Order, withdrawn: Decimal | None = None) -> OrderOut:
+def order_out(
+    db: Session,
+    o: Order,
+    withdrawn: Decimal | None = None,
+    pending_inc: PendingIncreaseOut | None = None,
+) -> OrderOut:
     if withdrawn is None:
         withdrawn = withdrawal_service.withdrawn_m3(db, o)
     remaining = max(Decimal("0.00"), o.quantity_m3 - withdrawn)
+    if pending_inc is None:
+        inc = changes_service.pending_increase(db, o.id)
+        if inc is not None:
+            pending_inc = PendingIncreaseOut(
+                id=inc.id,
+                quantity_m3=inc.quantity_m3,
+                new_quantity_m3=inc.new_quantity_m3,
+                amount_ttc=inc.amount_ttc,
+                requested_by_name=inc.requested_by_name,
+                requested_at=inc.requested_at,
+            )
     prices = None
     if o.product_m3 is not None:
         prices = OrderPricesOut(
@@ -107,11 +145,31 @@ def order_out(db: Session, o: Order, withdrawn: Decimal | None = None) -> OrderO
         vat=o.vat,
         total_ttc=o.total_ttc,
         status=o.status,
+        pending_increase=pending_inc,
         created_by_name=o.created_by_name,
         created_at=o.created_at,
         confirmed_by_name=o.confirmed_by_name,
         confirmed_at=o.confirmed_at,
         cancel_reason=o.cancel_reason,
+    )
+
+
+def increase_out(inc: OrderIncrease) -> OrderIncreaseOut:
+    o = inc.order
+    customer_name = o.customer.display_name if o.customer is not None else None
+    return OrderIncreaseOut(
+        id=inc.id,
+        order_id=inc.order_id,
+        order_number=o.number,
+        plant_code=o.plant.code,
+        customer_name=customer_name,
+        internal_recipient=o.internal_recipient,
+        quantity_m3=inc.quantity_m3,
+        new_quantity_m3=inc.new_quantity_m3,
+        amount_ttc=inc.amount_ttc,
+        status=inc.status,
+        requested_by_name=inc.requested_by_name,
+        requested_at=inc.requested_at,
     )
 
 
@@ -234,7 +292,30 @@ def list_orders(
         .group_by(Withdrawal.order_id)
     )
     withdrawn_map = dict(db.execute(stmt).all())
-    return [order_out(db, o, withdrawn=withdrawn_map.get(o.id, Decimal("0.00"))) for o in rows]
+    stmt_inc = select(OrderIncrease).where(
+        OrderIncrease.order_id.in_([o.id for o in rows]),
+        OrderIncrease.status == IncreaseStatus.PENDING,
+    )
+    inc_map = {
+        inc.order_id: PendingIncreaseOut(
+            id=inc.id,
+            quantity_m3=inc.quantity_m3,
+            new_quantity_m3=inc.new_quantity_m3,
+            amount_ttc=inc.amount_ttc,
+            requested_by_name=inc.requested_by_name,
+            requested_at=inc.requested_at,
+        )
+        for inc in db.scalars(stmt_inc)
+    }
+    return [
+        order_out(
+            db,
+            o,
+            withdrawn=withdrawn_map.get(o.id, Decimal("0.00")),
+            pending_inc=inc_map.get(o.id),
+        )
+        for o in rows
+    ]
 
 
 @orders_router.get("/{order_id}", responses={403: {}, 404: {}})
@@ -345,4 +426,60 @@ def get_delivery_note(
     except ConcreteError as e:
         raise http_error(e) from None
     return delivery_note_out(w, request.app.state.settings.company_name)
+
+
+@orders_router.post("/{order_id}/increases", status_code=201, responses={403: {}, 404: {}, 409: {}, 422: {}})
+def request_increase(
+    order_id: uuid.UUID,
+    body: IncreaseIn,
+    db: Session = Depends(get_db),
+    me: CurrentUser = TAKERS,
+) -> OrderIncreaseOut:
+    try:
+        inc = changes_service.request_increase(db, order_id, quantity_m3=body.quantity_m3, actor=me)
+    except ConcreteError as e:
+        raise http_error(e) from None
+    db.commit()
+    return increase_out(inc)
+
+
+@order_increases_router.post("/{id}/cancel", responses={403: {}, 404: {}, 409: {}, 422: {}})
+def cancel_increase(
+    id: uuid.UUID,
+    db: Session = Depends(get_db),
+    me: CurrentUser = TAKERS,
+) -> OrderIncreaseOut:
+    try:
+        inc = changes_service.cancel_increase(db, id, actor=me)
+    except ConcreteError as e:
+        raise http_error(e) from None
+    db.commit()
+    return increase_out(inc)
+
+
+@order_increases_router.post("/{id}/approve", responses={403: {}, 404: {}, 409: {}, 422: {}})
+def approve_increase(
+    id: uuid.UUID,
+    db: Session = Depends(get_db),
+    me: CurrentUser = MANAGERS,
+) -> OrderIncreaseOut:
+    try:
+        inc = changes_service.approve_increase(db, id, actor=me)
+    except ConcreteError as e:
+        raise http_error(e) from None
+    db.commit()
+    return increase_out(inc)
+
+
+@order_increases_router.get("", responses={403: {}, 422: {}})
+def list_increases(
+    status: str | None = Query("pending"),
+    order: Literal["asc", "desc"] = "asc",
+    limit: int = Query(50, ge=1, le=200),
+    db: Session = Depends(get_db),
+    me: CurrentUser = CASHIER_OR_MANAGER,
+) -> list[OrderIncreaseOut]:
+    items = changes_service.list_increases(db, me, status=status, oldest_first=(order == "asc"), limit=limit)
+    return [increase_out(inc) for inc in items]
+
 

@@ -1,8 +1,25 @@
 """Concrete: Orders and Internal Orders. Public interface of the module."""
 
 from oualimp.modules.concrete.api import order_out, router
+from oualimp.modules.concrete.changes import (
+    apply_increase,
+    approve_increase,
+    cancel_increase,
+    list_increases,
+    pending_increase,
+    request_increase,
+)
 from oualimp.modules.concrete.errors import ConcreteError
-from oualimp.modules.concrete.models import Order, OrderKind, OrderStatus, Withdrawal, WithdrawalStatus
+from oualimp.modules.concrete.models import (
+    Adjustment,
+    IncreaseStatus,
+    Order,
+    OrderIncrease,
+    OrderKind,
+    OrderStatus,
+    Withdrawal,
+    WithdrawalStatus,
+)
 from oualimp.modules.concrete.orders import (
     approve_internal,
     change_discount,
@@ -13,13 +30,17 @@ from oualimp.modules.concrete.orders import (
     lock_order,
     mark_confirmed,
     quote_order,
+    stored_prices,
 )
 from oualimp.modules.concrete.schemas import (
     CancelIn,
     DeliveryNoteOut,
     DiscountIn,
+    IncreaseIn,
     OrderIn,
+    OrderIncreaseOut,
     OrderOut,
+    PendingIncreaseOut,
     QuoteOut,
     WithdrawalIn,
     WithdrawalOut,
@@ -37,21 +58,30 @@ from oualimp.modules.concrete.withdrawals import (
 )
 
 __all__ = [
+    "Adjustment",
     "CancelIn",
     "ConcreteError",
     "DeliveryNoteOut",
     "DiscountIn",
+    "IncreaseIn",
+    "IncreaseStatus",
     "Order",
     "OrderIn",
+    "OrderIncrease",
+    "OrderIncreaseOut",
     "OrderKind",
     "OrderOut",
     "OrderStatus",
+    "PendingIncreaseOut",
     "QuoteOut",
     "Withdrawal",
     "WithdrawalIn",
     "WithdrawalOut",
     "WithdrawalStatus",
+    "apply_increase",
+    "approve_increase",
     "approve_internal",
+    "cancel_increase",
     "cancel_order",
     "cancel_withdrawal",
     "change_discount",
@@ -60,6 +90,7 @@ __all__ = [
     "find_by_number",
     "get_order",
     "get_withdrawal",
+    "list_increases",
     "list_orders",
     "list_withdrawals",
     "lock_order",
@@ -67,8 +98,11 @@ __all__ = [
     "mark_confirmed",
     "mark_exited",
     "order_out",
+    "pending_increase",
     "quote_order",
     "refresh_status",
+    "request_increase",
     "router",
+    "stored_prices",
     "withdrawn_m3",
 ]

@@ -12,6 +12,7 @@ from sqlalchemy import (
     Numeric,
     String,
     func,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -37,6 +38,12 @@ class OrderStatus(StrEnum):
 class WithdrawalStatus(StrEnum):
     CREATED = "created"
     EXITED = "exited"
+    CANCELLED = "cancelled"
+
+
+class IncreaseStatus(StrEnum):
+    PENDING = "pending"
+    CONFIRMED = "confirmed"
     CANCELLED = "cancelled"
 
 
@@ -139,4 +146,61 @@ class Withdrawal(UUIDPk, Base):
 
     order: Mapped[Order] = relationship(lazy="joined")
     plant: Mapped[Plant] = relationship(lazy="joined")
+
+
+class OrderIncrease(UUIDPk, Base):
+    """A requested quantity increase on an Order."""
+
+    __tablename__ = "order_increase"
+    __table_args__ = (
+        CheckConstraint("quantity_m3 > 0", name="order_increase_quantity_positive"),
+        CheckConstraint("status in ('pending', 'confirmed', 'cancelled')", name="order_increase_status_valid"),
+        Index("ix_order_increase_order_id", "order_id"),
+        Index(
+            "ix_order_increase_pending_unique",
+            "order_id",
+            unique=True,
+            postgresql_where=text("status = 'pending'"),
+        ),
+    )
+
+    order_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("concrete_order.id"))
+    quantity_m3: Mapped[Decimal] = mapped_column(Numeric(8, 2))
+    new_quantity_m3: Mapped[Decimal] = mapped_column(Numeric(8, 2))
+    amount_ttc: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    status: Mapped[str] = mapped_column(String(12))
+    requested_by: Mapped[uuid.UUID]
+    requested_by_name: Mapped[str] = mapped_column(String(120))
+    requested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    decided_by: Mapped[uuid.UUID | None]
+    decided_by_name: Mapped[str | None] = mapped_column(String(120))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    order: Mapped[Order] = relationship(lazy="joined")
+
+
+class Adjustment(UUIDPk, Base):
+    """A correction recorded on an exited Withdrawal: returned concrete and/or an account credit."""
+
+    __tablename__ = "adjustment"
+    __table_args__ = (
+        CheckConstraint("quantity_returned_m3 >= 0", name="adjustment_quantity_returned_non_negative"),
+        CheckConstraint("credit_amount >= 0", name="adjustment_credit_amount_non_negative"),
+        CheckConstraint("quantity_returned_m3 > 0 or credit_amount > 0", name="adjustment_not_empty"),
+        Index("ix_adjustment_order_id", "order_id"),
+        Index("ix_adjustment_withdrawal_id", "withdrawal_id"),
+    )
+
+    order_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("concrete_order.id"))
+    withdrawal_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("withdrawal.id"))
+    quantity_returned_m3: Mapped[Decimal] = mapped_column(Numeric(8, 2), default=Decimal(0), server_default="0")
+    credit_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal(0), server_default="0")
+    reason: Mapped[str] = mapped_column(String(500))
+    manager_id: Mapped[uuid.UUID]
+    manager_name: Mapped[str] = mapped_column(String(120))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    order: Mapped[Order] = relationship(lazy="joined")
+    withdrawal: Mapped[Withdrawal] = relationship(lazy="joined")
+
 

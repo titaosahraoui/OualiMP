@@ -26,6 +26,7 @@ class AccountEntry(UUIDPk, Base):
         CheckConstraint("amount <> 0", name="account_entry_amount_non_zero"),
         CheckConstraint("kind <> 'deposit' or amount > 0", name="account_entry_deposit_positive"),
         CheckConstraint("kind <> 'order_charge' or amount < 0", name="account_entry_charge_negative"),
+        CheckConstraint("kind <> 'order_credit' or amount > 0", name="account_entry_credit_positive"),
         Index("ix_account_entry_customer_seq", "customer_id", "seq"),
     )
 
