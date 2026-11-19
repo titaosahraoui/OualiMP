@@ -113,8 +113,10 @@ def parse_customer_csv(raw: bytes) -> ParsedFile:
     reader = csv.reader(io.StringIO(text), delimiter=";" if ";" in first_line else ",")
     header = next(reader, [])
     fields = [_COLUMNS.get(_header_key(h)) for h in header]
-    if "numero" not in fields:
-        return ParsedFile([], [RowError(1, "column_missing", "numero")])
+    # Amount columns are required too: an unrecognised "Solde (DA)" header must not read as all zeros.
+    missing = [RowError(1, "column_missing", f) for f in ("numero", *_AMOUNTS) if f not in fields]
+    if missing:
+        return ParsedFile([], missing)
 
     rows: list[ImportRow] = []
     errors: list[RowError] = []

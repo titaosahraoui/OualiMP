@@ -115,6 +115,26 @@ describe("PaperWithdrawalModal", () => {
     expect(await screen.findByText("Ce BL papier est déjà saisi")).toBeInTheDocument();
   });
 
+  it("cannot be sent until the exit date and time are copied from the paper", async () => {
+    const bodies = setup(() => HttpResponse.json(CREATED, { status: 201 }));
+    const user = userEvent.setup();
+    renderApp("/orders/o1");
+    await user.click(await screen.findByRole("button", { name: "Saisir un BL papier" }));
+    await user.type(await screen.findByLabelText(/N° du BL papier/), "BLP-P1-000123");
+    await user.type(screen.getByLabelText(/Quantité/), "2.00");
+    await user.type(screen.getByLabelText(/Camion/), "T1");
+    await user.type(screen.getByLabelText(/Chauffeur/), "Mourad");
+    expect(screen.getByLabelText(/Date de sortie/)).toHaveValue("");
+    expect(screen.getByLabelText(/Heure de sortie/)).toHaveValue("");
+    const save = screen.getByRole("button", { name: "Enregistrer le BL papier" });
+    expect(save).toBeDisabled();
+    await user.type(screen.getByLabelText(/Date de sortie/), "2026-01-05");
+    expect(save).toBeDisabled();
+    await user.type(screen.getByLabelText(/Heure de sortie/), "15:30");
+    expect(save).toBeEnabled();
+    expect(bodies).toHaveLength(0);
+  });
+
   it("blocks a quantity above the remaining before sending", async () => {
     const bodies = setup(() => HttpResponse.json(CREATED, { status: 201 }));
     const user = userEvent.setup();

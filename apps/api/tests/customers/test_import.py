@@ -61,13 +61,13 @@ def test_parse_utf8_bom_and_commas():
     [("12,5", "12.50"), ("1.234,50", "1234.50"), ("1,234.50", "1234.50"), ("", "0.00"), ("7", "7.00")],
 )
 def test_parse_amount_formats(text, expected):
-    p = parse_customer_csv(f"numero;nom;solde\nC1;Ali;{text}\n".encode())
+    p = parse_customer_csv(f"numero;nom;solde;dette;dette max\nC1;Ali;{text};;\n".encode())
     assert p.errors == []
     assert p.rows[0].opening_balance == Decimal(expected)
 
 
 def test_parse_row_errors_name_lines():
-    raw = "numero;nom;solde\nC1;Ali;-5\nC2;Bob;abc\nC1;Dup;0\n;NoNum;0\nC4;Ok;1,234\n".encode()
+    raw = "numero;nom;solde;dette;dette max\nC1;Ali;-5;;\nC2;Bob;abc;;\nC1;Dup;0;;\n;NoNum;0;;\nC4;Ok;1,234;;\n".encode()
     p = parse_customer_csv(raw)
     assert p.errors == [
         RowError(2, "amount_invalid", "solde"),
@@ -80,8 +80,15 @@ def test_parse_row_errors_name_lines():
 
 
 def test_parse_missing_numero_column():
-    p = parse_customer_csv(b"nom;solde\nAli;0\n")
+    p = parse_customer_csv(b"nom;solde;dette;dette max\nAli;0;0;0\n")
     assert p.errors == [RowError(1, "column_missing", "numero")]
+
+
+def test_parse_unrecognised_amount_headers_are_missing_columns():
+    # "Solde (DA)" is not a known header: its amounts must not silently become 0.
+    p = parse_customer_csv("N°Client;Nom;Solde (DA);Dette (DA);Dette max\nC1;Ali;1000;0;0\n".encode())
+    assert p.errors == [RowError(1, "column_missing", "solde"), RowError(1, "column_missing", "dette")]
+    assert p.rows == []
 
 
 def test_import_creates_customers_and_opening_balances(db, admin_user):

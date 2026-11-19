@@ -90,6 +90,7 @@ STATUS = {
     "paper_number_taken": 409,
     "exited_at_in_future": 422,
     "exited_at_too_old": 422,
+    "exited_at_before_order": 422,
     "quantity_too_large": 422,
     "reprice_increased_total": 409,
 }

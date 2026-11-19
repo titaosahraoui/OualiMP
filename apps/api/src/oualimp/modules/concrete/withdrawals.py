@@ -124,6 +124,9 @@ def create_paper_withdrawal(
         raise ConcreteError("exited_at_in_future")
     if exited_at < now - PAPER_MAX_AGE:
         raise ConcreteError("exited_at_too_old")
+    # Only loads of an already confirmed Order leave on paper (a mistyped date is caught here too).
+    if exited_at < (order.confirmed_at or order.created_at):
+        raise ConcreteError("exited_at_before_order")
     if quantity_m3 > order.quantity_m3 - withdrawn_m3(db, order):
         raise ConcreteError("quantity_exceeds_remaining")
     w = Withdrawal(

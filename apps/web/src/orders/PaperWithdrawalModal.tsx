@@ -10,21 +10,16 @@ import { useCreatePaperWithdrawal, type Order } from "./queries";
 // Africa/Algiers is UTC+1 all year (no daylight saving), so the time written on the paper is sent with +01:00.
 const ALGIERS_OFFSET = "+01:00";
 
-function algiersNow(): { date: string; time: string } {
-  const iso = new Date(Date.now() + 60 * 60 * 1000).toISOString();
-  return { date: iso.slice(0, 10), time: iso.slice(11, 16) };
-}
-
-/** A pre-printed paper Delivery Note written during an outage, entered afterwards (already exited). */
+/** A pre-printed paper Delivery Note written during an outage, entered afterwards (already exited).
+ * The exit date and time start empty on purpose: they must be copied from the paper, never default to "now". */
 export function PaperWithdrawalModal({ order, onClose }: { order: Order; onClose: () => void }) {
   const { t } = useTranslation();
-  const now = algiersNow();
   const [paperNumber, setPaperNumber] = useState("");
   const [rawQuantity, setRawQuantity] = useState("");
   const [truck, setTruck] = useState("");
   const [driver, setDriver] = useState("");
-  const [date, setDate] = useState(now.date);
-  const [time, setTime] = useState(now.time);
+  const [date, setDate] = useState("");
+  const [time, setTime] = useState("");
 
   const create = useCreatePaperWithdrawal(order.id);
 

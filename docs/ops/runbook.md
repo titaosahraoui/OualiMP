@@ -36,7 +36,7 @@ DC="docker compose -f infrastructure/docker/compose.prod.yml --env-file infrastr
 Do these in order, the week before the first real day:
 
 - [ ] **Reference data** (Admin, in the web app): Plants, Products and Admixtures, a Price List per Plant, role ceilings (Plafonds), and one account per employee with their Plants.
-- [ ] **Export the old customer table** to CSV from Excel: "CSV UTF-8" or "CSV (séparateur : point-virgule)". The header row needs a `numero` (or `N°Client`) column. The columns it understands are `numero`, `nom`, `entreprise`, `telephone`, `nif`, `rc`, `solde`, `dette` and `dette max`. Accents, case and spacing don't matter, and `solde min` is ignored. A row with `entreprise` filled in is a business, otherwise an individual. The Credit Limit comes from `dette max`, and the Opening Balance is `solde − dette`.
+- [ ] **Export the old customer table** to CSV from Excel: "CSV UTF-8" or "CSV (séparateur : point-virgule)". The header row must contain `numero` (or `N°Client`), `solde`, `dette` and `dette max` (rename e.g. "Solde (DA)" to "Solde" first; a missing one is reported as `column_missing`). The columns it understands are `numero`, `nom`, `entreprise`, `telephone`, `nif`, `rc`, `solde`, `dette` and `dette max`. Accents, case and spacing don't matter, and `solde min` is ignored. A row with `entreprise` filled in is a business, otherwise an individual. The Credit Limit comes from `dette max`, and the Opening Balance is `solde − dette`.
 - [ ] **Dry run the import:**
 
   ```sh
@@ -93,7 +93,7 @@ Monthly, after the restore check, run `$DC exec api oualimp audit-verify`. It mu
 
 Use this when the database is lost or corrupted. Data entered after the backup is lost: list it from paper Receipts and Delivery Notes and re-enter it.
 
-1. Pick the dump, normally the newest: `ls -t $BACKUP_DIR/*.dump | head -1`. If the server itself is gone, install a new one (sections 1–2, stopping before `create-admin`), then fetch the dump from off-site with `rclone copy offsite:oualimp-backups/oualimp-<time>.dump .`.
+1. Pick the dump, normally the newest: `ls -t /var/backups/oualimp/*.dump | head -1` (or your `BACKUP_DIR`). If the server itself is gone, install a new one (sections 1–2, stopping before `create-admin`). Then fetch the dump **and its `.audit` file** from off-site: run `rclone lsf offsite:oualimp-backups` to see the times, then `rclone copy offsite:oualimp-backups . --include 'oualimp-<time>.*'`.
 2. Stop the application, keeping the database running: `$DC stop api caddy`
 3. Replace the database with the dump:
 
@@ -120,7 +120,7 @@ When the system can't be reached at a Plant (no internet, or the server is down)
    1. Open the Order and choose **Saisir un BL papier**.
    2. Copy the printed number `BLP-<plant>-NNNNNN`, the quantity, truck, driver, and the exit date and time written by the guard.
    3. The note appears as **Papier** and counts as delivered at that time.
-   - Notes are accepted for 30 days after the exit.
+   - Notes are accepted for 30 days after the exit. The exit time is never filled in for you: copy it from the paper. It can't be earlier than the Order's confirmation (`exited_at_before_order`): check the date you typed.
    - **Refused because the load exceeds the remaining quantity** (`quantity_exceeds_remaining`): first request a quantity increase and have the Cashier confirm it, then enter the paper note.
    - **Already entered** (`paper_number_taken`): someone entered it before. Check the Order's list.
 4. **Keep the paper copies** with the day's documents. Spoiled or unused sheets are simply never entered; write "ANNULÉ" across them and file them too.

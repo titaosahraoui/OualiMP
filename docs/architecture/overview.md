@@ -165,7 +165,7 @@ Agent: create Order ──▶ Cashier: Deposit? + Payment Confirmation ──▶
 - A Withdrawal never touches money. Second scan of the same BL is refused ("already exited at hh:mm").
 - Cancelled Withdrawal returns quantity; its number stays, marked cancelled.
 - Problems after exit → Manager Adjustment (quantity returned and/or credit amount) with mandatory reason.
-- **Paper Delivery Notes** (outage fallback): pre-printed booklets numbered `BLP-<PLANT>-NNNNNN` (no year, not from `next_number`). After the outage the Agent or Manager enters each one on its Order with the exit time written by the Gate Guard (not in the future, at most 30 days old). It becomes a Withdrawal created already `exited` with `paper = true`, under the same remaining-quantity rule (a larger load needs a confirmed increase first). Orders, Deposits and Payment Confirmations are never taken on paper. Procedure: [runbook §7](../ops/runbook.md).
+- **Paper Delivery Notes** (outage fallback): pre-printed booklets numbered `BLP-<PLANT>-NNNNNN` (no year, not from `next_number`). After the outage the Agent or Manager enters each one on its Order with the exit time written by the Gate Guard (not in the future, at most 30 days old, not before the Order's confirmation). It becomes a Withdrawal created already `exited` with `paper = true`, under the same remaining-quantity rule (a larger load needs a confirmed increase first). Orders, Deposits and Payment Confirmations are never taken on paper. Procedure: [runbook §7](../ops/runbook.md).
 
 **Documents:** A5 PDF printed from the browser; BL carries a Code128 barcode of its number. Numbers are gapless: `RC-YYYY-NNNNNN` (company-wide), `BL-<PLANT>-YYYY-NNNNNN` (per Plant).
 
