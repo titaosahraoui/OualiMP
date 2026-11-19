@@ -5,10 +5,12 @@ import uuid
 from datetime import date
 from decimal import Decimal
 
+from conftest import login, make_test_client, make_user
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from oualimp.modules.identity import Plant
+from oualimp.modules.audit import AuditEvent
+from oualimp.modules.identity import Plant, Role, RoleCeiling
 from oualimp.modules.pricing import Admixture, PriceItem, PriceKind, PriceList, Product
 
 
@@ -60,3 +62,35 @@ def order_body(plant, product, customer, **kw) -> dict:
         "quantity_m3": "2.00",
     }
     return body | kw
+
+
+def make_order(client, db: Session, customer, **kw) -> dict:
+    """POST a collected sale of 2.00 m3 B25 with Plastifiant, no pump, km 0 at Plant P1 (priced on first use):
+    total_ttc "23324.00". Returns the created Order's JSON."""
+    plant = db.scalar(select(Plant).where(Plant.code == "P1"))
+    priced = plant is not None and db.scalar(select(PriceList.id).where(PriceList.plant_id == plant.id)) is not None
+    if priced:
+        b25 = db.scalar(select(Product).where(Product.code == "B25"))
+        adm = db.scalar(select(Admixture).where(Admixture.name == "Plastifiant"))
+    else:
+        plant, b25, adm = priced_plant(db)
+    body = order_body(plant, b25, customer, admixture_id=str(adm.id), collected=True, km=0) | kw
+    r = client.post("/api/orders", json=body)
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def last_event(db: Session) -> AuditEvent:
+    return db.scalars(select(AuditEvent).order_by(AuditEvent.seq.desc())).first()
+
+
+def set_discount_ceiling(db: Session, role: Role, pct: str) -> None:
+    db.get(RoleCeiling, role).discount_max_pct = pct
+    db.flush()
+
+
+def client_for_plant(db: Session, plant, username: str, role: Role = Role.COMMERCIAL_AGENT):
+    make_user(db, username=username, role=role, plants=[plant])
+    c = make_test_client(db)
+    assert login(c, username).status_code == 200
+    return c

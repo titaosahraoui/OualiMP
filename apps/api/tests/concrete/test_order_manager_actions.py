@@ -1,8 +1,7 @@
 from conftest import login
 from sqlalchemy import select
 
-from concrete.helpers import order_body, priced_plant
-from concrete.test_orders_api import client_for_plant, last_event, set_discount_ceiling
+from concrete.helpers import client_for_plant, last_event, order_body, priced_plant, set_discount_ceiling
 from oualimp.modules.audit import AuditEvent
 from oualimp.modules.identity import Role
 

@@ -1,4 +1,4 @@
-"""Cash desk: Deposits, Receipts and Cash Closings. Public interface of the module."""
+"""Cash desk: Deposits, Receipts, Cash Closings, Payment Confirmation and Overrides. Public interface of the module."""
 
 from oualimp.modules.cashdesk.api import router
 from oualimp.modules.cashdesk.closings import (
@@ -7,6 +7,13 @@ from oualimp.modules.cashdesk.closings import (
     is_closed,
     list_closings,
 )
+from oualimp.modules.cashdesk.confirmations import (
+    ConfirmationResult,
+    PaymentPreview,
+    confirm_payment,
+    grant_override,
+    payment_preview,
+)
 from oualimp.modules.cashdesk.deposits import (
     cancel_deposit,
     get_deposit,
@@ -14,8 +21,19 @@ from oualimp.modules.cashdesk.deposits import (
     record_deposit,
 )
 from oualimp.modules.cashdesk.errors import CashdeskError
-from oualimp.modules.cashdesk.models import CashClosing, Deposit, DepositMethod
-from oualimp.modules.cashdesk.schemas import ClosingIn, ClosingOut, ClosingPreviewOut, DepositIn, DepositOut, ReceiptOut
+from oualimp.modules.cashdesk.models import CashClosing, Deposit, DepositMethod, Override
+from oualimp.modules.cashdesk.schemas import (
+    ClosingIn,
+    ClosingOut,
+    ClosingPreviewOut,
+    ConfirmationOut,
+    DepositIn,
+    DepositOut,
+    OverrideIn,
+    OverrideOut,
+    PaymentPreviewOut,
+    ReceiptOut,
+)
 
 __all__ = [
     "CashClosing",
@@ -23,18 +41,28 @@ __all__ = [
     "ClosingIn",
     "ClosingOut",
     "ClosingPreviewOut",
+    "ConfirmationOut",
+    "ConfirmationResult",
     "Deposit",
     "DepositIn",
     "DepositMethod",
     "DepositOut",
+    "Override",
+    "OverrideIn",
+    "OverrideOut",
+    "PaymentPreview",
+    "PaymentPreviewOut",
     "ReceiptOut",
     "cancel_deposit",
     "close_cash_desk",
+    "confirm_payment",
     "expected_cash",
     "get_deposit",
+    "grant_override",
     "is_closed",
     "list_closings",
     "list_deposits",
+    "payment_preview",
     "record_deposit",
     "router",
 ]

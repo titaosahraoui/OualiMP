@@ -1,29 +1,13 @@
 import uuid
 
 import pytest
-from conftest import login, make_test_client, make_user
+from conftest import login
 from sqlalchemy import select
 
-from concrete.helpers import order_body, priced_plant
+from concrete.helpers import client_for_plant, last_event, order_body, priced_plant, set_discount_ceiling
 from oualimp.modules.audit import AuditEvent
 from oualimp.modules.concrete import OrderStatus, get_order, lock_order, mark_confirmed
-from oualimp.modules.identity import CurrentUser, Plant, Role, RoleCeiling
-
-
-def last_event(db) -> AuditEvent:
-    return db.scalars(select(AuditEvent).order_by(AuditEvent.seq.desc())).first()
-
-
-def set_discount_ceiling(db, role: Role, pct: str) -> None:
-    db.get(RoleCeiling, role).discount_max_pct = pct
-    db.flush()
-
-
-def client_for_plant(db, plant, username: str, role: Role = Role.COMMERCIAL_AGENT):
-    make_user(db, username=username, role=role, plants=[plant])
-    c = make_test_client(db)
-    assert login(c, username).status_code == 200
-    return c
+from oualimp.modules.identity import CurrentUser, Plant, Role
 
 
 def test_create_sale_order_copies_prices_and_numbers(agent_client, db, customer, freezer):

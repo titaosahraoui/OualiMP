@@ -4,6 +4,7 @@ from datetime import date, datetime
 from pydantic import BaseModel
 
 from oualimp.modules.cashdesk.models import DepositMethod
+from oualimp.modules.concrete import OrderStatus
 from oualimp.money import Money, PositiveMoney, SignedMoney
 from oualimp.text import optional_text, required_text
 
@@ -80,3 +81,39 @@ class ClosingPreviewOut(BaseModel):
     expected_cash: Money
     cash_deposit_count: int
     closed: ClosingOut | None
+
+
+class OverrideIn(BaseModel):
+    reason: required_text(3, 500)
+
+
+class OverrideOut(BaseModel):
+    id: uuid.UUID
+    order_id: uuid.UUID
+    approved_by_name: str
+    reason: str
+    created_at: datetime
+    used_at: datetime | None
+    debt_after: Money | None
+
+
+class PaymentPreviewOut(BaseModel):
+    order_id: uuid.UUID
+    number: str
+    customer_id: uuid.UUID
+    customer_name: str
+    total_ttc: Money
+    balance: SignedMoney
+    credit_limit: Money
+    balance_after: SignedMoney
+    within_limit: bool
+    override: OverrideOut | None  # the Order's unused Override, if one was granted
+
+
+class ConfirmationOut(BaseModel):
+    order_id: uuid.UUID
+    number: str
+    status: OrderStatus
+    total_ttc: Money
+    balance_after: SignedMoney
+    override_used: bool
