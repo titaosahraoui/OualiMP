@@ -10,6 +10,17 @@ def test_openapi_has_health_path():
     assert "/api/health" in spec["paths"]
 
 
+def test_openapi_has_customer_and_cash_desk_paths():
+    paths = create_app().openapi()["paths"]
+    for path in (
+        "/api/customers",
+        "/api/customers/{customer_id}/account",
+        "/api/deposits",
+        "/api/cash-closings",
+    ):
+        assert path in paths
+
+
 def test_export_script_prints_the_openapi_json():
     out = subprocess.run(
         [sys.executable, "-m", "oualimp.export_openapi"], capture_output=True, text=True, check=True

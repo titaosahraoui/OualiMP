@@ -35,12 +35,16 @@ The dev database listens on **55432** so it does not clash with locally installe
 
 ## Production (single VPS)
 
-The stack is PostgreSQL + API + Caddy (TLS, serves the web build, proxies `/api`). Migrations run automatically when the API starts.
+The stack is PostgreSQL + API + Caddy (TLS, serves the web build, proxies `/api`). Migrations run automatically when the API starts, as the database owner; the API itself connects as the non-owner role `oualimp_app` (password `APP_DB_PASSWORD`), which cannot alter tables, disable triggers or truncate (ADR 0003).
 
 ```bash
-cp infrastructure/docker/.env.example infrastructure/docker/.env   # set OUALIMP_DOMAIN and POSTGRES_PASSWORD
+cp infrastructure/docker/.env.example infrastructure/docker/.env   # set OUALIMP_DOMAIN, POSTGRES_PASSWORD and APP_DB_PASSWORD
 docker compose -f infrastructure/docker/compose.prod.yml --env-file infrastructure/docker/.env up -d --build --wait
 sh infrastructure/docker/smoke.sh https://<your-domain>   # checks API health and the web app over HTTPS
 ```
+
+`.env` variables: `OUALIMP_DOMAIN` (public domain), `POSTGRES_PASSWORD` (database owner, used only for migrations and `set-app-db-password`), `APP_DB_PASSWORD` (password of the `oualimp_app` role the API runs as), `OUALIMP_COMPANY_NAME` (optional; printed on Receipts, default `OualiMP`). On every start the API container runs `alembic upgrade head` then `oualimp set-app-db-password`, which sets the role's login password from `APP_DB_PASSWORD`; changing the value and restarting the stack rotates it.
+
+Operator commands (inside the API container): `docker compose -f infrastructure/docker/compose.prod.yml --env-file infrastructure/docker/.env exec api oualimp create-admin --username U --full-name N` and `... exec api oualimp audit-verify`. `sh infrastructure/docker/walk-plan2.sh` walks customers, credit limits, deposits and cash closing over HTTP on a fresh stack (see its header).
 
 With `OUALIMP_DOMAIN=localhost`, Caddy uses its own local certificate authority (browsers will warn unless you trust it); with a real domain pointing at the server, it obtains a Let's Encrypt certificate automatically. Ports 80 and 443 must be open.

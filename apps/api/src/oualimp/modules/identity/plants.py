@@ -7,7 +7,8 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from oualimp.modules.identity.auditing import audit, changes
+from oualimp.modules.audit import changes
+from oualimp.modules.identity.auditing import audit
 from oualimp.modules.identity.deps import CurrentUser
 from oualimp.modules.identity.models import Plant
 from oualimp.modules.identity.service import IdentityError

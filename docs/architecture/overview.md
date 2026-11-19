@@ -97,14 +97,17 @@ role_ceiling(role, credit_limit_max, discount_max_pct)
 audit_event(id, at, actor_id, action, entity_type, entity_id, data jsonb)
 doc_counter(series, plant_code, year, last_value)
 
-customer(id, kind[business|individual], name, company_name, phone, nif, rc, credit_limit, is_active)
-account_entry(id, customer_id, at, kind, amount, ref_type, ref_id, actor_id, note)
+customer(id, kind[business|individual], name, company_name, phone, nif, rc, credit_limit, active)
+account_entry(id, seq, customer_id, at, kind, amount, label, ref_type, ref_id, actor_id, actor_name, note)
       kind ∈ opening_balance | deposit | order_charge | order_credit | adjustment | reversal
       balance(customer) = Σ amount   (deposit > 0, order_charge < 0)
+      seq = global identity giving a stable statement order; label = short text shown on the statement;
+      actor_name = snapshot of the actor (no foreign key)
 
-deposit(id, number RC-YYYY-NNNNNN, customer_id, method, amount, reference, bank, cashier_id, at, cancelled_at)
+deposit(id, number RC-YYYY-NNNNNN, customer_id, method, amount, reference, bank, note, cashier_id, cashier_name, at,
+        cancelled_at, cancelled_by, cancel_reason)
       method ∈ cash | cheque | transfer | card | bank_deposit
-cash_closing(id, cashier_id, day, expected_cash, counted_cash, difference, note)
+cash_closing(id, cashier_id, cashier_name, day, expected_cash, counted_cash, difference, note, at)   unique(cashier_id, day)
 
 product(id, code e.g. B25, name)  admixture(id, name, dosage)
 price_list(id, plant_id, valid_from) ─< price_item(kind, ref_id, amount)
@@ -155,6 +158,7 @@ Agent: create Order ──▶ Cashier: Deposit? + Payment Confirmation ──▶
 - **Audit:** Overrides, Credit Limit changes, discounts beyond ceiling, Adjustments, cancellations, user/role changes.
 - **Errors:** API returns `{"detail": "<snake_case_code>"}`; French text lives only in the web i18n files.
 - **Time:** stored UTC (`timestamptz`), displayed in `Africa/Algiers`. Money: `numeric(14,2)` DZD.
+- **Database roles:** migrations run as the schema owner (`oualimp`); the application connects as the non-owner role `oualimp_app`, which cannot alter tables, disable triggers or truncate, and has no UPDATE/DELETE on append-only tables ([ADR 0003](../adr/0003-audit-trail-tamper-evidence.md)).
 - **Security:** HTTPS only, argon2 password hashing, SameSite=Strict cookie, login lock after 5 failures for 15 min.
 - **Backups:** nightly `pg_dump` copied off the VPS, 30-day retention, monthly restore test.
 - **Connectivity:** Plants use internet + 4G backup router; outage fallback is pre-printed paper BLs entered afterwards.

@@ -5,32 +5,34 @@ import { useTranslation } from "react-i18next";
 import { Link, Outlet, useLocation } from "react-router-dom";
 
 import { useAuth } from "../auth/AuthProvider";
-
-const ADMIN_NAV = [
-  { to: "/admin/plants", label: "nav.plants" },
-  { to: "/admin/users", label: "nav.users" },
-  { to: "/admin/ceilings", label: "nav.ceilings" },
-  { to: "/admin/audit", label: "nav.audit" },
-] as const;
+import { navFor } from "./nav";
 
 export function AppShell() {
   const { t } = useTranslation();
   const { user, logout } = useAuth();
   const queryClient = useQueryClient();
   const location = useLocation();
-  const [opened, { toggle }] = useDisclosure();
-  const isAdmin = user?.role === "admin";
+  const [opened, { toggle, close }] = useDisclosure();
+  const items = user ? navFor(user.role) : [];
+  const hasMenu = items.length > 0;
+  // The most specific entry wins, so "/cash/deposits/new" does not also light up "/cash/deposits".
+  const activeTo = items
+    .map((i) => i.to)
+    .filter((to) => location.pathname === to || location.pathname.startsWith(`${to}/`))
+    .sort((a, b) => b.length - a.length)[0];
 
   return (
     <MantineShell
       header={{ height: 56 }}
-      navbar={isAdmin ? { width: 220, breakpoint: "sm", collapsed: { mobile: !opened } } : undefined}
+      navbar={hasMenu ? { width: 220, breakpoint: "sm", collapsed: { mobile: !opened } } : undefined}
       padding="md"
     >
       <MantineShell.Header>
         <Group h="100%" px="md" justify="space-between" wrap="nowrap">
           <Group gap="sm" wrap="nowrap">
-            {isAdmin && <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" />}
+            {hasMenu && (
+              <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" aria-label={t("shell.menu")} />
+            )}
             <Title order={3}>{t("app.name")}</Title>
           </Group>
           <Group gap="xs" wrap="nowrap">
@@ -48,15 +50,16 @@ export function AppShell() {
           </Group>
         </Group>
       </MantineShell.Header>
-      {isAdmin && (
+      {hasMenu && (
         <MantineShell.Navbar p="xs">
-          {ADMIN_NAV.map((item) => (
+          {items.map((item) => (
             <NavLink
               key={item.to}
               component={Link}
               to={item.to}
               label={t(item.label)}
-              active={location.pathname.startsWith(item.to)}
+              active={item.to === activeTo}
+              onClick={close}
             />
           ))}
         </MantineShell.Navbar>

@@ -1,0 +1,58 @@
+import { screen } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
+
+import type { components } from "@oualimp/contracts";
+
+import { renderApp } from "../test/render";
+import { CASHIER, mockMe, server } from "../test/server";
+
+type Receipt = components["schemas"]["ReceiptOut"];
+
+const RECEIPT: Receipt = {
+  number: "RC-2026-000001",
+  at: "2026-11-18T09:05:00Z",
+  company_name: "Béton Ouali",
+  customer: { display_name: "Sarl Batir", phone: "+213550123456", nif: "123456789012345" },
+  method: "cheque",
+  reference: "CHQ-77",
+  bank: "BEA",
+  amount: "15000.00",
+  cashier_name: "Ali Caissier",
+  cancelled_at: null,
+};
+
+beforeEach(() => mockMe(CASHIER));
+
+it("shows the receipt content", async () => {
+  server.use(http.get("*/api/deposits/d1/receipt", () => HttpResponse.json(RECEIPT)));
+  renderApp("/cash/receipts/d1");
+  expect(await screen.findByText("Béton Ouali")).toBeInTheDocument();
+  expect(screen.getByText("REÇU DE VERSEMENT")).toBeInTheDocument();
+  expect(screen.getByText("RC-2026-000001")).toBeInTheDocument();
+  expect(screen.getByText("18/11/2026 10:05")).toBeInTheDocument();
+  expect(screen.getByText("Sarl Batir")).toBeInTheDocument();
+  expect(screen.getByText("123456789012345")).toBeInTheDocument();
+  expect(screen.getByText("Chèque")).toBeInTheDocument();
+  expect(screen.getByText("CHQ-77")).toBeInTheDocument();
+  expect(screen.getByText(/^15\s000,00\sDA$/)).toBeInTheDocument();
+  expect(screen.getByText("Le caissier")).toBeInTheDocument();
+  expect(screen.getByText("Le client")).toBeInTheDocument();
+  expect(screen.queryByText("ANNULÉ")).toBeNull();
+});
+
+it("receipt prints", async () => {
+  server.use(http.get("*/api/deposits/d1/receipt", () => HttpResponse.json(RECEIPT)));
+  const print = vi.spyOn(window, "print").mockImplementation(() => {});
+  const { user } = renderApp("/cash/receipts/d1");
+  await user.click(await screen.findByRole("button", { name: "Imprimer" }));
+  expect(print).toHaveBeenCalledTimes(1);
+  print.mockRestore();
+});
+
+it("cancelled receipt shows ANNULÉ", async () => {
+  server.use(
+    http.get("*/api/deposits/d1/receipt", () => HttpResponse.json({ ...RECEIPT, cancelled_at: "2026-11-18T10:00:00Z" })),
+  );
+  renderApp("/cash/receipts/d1");
+  expect(await screen.findByText("ANNULÉ")).toBeInTheDocument();
+});

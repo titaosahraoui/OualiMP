@@ -1,8 +1,11 @@
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 
 import { server } from "./server";
+
+// Pages chain several requests (me -> customer -> account); the 1 s default is too tight when the whole suite runs in parallel.
+configure({ asyncUtilTimeout: 5000 });
 
 // Mantine relies on matchMedia, which jsdom lacks.
 Object.defineProperty(window, "matchMedia", {

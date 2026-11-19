@@ -62,6 +62,11 @@ def _check_data(value: Any, path: str = "data") -> None:
     )
 
 
+def changes(before: dict[str, Any], after: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """Only the fields whose value changed, as {field: {"from": old, "to": new}}."""
+    return {k: {"from": before[k], "to": after[k]} for k in after if before[k] != after[k]}
+
+
 def head(db: Session) -> tuple[int, str] | None:
     """The newest event's (seq, hash), to be recorded outside the database."""
     row = db.execute(select(AuditEvent.seq, AuditEvent.hash).order_by(AuditEvent.seq.desc()).limit(1)).first()

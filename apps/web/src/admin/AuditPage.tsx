@@ -7,27 +7,42 @@ import type { components } from "@oualimp/contracts";
 
 import { api } from "../api/client";
 import { ApiError, errorCode, errorMessage } from "../api/errors";
-import { formatDzd, formatPct } from "../format";
+import { formatDateTime, formatDzd, formatPct } from "../format";
 
 type Event = components["schemas"]["AuditEventOut"];
 type Change = { from: unknown; to: unknown };
 
-const DATE = new Intl.DateTimeFormat("fr-FR", {
-  timeZone: "Africa/Algiers",
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-});
-
 /** Fields shown in details, in display order; identifying fields (code, username) are shown as the item. */
-const DETAIL_FIELDS = ["name", "full_name", "role", "plants", "active", "credit_limit_max", "discount_max_pct"];
+const DETAIL_FIELDS = [
+  "name",
+  "full_name",
+  "kind",
+  "company_name",
+  "phone",
+  "nif",
+  "rc",
+  "role",
+  "plants",
+  "active",
+  "credit_limit_max",
+  "discount_max_pct",
+  "amount",
+  "method",
+  "reason",
+  "expected_cash",
+  "counted_cash",
+  "difference",
+];
+
+/** Fields holding a money amount (decimal string), shown in DZD. */
+const MONEY_FIELDS = ["credit_limit_max", "credit_limit", "ceiling", "amount", "expected_cash", "counted_cash", "difference"];
 
 function formatValue(t: TFunction, field: string, value: unknown): string {
   if (value === null || value === undefined) return field.endsWith("_max") || field.endsWith("_pct") ? t("ceilings.unlimited") : "—";
   if (field === "role" && typeof value === "string") return t(`roles.${value}`, { defaultValue: value });
-  if (field === "credit_limit_max") return formatDzd(value as string);
+  if (MONEY_FIELDS.includes(field)) return formatDzd(value as string);
+  if (field === "kind" && typeof value === "string") return t(`customers.${value}`, { defaultValue: value });
+  if (field === "method" && typeof value === "string") return t(`methods.${value}`, { defaultValue: value });
   if (field === "discount_max_pct") return formatPct(value as string);
   if (field === "active") return value ? t("plants.active") : t("plants.inactive");
   if (Array.isArray(value)) return value.length ? value.join(", ") : "—";
@@ -41,12 +56,23 @@ function itemLabel(t: TFunction, e: Event): string {
   if (e.entity_type === "role_ceiling") {
     return t("audit.item.role_ceiling", { role: t(`roles.${String(d.role)}`, { defaultValue: String(d.role) }) });
   }
+  if (e.entity_type === "customer") {
+    return d.display_name ? t("audit.item.customer", { name: d.display_name }) : t("audit.item.customerAny");
+  }
+  if (e.entity_type === "deposit") return t("audit.item.deposit", { number: d.number });
+  if (e.entity_type === "cash_closing") return t("audit.item.cash_closing", { day: d.day });
   return e.entity_type;
 }
 
 function details(t: TFunction, e: Event): string[] {
   const d = e.data as Record<string, unknown>;
   const label = (f: string) => t(`audit.field.${f}`, { defaultValue: f });
+  if (e.action === "customer.credit_limit_changed") {
+    return [
+      `${label("credit_limit")} : ${formatValue(t, "credit_limit", d.from)} → ${formatValue(t, "credit_limit", d.to)}`,
+      `${label("ceiling")} : ${d.ceiling === null ? t("ceilings.unlimited") : formatValue(t, "ceiling", d.ceiling)}`,
+    ];
+  }
   const changes = d.changes as Record<string, Change> | undefined;
   if (changes) {
     return DETAIL_FIELDS.filter((f) => f in changes).map(
@@ -100,7 +126,7 @@ export function AuditPage() {
                 <Table.Tr key={e.seq}>
                   <Table.Td>
                     <Text size="sm" style={{ whiteSpace: "nowrap" }}>
-                      {DATE.format(new Date(e.at))}
+                      {formatDateTime(e.at)}
                     </Text>
                   </Table.Td>
                   <Table.Td>{e.actor_name ?? <Text c="dimmed">{t("audit.system")}</Text>}</Table.Td>

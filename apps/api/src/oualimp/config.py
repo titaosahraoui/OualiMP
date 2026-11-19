@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     test_database_url: str = "postgresql+psycopg://oualimp:oualimp@localhost:55432/oualimp_test"
     session_idle_minutes: int = 30
     cookie_secure: bool = False
+    company_name: str = "OualiMP"  # printed on Receipts
 
     # Production passes the connection as parts so any password character is safe
     # (pasting a password into a URL breaks on '@', '%', '/', ...).
@@ -20,6 +21,12 @@ class Settings(BaseSettings):
     db_user: str = "oualimp"
     db_password: str | None = None
     db_name: str = "oualimp"
+
+    # Alembic and `set-app-db-password` connect as the schema owner; the application itself
+    # connects as a non-owner role (ADR 0003). When unset, the application URL is used (dev).
+    migration_database_url: str | None = None
+    migration_db_user: str = "oualimp"
+    migration_db_password: str | None = None
 
     @model_validator(mode="after")
     def build_database_url_from_parts(self) -> "Settings":
@@ -32,6 +39,15 @@ class Settings(BaseSettings):
                 port=self.db_port,
                 database=self.db_name,
             ).render_as_string(hide_password=False)
+            if self.migration_db_password is not None:
+                self.migration_database_url = URL.create(
+                    "postgresql+psycopg",
+                    username=self.migration_db_user,
+                    password=self.migration_db_password,
+                    host=self.db_host,
+                    port=self.db_port,
+                    database=self.db_name,
+                ).render_as_string(hide_password=False)
         return self
 
 
