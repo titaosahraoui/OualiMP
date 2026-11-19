@@ -21,6 +21,17 @@ def test_openapi_has_customer_and_cash_desk_paths():
         assert path in paths
 
 
+def test_openapi_has_pricing_and_order_paths():
+    paths = create_app().openapi()["paths"]
+    for path in (
+        "/api/products",
+        "/api/plants/{plant_id}/price-lists",
+        "/api/orders",
+        "/api/orders/{order_id}/confirm-payment",
+    ):
+        assert path in paths
+
+
 def test_export_script_prints_the_openapi_json():
     out = subprocess.run(
         [sys.executable, "-m", "oualimp.export_openapi"], capture_output=True, text=True, check=True

@@ -110,18 +110,20 @@ deposit(id, number RC-YYYY-NNNNNN, customer_id, method, amount, reference, bank,
 cash_closing(id, cashier_id, cashier_name, day, expected_cash, counted_cash, difference, note, at)   unique(cashier_id, day)
 
 product(id, code e.g. B25, name)  admixture(id, name, dosage)
-price_list(id, plant_id, valid_from) ─< price_item(kind, ref_id, amount)
+price_list(id, plant_id, valid_from, created_by) ─< price_item(kind, ref_id, amount)   (immutable; several per Plant per day allowed, the newest created that day wins)
       kinds: product_m3 | admixture_m3 | transport_km | pump_m3 | pump_km
 
-concrete_order(id, plant_id, customer_id | internal_recipient, kind[sale|internal],
-      destination, km, product_id, admixture_id?, with_pump, collected,
-      quantity_m3, unit_price_ht, pump_travel_ht, discount_pct, vat_rate, total_ttc,
-      status, created_by, confirmed_by, confirmed_at)
+concrete_order(id, number CMD-<PLANT>-YYYY-NNNNNN, plant_id, customer_id | internal_recipient, kind[sale|internal],
+      destination, km, product_id, admixture_id?, with_pump, collected, quantity_m3, price_list_id,
+      copied prices: product_m3, admixture_m3, transport_km, pump_m3, pump_km, unit_price_ht, pump_travel_ht,
+      discount_pct, vat_rate, total_ht, vat, total_ttc   (all null for an Internal Order),
+      status, created_by, confirmed_by, confirmed_at, cancelled_by, cancel_reason, closed_at)
       status ∈ awaiting_confirmation | open | in_progress | completed | closed_early
 withdrawal(id, number BL-<PLANT>-YYYY-NNNNNN, order_id, quantity_m3, truck, driver,
       status[created|exited|cancelled], created_by, exited_at, exited_by)
 adjustment(id, order_id, withdrawal_id?, quantity_delta_m3, amount, reason, manager_id)
-override(id, order_id, approved_by, debt_after, reason)
+override(id, order_id, customer_id, approved_by, reason, balance_at_grant, created_at, used_at, debt_after)
+      at most one unused per Order; consumed by the Order's next Payment Confirmation
 ```
 
 ## 6. Key rules
@@ -132,10 +134,12 @@ override(id, order_id, approved_by, debt_after, reason)
 - `total_ht = (unit_price_ht × quantity_m3 + pump_travel_ht) × (1 − discount_pct)`; `total_ttc = total_ht × 1.19`
 - Prices are copied onto the Order; later Price List changes never affect it.
 - Discount above the agent's ceiling requires a Manager.
+- **Rounding:** every amount is rounded to the cent, half-up (not banker's), at each step where it is stored: `total_ht` first, then `vat = round(total_ht × 19 %)`, `total_ttc = total_ht + vat`. Example: 10.5 m³ at 11 900.00 + pump travel 1 200.00, 5 % → `total_ht` 119 842.50, VAT 22 770.08, `total_ttc` 142 612.58. The API, the stored Order and the web quote show the same cents.
 
 **Money** ([ADR 0002](../adr/0002-customer-account-ledger.md))
 - Deposits credit the Customer Account; entries are immutable; corrections are reversals.
 - Payment Confirmation (Cashier) debits the Order's `total_ttc`. Allowed if `balance_after ≥ −credit_limit`; otherwise needs a Manager/Admin Override.
+- **Override at Payment Confirmation:** an Override is granted by a Manager/Admin for one Order awaiting confirmation, with a reason, and lets that Payment Confirmation take the Customer beyond their Credit Limit. The next Payment Confirmation of the Order consumes it (recording `debt_after`) whether or not it was needed, so it never outlives that confirmation. Confirmation charges the stored `total_ttc`, never a recomputation.
 - Quantity increase → new Payment Confirmation for the delta. Reduction / early close → `order_credit` for the unwithdrawn value.
 - Credit Limit set per Customer by Agent / Manager / Admin within `role_ceiling.credit_limit_max` (Admin unlimited).
 - Only `cash` deposits count in the Cash Closing.
@@ -155,6 +159,7 @@ Agent: create Order ──▶ Cashier: Deposit? + Payment Confirmation ──▶
 
 ## 7. Cross-cutting
 
+- **Lock order** (to avoid deadlocks, always acquired in this order): Cashier (`lock_cashier`) → Order row (`lock_order`) → Customer account (`lock_account`) → document number counter (`next_number`) → audit. Never lock an Order after an account.
 - **Audit:** Overrides, Credit Limit changes, discounts beyond ceiling, Adjustments, cancellations, user/role changes.
 - **Errors:** API returns `{"detail": "<snake_case_code>"}`; French text lives only in the web i18n files.
 - **Time:** stored UTC (`timestamptz`), displayed in `Africa/Algiers`. Money: `numeric(14,2)` DZD.

@@ -1,14 +1,15 @@
 import { Alert, Anchor, Button, SegmentedControl, Stack, Text, TextInput, Title } from "@mantine/core";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import type { components } from "@oualimp/contracts";
 
 import { api } from "../api/client";
 import { ApiError, errorCode, errorMessage } from "../api/errors";
 import { CustomerPicker } from "../customers/CustomerPicker";
+import { CUSTOMERS_KEY } from "../customers/queries";
 import { formatDzd, looksLikeGroupedThousands, parseDecimalInput } from "../format";
 import { toCents } from "./cents";
 
@@ -23,7 +24,19 @@ export function DepositPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [customerId, setCustomerId] = useState<string | null>(null);
+  const [searchParams] = useSearchParams();
+  const preselected = searchParams.get("customer");
+  const [customerId, setCustomerId] = useState<string | null>(preselected);
+  const initial = useQuery({
+    queryKey: [...CUSTOMERS_KEY, preselected],
+    enabled: !!preselected,
+    retry: false,
+    queryFn: async () => {
+      const { data, error } = await api.GET("/api/customers/{customer_id}", { params: { path: { customer_id: preselected! } } });
+      if (!data) throw new ApiError(errorCode(error));
+      return data;
+    },
+  });
   const [method, setMethod] = useState<Method>("cash");
   const [amount, setAmount] = useState("");
   const [reference, setReference] = useState("");
@@ -89,7 +102,7 @@ export function DepositPage() {
             )}
           </Alert>
         )}
-        <CustomerPicker label={t("cash.customer")} value={customerId} onChange={(id) => setCustomerId(id)} />
+        <CustomerPicker label={t("cash.customer")} value={customerId} initial={initial.data} onChange={(id) => setCustomerId(id)} />
         <div>
           <Text size="sm" fw={500} mb={4}>
             {t("cash.method")}

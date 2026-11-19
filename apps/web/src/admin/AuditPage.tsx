@@ -61,6 +61,11 @@ function itemLabel(t: TFunction, e: Event): string {
   }
   if (e.entity_type === "deposit") return t("audit.item.deposit", { number: d.number });
   if (e.entity_type === "cash_closing") return t("audit.item.cash_closing", { day: d.day });
+  if (e.entity_type === "product") return t("audit.item.product", { code: d.code ?? "" });
+  if (e.entity_type === "admixture") return t("audit.item.admixture", { name: d.name ?? "" });
+  if (e.entity_type === "price_list") return t("audit.item.price_list");
+  if (e.entity_type === "order") return t("audit.item.order", { number: d.number ?? "" });
+  if (e.entity_type === "override") return t("audit.item.override");
   return e.entity_type;
 }
 

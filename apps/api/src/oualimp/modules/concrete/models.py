@@ -1,0 +1,102 @@
+import uuid
+from datetime import datetime
+from decimal import Decimal
+from enum import StrEnum
+
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    Enum,
+    ForeignKey,
+    Index,
+    Numeric,
+    String,
+    func,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from oualimp.db import Base, UUIDPk
+from oualimp.modules.customers import Customer
+from oualimp.modules.identity import Plant
+from oualimp.modules.pricing import Admixture, Product
+
+
+class OrderKind(StrEnum):
+    SALE = "sale"
+    INTERNAL = "internal"
+
+
+class OrderStatus(StrEnum):
+    AWAITING_CONFIRMATION = "awaiting_confirmation"
+    OPEN = "open"
+    IN_PROGRESS = "in_progress"
+    COMPLETED = "completed"
+    CLOSED_EARLY = "closed_early"
+
+
+def _values(e: type[StrEnum]) -> list[str]:
+    return [m.value for m in e]
+
+
+class Order(UUIDPk, Base):
+    """A concrete Order (sale to a Customer) or Internal Order; prices are copied when it is taken.
+
+    Its number is `CMD-<PLANT>-YYYY-NNNNNN`. Internal Orders carry no Customer and no prices."""
+
+    __tablename__ = "concrete_order"
+    __table_args__ = (
+        CheckConstraint("km between 0 and 500", name="concrete_order_km_range"),
+        CheckConstraint("quantity_m3 > 0", name="concrete_order_quantity_positive"),
+        CheckConstraint("discount_pct between 0 and 100", name="concrete_order_discount_range"),
+        CheckConstraint(
+            "(kind = 'sale' and customer_id is not null and total_ttc is not null and internal_recipient is null)"
+            " or (kind = 'internal' and customer_id is null and total_ttc is null"
+            " and internal_recipient is not null)",
+            name="concrete_order_kind_fields",
+        ),
+        Index("ix_concrete_order_plant_status_created", "plant_id", "status", "created_at"),
+        Index("ix_concrete_order_customer", "customer_id"),
+    )
+
+    number: Mapped[str] = mapped_column(String(24), unique=True)
+    plant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("plant.id"))
+    kind: Mapped[OrderKind] = mapped_column(Enum(OrderKind, name="order_kind", values_callable=_values))
+    customer_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("customer.id"))
+    internal_recipient: Mapped[str | None] = mapped_column(String(120))
+    destination: Mapped[str] = mapped_column(String(200))
+    km: Mapped[int]
+    product_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("product.id"))
+    admixture_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("admixture.id"))
+    with_pump: Mapped[bool]
+    collected: Mapped[bool]
+    quantity_m3: Mapped[Decimal] = mapped_column(Numeric(8, 2))
+    # Copy of the Price List in force when the Order was taken (null for Internal Orders).
+    price_list_id: Mapped[uuid.UUID | None]
+    product_m3: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    admixture_m3: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    transport_km: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    pump_m3: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    pump_km: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    unit_price_ht: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    pump_travel_ht: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    total_ht: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    vat: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    total_ttc: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    discount_pct: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=Decimal(0), server_default="0")
+    vat_rate: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    status: Mapped[OrderStatus] = mapped_column(Enum(OrderStatus, name="order_status", values_callable=_values))
+    # Snapshots of who acted; no foreign keys so Orders read the same after renames/deletions.
+    created_by: Mapped[uuid.UUID]
+    created_by_name: Mapped[str] = mapped_column(String(120))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    confirmed_by: Mapped[uuid.UUID | None]
+    confirmed_by_name: Mapped[str | None] = mapped_column(String(120))
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cancelled_by: Mapped[uuid.UUID | None]
+    cancel_reason: Mapped[str | None] = mapped_column(String(500))
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    plant: Mapped[Plant] = relationship(lazy="joined")
+    customer: Mapped[Customer | None] = relationship(lazy="joined")
+    product: Mapped[Product] = relationship(lazy="joined")
+    admixture: Mapped[Admixture | None] = relationship(lazy="joined")

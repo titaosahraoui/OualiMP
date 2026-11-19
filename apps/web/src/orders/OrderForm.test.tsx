@@ -1,0 +1,212 @@
+import { screen, waitFor } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
+
+import { money } from "../test/money";
+import { renderApp } from "../test/render";
+import { AGENT, mockMe, server } from "../test/server";
+
+const P1 = { id: "pl1", code: "P1", name: "Centrale 1" };
+const AGENT_P1 = { ...AGENT, plants: [P1] };
+
+const PRICE_LIST = {
+  id: "l1",
+  plant_id: "pl1",
+  valid_from: "2026-01-01",
+  transport_km: "30.00",
+  pump_m3: "500.00",
+  pump_km: "100.00",
+  created_at: "2026-01-01T00:00:00Z",
+  created_by_name: "Admin",
+  products: [{ product_id: "p1", code: "B25", name: "Béton B25", amount: "9000.00" }],
+  admixtures: [{ admixture_id: "a1", name: "Hydrofuge", dosage: null, amount: "120.00" }],
+};
+
+const QUOTE = {
+  unit_price_ht: "11900.00",
+  pump_travel_ht: "1200.00",
+  total_ht: "119842.50",
+  vat: "22770.08",
+  vat_rate: "19.00",
+  total_ttc: "142612.58",
+};
+
+function mockApi(opts: { quote?: () => Response } = {}) {
+  const quotes: Record<string, unknown>[] = [];
+  const created: Record<string, unknown>[] = [];
+  server.use(
+    http.get("*/api/plants/:id/price-list/current", () => HttpResponse.json(PRICE_LIST)),
+    http.get("*/api/customers", () =>
+      HttpResponse.json([{ id: "c1", display_name: "Sarl Batir", phone: "0555", active: true }]),
+    ),
+    http.post("*/api/orders/quote", async ({ request }) => {
+      quotes.push((await request.json()) as Record<string, unknown>);
+      return opts.quote ? opts.quote() : HttpResponse.json(QUOTE);
+    }),
+    http.post("*/api/orders", async ({ request }) => {
+      created.push((await request.json()) as Record<string, unknown>);
+      return HttpResponse.json({ id: "o1" }, { status: 201 });
+    }),
+    http.get("*/api/orders/o1", () => new HttpResponse(null, { status: 500 })),
+  );
+  return { quotes, created };
+}
+
+type User = ReturnType<typeof renderApp>["user"];
+
+async function fill(user: User, label: string, text: string) {
+  await user.click(await screen.findByLabelText(label));
+  await user.paste(text);
+}
+
+async function pick(user: User, label: string, option: string | RegExp) {
+  const input = await screen.findByRole("textbox", { name: label });
+  await waitFor(() => expect(input).toBeEnabled());
+  await user.click(input);
+  await user.click(await screen.findByRole("option", { name: option }));
+}
+
+async function fillSale(user: User, quantity = "10,5") {
+  await user.click(await screen.findByRole("textbox", { name: "Client" }));
+  await user.paste("Sarl");
+  await user.click(await screen.findByRole("option", { name: /Sarl Batir/ }));
+  await fill(user, "Destination", "Chantier Nord");
+  await pick(user, "Produit", /B25/);
+  await fill(user, "Distance (km)", "20");
+  await fill(user, "Quantité (m³)", quantity);
+}
+
+beforeEach(() => mockMe(AGENT_P1));
+
+it("quote card shows the API totals", async () => {
+  const { quotes } = mockApi();
+  const { user } = renderApp("/orders/new");
+  await fillSale(user);
+  await screen.findByText(money("142612.58"));
+  // Changing an input asks the API again, and the card keeps showing API values only.
+  await user.click(screen.getByLabelText("Pompe"));
+  await waitFor(() => expect(quotes).toHaveLength(2));
+  expect(quotes[1]).toMatchObject({ with_pump: true });
+  expect(await screen.findByText(money("142612.58"))).toBeInTheDocument();
+  expect(screen.getByText(money("119842.50"))).toBeInTheDocument();
+  expect(screen.getByText(money("22770.08"))).toBeInTheDocument();
+  expect(screen.getByText(money("11900.00"))).toBeInTheDocument();
+  expect(screen.getByText(money("1200.00"))).toBeInTheDocument();
+}, 40000);
+
+it("km field hides for collected without pump", async () => {
+  mockApi();
+  const { user } = renderApp("/orders/new");
+  expect(await screen.findByLabelText("Distance (km)")).toBeInTheDocument();
+  await user.click(screen.getByLabelText("Enlèvement client"));
+  expect(screen.queryByLabelText("Distance (km)")).toBeNull();
+  await user.click(screen.getByLabelText("Pompe"));
+  expect(screen.getByLabelText("Distance (km)")).toBeInTheDocument();
+});
+
+it("product options come from the plant's current price list", async () => {
+  mockApi();
+  const { user } = renderApp("/orders/new");
+  const input = await screen.findByRole("textbox", { name: "Produit" });
+  await waitFor(() => expect(input).toBeEnabled());
+  await user.click(input);
+  expect(await screen.findByRole("option", { name: money("9000.00", { prefix: "B25 — ", exact: false }) })).toBeInTheDocument();
+});
+
+it("discount above ceiling shows French error", async () => {
+  const { quotes } = mockApi({
+    quote: () => HttpResponse.json({ detail: "discount_above_ceiling" }, { status: 403 }),
+  });
+  const { user } = renderApp("/orders/new");
+  await fillSale(user);
+  await fill(user, "Remise (%)", "30");
+  expect(await screen.findByText("Cette remise dépasse la remise maximale de votre rôle")).toBeInTheDocument();
+  expect(quotes.length).toBeGreaterThan(0);
+});
+
+it("internal order asks for a recipient, not a customer, and sends no customer or discount", async () => {
+  const { created } = mockApi();
+  const { user } = renderApp("/orders/new");
+  await user.click(await screen.findByRole("radio", { name: "Interne" }));
+  expect(screen.queryByRole("textbox", { name: "Client" })).toBeNull();
+  expect(screen.queryByLabelText("Remise (%)")).toBeNull();
+  await fill(user, "Bénéficiaire", "Sarl Ouali");
+  await fill(user, "Destination", "Chantier Sud");
+  await pick(user, "Produit", /B25/);
+  await fill(user, "Distance (km)", "20");
+  await fill(user, "Quantité (m³)", "5");
+  await user.click(screen.getByRole("button", { name: "Enregistrer la commande" }));
+  await waitFor(() => expect(created).toHaveLength(1));
+  expect(created[0]).toMatchObject({ kind: "internal", internal_recipient: "Sarl Ouali", quantity_m3: "5" });
+  expect(created[0]).not.toHaveProperty("customer_id");
+  expect(created[0]).not.toHaveProperty("discount_pct");
+});
+
+it("a sale posts the customer, the quantity with 2 decimals and no recipient", async () => {
+  const { created } = mockApi();
+  const { user } = renderApp("/orders/new");
+  await fillSale(user, "10,5");
+  await user.click(screen.getByLabelText("Enlèvement client"));
+  await user.click(await screen.findByRole("button", { name: "Enregistrer la commande" }));
+  await waitFor(() => expect(created).toHaveLength(1));
+  expect(created[0]).toMatchObject({
+    kind: "sale",
+    customer_id: "c1",
+    plant_id: "pl1",
+    product_id: "p1",
+    quantity_m3: "10.5",
+    km: 0,
+    collected: true,
+    with_pump: false,
+    discount_pct: "0.00",
+  });
+  expect(created[0]).not.toHaveProperty("internal_recipient");
+});
+
+it.each(["1.005", "10,500", "10.500"])("quantity %s is refused as ambiguous and nothing is sent", async (q) => {
+  const { quotes, created } = mockApi();
+  const { user } = renderApp("/orders/new");
+  await fillSale(user, q);
+  expect(await screen.findByText(/ambigu|trop de décimales|invalide/i)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Enregistrer la commande" })).toBeDisabled();
+  await new Promise((r) => setTimeout(r, 450));
+  expect(quotes).toHaveLength(0);
+  expect(created).toHaveLength(0);
+});
+
+it("the old total disappears once the form is no longer valid", async () => {
+  mockApi();
+  const { user } = renderApp("/orders/new");
+  await fillSale(user);
+  expect(await screen.findByText(money("142612.58"))).toBeInTheDocument();
+  const field = screen.getByLabelText("Quantité (m³)");
+  await user.clear(field);
+  await user.click(field);
+  await user.paste("10.500");
+  await waitFor(() => expect(screen.queryByText(money("142612.58"))).toBeNull());
+  expect(screen.queryByText(money("119842.50"))).toBeNull();
+}, 40000);
+
+it("the previous quote is dimmed from the moment the form changes, before the new quote arrives", async () => {
+  let release: () => void = () => {};
+  let hold = false;
+  const gate = new Promise<void>((r) => (release = r));
+  mockApi({
+    quote: () => HttpResponse.json(QUOTE),
+  });
+  server.use(
+    http.post("*/api/orders/quote", async () => {
+      if (hold) await gate;
+      return HttpResponse.json(QUOTE);
+    }),
+  );
+  const { user } = renderApp("/orders/new");
+  await fillSale(user);
+  const total = await screen.findByText(money("142612.58"));
+  const dimmed = () => total.closest('[style*="opacity"]') as HTMLElement;
+  await waitFor(() => expect(dimmed().style.opacity).toBe("1"));
+  hold = true;
+  await user.click(screen.getByLabelText("Pompe"));
+  await waitFor(() => expect(dimmed().style.opacity).toBe("0.5"));
+  release();
+  await waitFor(() => expect(dimmed().style.opacity).toBe("1"));
+}, 40000);

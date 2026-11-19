@@ -3,7 +3,18 @@ from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
 
-from sqlalchemy import CheckConstraint, Date, DateTime, Enum, ForeignKey, Index, Numeric, String, UniqueConstraint
+from sqlalchemy import (
+    CheckConstraint,
+    Date,
+    DateTime,
+    Enum,
+    ForeignKey,
+    Index,
+    Numeric,
+    String,
+    UniqueConstraint,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from oualimp.db import Base, UUIDPk
@@ -61,3 +72,26 @@ class CashClosing(UUIDPk, Base):
     difference: Mapped[Decimal] = mapped_column(Numeric(14, 2))
     note: Mapped[str | None] = mapped_column(String(500))
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class Override(UUIDPk, Base):
+    """A Manager's (or Admin's) one-off approval letting one Order's Payment Confirmation exceed the
+    Customer's Credit Limit. The next confirmation of that Order consumes it (`used_at`), needed or not.
+
+    No foreign key to `concrete_order`: cashdesk never reads concrete's tables; the id comes from `lock_order`."""
+
+    __tablename__ = "override"
+    __table_args__ = (
+        Index("override_order_unused_key", "order_id", unique=True, postgresql_where=text("used_at is null")),
+    )
+
+    order_id: Mapped[uuid.UUID]
+    customer_id: Mapped[uuid.UUID]
+    # Snapshot of the approver; no foreign key so the record reads the same after renames/deletions.
+    approved_by: Mapped[uuid.UUID]
+    approved_by_name: Mapped[str] = mapped_column(String(120))
+    reason: Mapped[str] = mapped_column(String(500))
+    balance_at_grant: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    debt_after: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))

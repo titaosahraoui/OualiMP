@@ -8,11 +8,14 @@ import { useTranslation } from "react-i18next";
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from "react-router-dom";
 
 import { AuditPage } from "./admin/AuditPage";
+import { CataloguePage } from "./admin/CataloguePage";
 import { CeilingsPage } from "./admin/CeilingsPage";
+import { PriceListsPage } from "./admin/PriceListsPage";
 import { PlantsPage } from "./admin/PlantsPage";
 import { UsersPage } from "./admin/UsersPage";
 import { ClosingPage } from "./cash/ClosingPage";
 import { ClosingsPage } from "./cash/ClosingsPage";
+import { ConfirmationsPage } from "./cash/ConfirmationsPage";
 import { DepositPage } from "./cash/DepositPage";
 import { DepositsPage } from "./cash/DepositsPage";
 import { ReceiptPage } from "./cash/ReceiptPage";
@@ -23,6 +26,9 @@ import { CustomerPage } from "./customers/CustomerPage";
 import { CustomersPage } from "./customers/CustomersPage";
 import { HomePage } from "./home/HomePage";
 import { AppShell } from "./layout/AppShell";
+import { OrderForm } from "./orders/OrderForm";
+import { OrderPage } from "./orders/OrderPage";
+import { OrdersPage } from "./orders/OrdersPage";
 
 function ComingSoon() {
   const { t } = useTranslation();
@@ -57,6 +63,25 @@ export function App() {
                   <Route path="customers/:id" element={<CustomerPage />} />
                 </Route>
                 <Route
+                  path="orders"
+                  element={
+                    <RequireAuth roles={["commercial_agent", "cashier", "manager", "admin"]}>
+                      <Outlet />
+                    </RequireAuth>
+                  }
+                >
+                  <Route index element={<OrdersPage />} />
+                  <Route path=":id" element={<OrderPage />} />
+                  <Route
+                    path="new"
+                    element={
+                      <RequireAuth roles={["commercial_agent", "manager", "admin"]}>
+                        <OrderForm />
+                      </RequireAuth>
+                    }
+                  />
+                </Route>
+                <Route
                   path="cash"
                   element={
                     <RequireAuth roles={["cashier", "manager", "admin"]}>
@@ -67,6 +92,7 @@ export function App() {
                   <Route path="deposits" element={<DepositsPage />} />
                   <Route path="receipts/:id" element={<ReceiptPage />} />
                   <Route path="closings" element={<ClosingsPage />} />
+                  <Route path="orders" element={<ConfirmationsPage />} />
                   <Route
                     element={
                       <RequireAuth roles={["cashier", "admin"]}>
@@ -89,6 +115,8 @@ export function App() {
                   <Route path="plants" element={<PlantsPage />} />
                   <Route path="users" element={<UsersPage />} />
                   <Route path="audit" element={<AuditPage />} />
+                  <Route path="catalogue" element={<CataloguePage />} />
+                  <Route path="price-lists" element={<PriceListsPage />} />
                   <Route path="ceilings" element={<CeilingsPage />} />
                   <Route path="*" element={<ComingSoon />} />
                 </Route>
