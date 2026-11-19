@@ -35,6 +35,32 @@ export const server = setupServer(
   http.get("*/api/gate/exits", () => HttpResponse.json([])),
   http.get("*/api/order-increases", () => HttpResponse.json([])),
   http.get("*/api/orders/:id/adjustments", () => HttpResponse.json([])),
+  http.get("*/api/dashboard", ({ request }) => {
+    const url = new URL(request.url);
+    const day = url.searchParams.get("from") ?? "2026-01-01";
+    const zero = "0.00";
+    return HttpResponse.json({
+      from_day: day,
+      to_day: url.searchParams.get("to") ?? day,
+      delivered_m3: zero,
+      loads: 0,
+      sales_ttc: zero,
+      credits_ttc: zero,
+      deposits_total: zero,
+      cash_collected: zero,
+      deposits_by_method: ["cash", "cheque", "transfer", "card", "bank_deposit"].map((method) => ({ method, count: 0, amount: zero })),
+      plants: [],
+      total_debt: zero,
+      customers_in_debt: 0,
+      over_limit: [],
+      awaiting_confirmation: 0,
+      pending_increases: 0,
+      unexited_withdrawals: 0,
+      closing_differences: [],
+      overrides: [],
+      days: [],
+    });
+  }),
   http.get("*/api/auth/me/ceiling", () =>
     HttpResponse.json({
       discount_max_pct: null,

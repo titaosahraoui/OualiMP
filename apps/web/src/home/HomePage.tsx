@@ -26,6 +26,9 @@ export function HomePage() {
   if (user?.role === "gate_guard") {
     return <Navigate to="/gate" replace />;
   }
+  if (user?.role === "admin") {
+    return <Navigate to="/admin/dashboard" replace />;
+  }
 
   const status = health.isPending ? "checking" : health.isSuccess ? "online" : "unreachable";
   const color = { checking: "gray", online: "green", unreachable: "red" }[status];

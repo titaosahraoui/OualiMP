@@ -49,10 +49,10 @@ it("logout returns to the login page", async () => {
 });
 
 it("a session lost as not_authenticated (cookie gone at 12 h, logout in another tab) also returns to login", async () => {
-  mockMe(ADMIN);
+  mockMe(CASHIER); // not the Admin: the Admin's home is now the dashboard
   const { user } = renderApp("/");
-  await screen.findByText("Bienvenue, Admin Dev");
-  const gone = () => HttpResponse.json({ detail: "not_authenticated" }, { status: 401 });
+  await screen.findByText("Bienvenue, Ali Caissier");
+  const gone =() => HttpResponse.json({ detail: "not_authenticated" }, { status: 401 });
   server.use(http.get("*/api/auth/me", gone), http.get("*/api/health", gone));
   await user.click(screen.getByRole("button", { name: "Actualiser" }));
   expect(await screen.findByText("Session expirée, reconnectez-vous")).toBeInTheDocument();
@@ -60,7 +60,7 @@ it("a session lost as not_authenticated (cookie gone at 12 h, logout in another 
 });
 
 it("after a session expires, the next login does not show the previous session's cached data", async () => {
-  mockMe(ADMIN);
+  mockMe(MANAGER);
   const { user } = renderApp("/");
   expect(await screen.findByText("API : en ligne")).toBeInTheDocument();
 
@@ -84,9 +84,9 @@ it("after a session expires, the next login does not show the previous session's
 });
 
 it("an expired session sends the user back to login with a message", async () => {
-  mockMe(ADMIN);
+  mockMe(CASHIER);
   const { user } = renderApp("/");
-  await screen.findByText("Bienvenue, Admin Dev");
+  await screen.findByText("Bienvenue, Ali Caissier");
   // Session expires while the page is open; the next API call reports it.
   server.use(http.get("*/api/auth/me", () => HttpResponse.json({ detail: "session_expired" }, { status: 401 })));
   server.use(http.get("*/api/health", () => HttpResponse.json({ detail: "session_expired" }, { status: 401 })));

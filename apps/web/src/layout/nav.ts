@@ -21,6 +21,7 @@ const MANAGER: NavItem[] = [
   { to: "/cash/deposits", label: "nav.deposits" },
   { to: "/cash/closings", label: "nav.closings" },
 ];
+const DASHBOARD: NavItem = { to: "/admin/dashboard", label: "nav.dashboard" };
 const ADMIN_ONLY: NavItem[] = [
   { to: "/admin/plants", label: "nav.plants" },
   { to: "/admin/users", label: "nav.users" },
@@ -42,7 +43,7 @@ export function navFor(role: Role): NavItem[] {
     case "gate_guard":
       return [GATE];
     case "admin":
-      return [ORDERS, NEW_ORDER, ...CASH_DESK, { to: "/cash/closings", label: "nav.closings" }, GATE, ...ADMIN_ONLY];
+      return [DASHBOARD, ORDERS, NEW_ORDER, ...CASH_DESK, { to: "/cash/closings", label: "nav.closings" }, GATE, ...ADMIN_ONLY];
     default:
       return [];
   }

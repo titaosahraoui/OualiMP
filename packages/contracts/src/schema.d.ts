@@ -350,6 +350,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Dashboard */
+        get: operations["get_dashboard_api_dashboard_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/deposits": {
         parameters: {
             query?: never;
@@ -1140,6 +1157,18 @@ export interface components {
             /** Expected Cash */
             expected_cash: string;
         };
+        /** ClosingRow */
+        ClosingRow: {
+            /** Cashier Name */
+            cashier_name: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Difference */
+            difference: string;
+        };
         /** ConfirmationOut */
         ConfirmationOut: {
             /** Balance After */
@@ -1231,6 +1260,75 @@ export interface components {
             phone?: string | null;
             /** Rc */
             rc?: string | null;
+        };
+        /**
+         * DashboardOut
+         * @description Admin dashboard. Period figures cover Algiers days from_day..to_day (inclusive);
+         *     debt, over_limit and the three pending counts are as of now.
+         */
+        DashboardOut: {
+            /** Awaiting Confirmation */
+            awaiting_confirmation: number;
+            /** Cash Collected */
+            cash_collected: string;
+            /** Closing Differences */
+            closing_differences: components["schemas"]["ClosingRow"][];
+            /** Credits Ttc */
+            credits_ttc: string;
+            /** Customers In Debt */
+            customers_in_debt: number;
+            /** Days */
+            days: components["schemas"]["DayRow"][];
+            /** Delivered M3 */
+            delivered_m3: string;
+            /** Deposits By Method */
+            deposits_by_method: components["schemas"]["MethodRow"][];
+            /** Deposits Total */
+            deposits_total: string;
+            /**
+             * From Day
+             * Format: date
+             */
+            from_day: string;
+            /** Loads */
+            loads: number;
+            /** Over Limit */
+            over_limit: components["schemas"]["OverLimitRow"][];
+            /** Overrides */
+            overrides: components["schemas"]["OverrideRow"][];
+            /** Pending Increases */
+            pending_increases: number;
+            /** Plants */
+            plants: components["schemas"]["PlantRow"][];
+            /** Sales Ttc */
+            sales_ttc: string;
+            /**
+             * To Day
+             * Format: date
+             */
+            to_day: string;
+            /** Total Debt */
+            total_debt: string;
+            /** Unexited Withdrawals */
+            unexited_withdrawals: number;
+        };
+        /** DayRow */
+        DayRow: {
+            /** Cash Collected */
+            cash_collected: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Delivered M3 */
+            delivered_m3: string;
+            /** Deposits Total */
+            deposits_total: string;
+            /** Loads */
+            loads: number;
+            /** Sales Ttc */
+            sales_ttc: string;
         };
         /** DeliveryNoteAdmixtureOut */
         DeliveryNoteAdmixtureOut: {
@@ -1454,6 +1552,14 @@ export interface components {
             /** Username */
             username: string;
         };
+        /** MethodRow */
+        MethodRow: {
+            /** Amount */
+            amount: string;
+            /** Count */
+            count: number;
+            method: components["schemas"]["DepositMethod"];
+        };
         /** MyCeilingOut */
         MyCeilingOut: {
             /** Credit Limit Max */
@@ -1658,6 +1764,20 @@ export interface components {
          * @enum {string}
          */
         OrderStatus: "awaiting_confirmation" | "open" | "in_progress" | "completed" | "closed_early";
+        /** OverLimitRow */
+        OverLimitRow: {
+            /** Credit Limit */
+            credit_limit: string;
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /** Debt */
+            debt: string;
+            /** Name */
+            name: string;
+        };
         /** OverrideIn */
         OverrideIn: {
             /** Reason */
@@ -1688,6 +1808,29 @@ export interface components {
             reason: string;
             /** Used At */
             used_at: string | null;
+        };
+        /** OverrideRow */
+        OverrideRow: {
+            /** Approved By Name */
+            approved_by_name: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Customer Name */
+            customer_name: string;
+            /**
+             * Order Id
+             * Format: uuid
+             */
+            order_id: string;
+            /** Order Number */
+            order_number: string;
+            /** Reason */
+            reason: string;
+            /** Used */
+            used: boolean;
         };
         /**
          * PaperWithdrawalIn
@@ -1794,6 +1937,26 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+        };
+        /** PlantRow */
+        PlantRow: {
+            /** Code */
+            code: string;
+            /** Delivered M3 */
+            delivered_m3: string;
+            /** Loads */
+            loads: number;
+            /** Name */
+            name: string;
+            /** Orders Confirmed */
+            orders_confirmed: number;
+            /**
+             * Plant Id
+             * Format: uuid
+             */
+            plant_id: string;
+            /** Sales Ttc */
+            sales_ttc: string;
         };
         /** PlantUpdateIn */
         PlantUpdateIn: {
@@ -3038,6 +3201,43 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_dashboard_api_dashboard_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

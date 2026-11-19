@@ -25,6 +25,7 @@ import { RequireAuth } from "./auth/RequireAuth";
 import { CustomerPage } from "./customers/CustomerPage";
 import { CustomersPage } from "./customers/CustomersPage";
 import { GatePage } from "./gate/GatePage";
+import { DashboardPage } from "./dashboard/DashboardPage";
 import { HomePage } from "./home/HomePage";
 import { AppShell } from "./layout/AppShell";
 import { OrderForm } from "./orders/OrderForm";
@@ -130,6 +131,7 @@ export function App() {
                     </RequireAuth>
                   }
                 >
+                  <Route path="dashboard" element={<DashboardPage />} />
                   <Route path="plants" element={<PlantsPage />} />
                   <Route path="users" element={<UsersPage />} />
                   <Route path="audit" element={<AuditPage />} />
