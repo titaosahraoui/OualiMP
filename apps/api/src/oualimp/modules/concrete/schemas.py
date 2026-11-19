@@ -4,9 +4,74 @@ from decimal import Decimal
 
 from pydantic import BaseModel, Field
 
-from oualimp.modules.concrete.models import OrderKind, OrderStatus
-from oualimp.money import Money, Percent, Quantity
+from oualimp.modules.concrete.models import OrderKind, OrderStatus, WithdrawalStatus
+from oualimp.money import Money, NonNegativeQuantity, Percent, Quantity
 from oualimp.text import optional_text, required_text
+
+
+class WithdrawalIn(BaseModel):
+    quantity_m3: Quantity
+    truck: required_text(2, 20)
+    driver: required_text(2, 80)
+
+
+class WithdrawalOut(BaseModel):
+    id: uuid.UUID
+    number: str
+    order_id: uuid.UUID
+    order_number: str
+    quantity_m3: Quantity
+    truck: str
+    driver: str
+    status: WithdrawalStatus
+    created_by_name: str
+    created_at: datetime
+    exited_at: datetime | None
+    exited_by_name: str | None
+    cancelled_at: datetime | None
+    cancel_reason: str | None
+
+
+class DeliveryNotePlantOut(BaseModel):
+    code: str
+    name: str
+
+
+class DeliveryNoteCustomerOut(BaseModel):
+    display_name: str
+    phone: str | None
+
+
+class DeliveryNoteProductOut(BaseModel):
+    code: str
+    name: str
+
+
+class DeliveryNoteAdmixtureOut(BaseModel):
+    name: str
+    dosage: str | None
+
+
+class DeliveryNoteOut(BaseModel):
+    company_name: str
+    number: str
+    status: WithdrawalStatus
+    created_at: datetime
+    exited_at: datetime | None
+    plant: DeliveryNotePlantOut
+    order_number: str
+    customer: DeliveryNoteCustomerOut | None
+    internal_recipient: str | None
+    destination: str
+    product: DeliveryNoteProductOut
+    admixture: DeliveryNoteAdmixtureOut | None
+    quantity_m3: Quantity
+    truck: str
+    driver: str
+    collected: bool
+    with_pump: bool
+    created_by_name: str
+
 
 
 class OrderIn(BaseModel):
@@ -86,6 +151,8 @@ class OrderOut(BaseModel):
     with_pump: bool
     collected: bool
     quantity_m3: Quantity
+    withdrawn_m3: NonNegativeQuantity
+    remaining_m3: NonNegativeQuantity
     prices: OrderPricesOut | None
     unit_price_ht: Money | None
     pump_travel_ht: Money | None

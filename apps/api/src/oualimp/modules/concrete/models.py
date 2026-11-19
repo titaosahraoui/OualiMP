@@ -34,6 +34,12 @@ class OrderStatus(StrEnum):
     CLOSED_EARLY = "closed_early"
 
 
+class WithdrawalStatus(StrEnum):
+    CREATED = "created"
+    EXITED = "exited"
+    CANCELLED = "cancelled"
+
+
 def _values(e: type[StrEnum]) -> list[str]:
     return [m.value for m in e]
 
@@ -100,3 +106,37 @@ class Order(UUIDPk, Base):
     customer: Mapped[Customer | None] = relationship(lazy="joined")
     product: Mapped[Product] = relationship(lazy="joined")
     admixture: Mapped[Admixture | None] = relationship(lazy="joined")
+
+
+class Withdrawal(UUIDPk, Base):
+    """A truck load of concrete withdrawn from a confirmed Order."""
+
+    __tablename__ = "withdrawal"
+    __table_args__ = (
+        CheckConstraint("quantity_m3 > 0", name="withdrawal_quantity_positive"),
+        Index("ix_withdrawal_order_id", "order_id"),
+        Index("ix_withdrawal_plant_exited", "plant_id", "exited_at"),
+    )
+
+    number: Mapped[str] = mapped_column(String(28), unique=True)
+    order_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("concrete_order.id"))
+    plant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("plant.id"))
+    quantity_m3: Mapped[Decimal] = mapped_column(Numeric(8, 2))
+    truck: Mapped[str] = mapped_column(String(20))
+    driver: Mapped[str] = mapped_column(String(80))
+    status: Mapped[WithdrawalStatus] = mapped_column(
+        Enum(WithdrawalStatus, name="withdrawal_status", values_callable=_values)
+    )
+    created_by: Mapped[uuid.UUID]
+    created_by_name: Mapped[str] = mapped_column(String(120))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    exited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    exited_by: Mapped[uuid.UUID | None]
+    exited_by_name: Mapped[str | None] = mapped_column(String(120))
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cancelled_by: Mapped[uuid.UUID | None]
+    cancel_reason: Mapped[str | None] = mapped_column(String(500))
+
+    order: Mapped[Order] = relationship(lazy="joined")
+    plant: Mapped[Plant] = relationship(lazy="joined")
+

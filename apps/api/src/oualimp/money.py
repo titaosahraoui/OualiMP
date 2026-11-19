@@ -44,4 +44,5 @@ PositiveMoney = Annotated[Decimal, Field(gt=0, le=MAX_AMOUNT, decimal_places=2),
 SignedMoney = Annotated[Decimal, Field(ge=-MAX_AMOUNT, le=MAX_AMOUNT, decimal_places=2), _input, _as_string]
 Percent = Annotated[Decimal, Field(ge=0, le=100, decimal_places=2), _input, _as_string]
 Quantity = Annotated[Decimal, Field(gt=0, le=MAX_QUANTITY, decimal_places=2), _input, _as_string]
+NonNegativeQuantity = Annotated[Decimal, Field(ge=0, le=MAX_QUANTITY, decimal_places=2), _input, _as_string]
 """Cubic metres: a 2-decimal string, > 0 and <= 9999.99."""
