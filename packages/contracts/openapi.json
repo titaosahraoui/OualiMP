@@ -766,6 +766,17 @@
           "kind": {
             "$ref": "#/components/schemas/CustomerKind"
           },
+          "legacy_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Legacy Number"
+          },
           "name": {
             "anyOf": [
               {
@@ -820,6 +831,7 @@
           "phone",
           "nif",
           "rc",
+          "legacy_number",
           "credit_limit",
           "active",
           "created_at"

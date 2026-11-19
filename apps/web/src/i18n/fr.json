@@ -170,7 +170,8 @@
   "customers": {
     "title": "Clients",
     "search": "Rechercher un client",
-    "searchHelp": "Nom, raison sociale, téléphone ou NIF (2 caractères minimum)",
+    "searchHelp": "Nom, raison sociale, téléphone, NIF ou N° ancien (2 caractères minimum)",
+    "legacyNumber": "N° ancien",
     "new": "Nouveau client",
     "newTitle": "Nouveau client",
     "editTitle": "Modifier {{name}}",

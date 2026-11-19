@@ -1185,6 +1185,8 @@ export interface components {
              */
             id: string;
             kind: components["schemas"]["CustomerKind"];
+            /** Legacy Number */
+            legacy_number: string | null;
             /** Name */
             name: string | null;
             /** Nif */

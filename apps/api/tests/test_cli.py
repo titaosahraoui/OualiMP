@@ -1,6 +1,7 @@
 from contextlib import nullcontext
 
-from conftest import login
+import pytest
+from conftest import login, make_user
 from sqlalchemy import select
 
 from oualimp.cli import main
@@ -58,3 +59,81 @@ def test_create_admin_prompt_mismatch_fails(db, monkeypatch, capsys):
     monkeypatch.setattr("getpass.getpass", lambda prompt="": next(answers))
     assert run(db, "create-admin", "--username", "admin", "--full-name", "A") == 1
     assert "do not match" in capsys.readouterr().err
+
+
+# --- import-customers -------------------------------------------------------------------------
+
+IMPORT_CSV = (
+    "N°Client;Nom/Prénom;Entreprise;Téléphone;Solde;Dette;Dette max\n"
+    "C001;;Sarl Atlas;0550 12 34 56;12 500,00;0;50 000\n"
+    "C002;Amine B.;;;0;2500;0\n"
+    "C003;Nadia K.;;;300;300;\n"
+)
+
+
+def _csv(tmp_path, text: str = IMPORT_CSV) -> str:
+    path = tmp_path / "clients.csv"
+    path.write_bytes(text.encode("cp1252"))
+    return str(path)
+
+
+def _importer(db, role: Role = Role.ADMIN, active: bool = True) -> None:
+    make_user(db, username="importer", role=role, active=active)
+
+
+def _customers(db):
+    from oualimp.modules.customers import Customer
+
+    return db.scalars(select(Customer)).all()
+
+
+def test_import_dry_run_writes_nothing(db, tmp_path, capsys):
+    _importer(db)
+    assert run(db, "import-customers", _csv(tmp_path), "--by", "importer") == 0
+    out = capsys.readouterr().out
+    assert "3 to create" in out and "opening total 10000.00" in out and "dry run: nothing written" in out
+    assert _customers(db) == []
+
+
+def test_import_commit(db, tmp_path, capsys):
+    _importer(db)
+    assert run(db, "import-customers", _csv(tmp_path), "--by", "importer", "--commit") == 0
+    assert "3 created" in capsys.readouterr().out
+    assert sorted(c.legacy_number for c in _customers(db)) == ["C001", "C002", "C003"]
+
+
+def test_import_rerun_reports_skipped(db, tmp_path, capsys):
+    _importer(db)
+    run(db, "import-customers", _csv(tmp_path), "--by", "importer", "--commit")
+    capsys.readouterr()
+    assert run(db, "import-customers", _csv(tmp_path), "--by", "importer", "--commit") == 0
+    out = capsys.readouterr().out
+    assert "0 created" in out and "skipped (already imported): C001, C002, C003" in out
+
+
+def test_import_rolls_back_on_any_error(db, tmp_path, capsys):
+    _importer(db)
+    bad = IMPORT_CSV.replace("Amine B.;;;", "Amine B.;;12;")
+    assert run(db, "import-customers", _csv(tmp_path, bad), "--by", "importer", "--commit") == 1
+    assert "line 3: phone_invalid" in capsys.readouterr().err
+    assert _customers(db) == []
+
+
+def test_import_parse_errors_exit_1(db, tmp_path, capsys):
+    _importer(db)
+    assert run(db, "import-customers", _csv(tmp_path, "nom;solde\nAli;0\n"), "--by", "importer") == 1
+    assert "line 1: column_missing numero" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("role, active", [(Role.COMMERCIAL_AGENT, True), (Role.ADMIN, False)])
+def test_import_requires_active_admin(db, tmp_path, capsys, role, active):
+    _importer(db, role, active)
+    assert run(db, "import-customers", _csv(tmp_path), "--by", "importer", "--commit") == 1
+    assert "error: --by must name an active Admin" in capsys.readouterr().err
+    assert _customers(db) == []
+
+
+def test_import_unreadable_file(db, tmp_path, capsys):
+    _importer(db)
+    assert run(db, "import-customers", str(tmp_path / "missing.csv"), "--by", "importer") == 2
+    assert "error: cannot read" in capsys.readouterr().err

@@ -15,7 +15,14 @@ from oualimp.config import get_settings
 
 from oualimp.db import get_sessionmaker
 from oualimp.modules.audit import count_events, head, verify_chain
-from oualimp.modules.identity import MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, IdentityError, create_admin
+from oualimp.modules.customers import import_customers, parse_customer_csv
+from oualimp.modules.identity import (
+    MAX_PASSWORD_LENGTH,
+    MIN_PASSWORD_LENGTH,
+    IdentityError,
+    acting_admin,
+    create_admin,
+)
 
 MESSAGES = {
     "username_taken": "error: a user with this username already exists",
@@ -52,6 +59,44 @@ def _set_app_db_password() -> int:
     return 0
 
 
+def _import_customers(db: Session, path: str, by: str, commit: bool) -> int:
+    """Customers + Opening Balances from the old system's CSV. Everything or nothing; dry run unless `commit`."""
+    try:
+        with open(path, "rb") as f:
+            raw = f.read()
+    except OSError as e:
+        print(f"error: cannot read {path}: {e.strerror}", file=sys.stderr)
+        return 2
+    try:
+        actor = acting_admin(db, by)
+    except IdentityError:
+        print("error: --by must name an active Admin", file=sys.stderr)
+        return 1
+    parsed = parse_customer_csv(raw)
+    errors = parsed.errors
+    report = None
+    if not errors:
+        report = import_customers(db, parsed.rows, actor)
+        errors = report.errors
+    for err in errors:
+        print(f"line {err.line}: {err.code} {err.detail}".rstrip(), file=sys.stderr)
+    if errors:
+        db.rollback()
+        print(f"{len(errors)} error(s): nothing written", file=sys.stderr)
+        return 1
+    assert report is not None
+    if report.skipped:
+        print(f"skipped (already imported): {', '.join(report.skipped)}")
+    if commit:
+        db.commit()
+        print(f"{report.created} created, opening total {report.opening_total}")
+    else:
+        db.rollback()
+        print(f"{report.created} to create, opening total {report.opening_total}")
+        print("dry run: nothing written (add --commit to import)")
+    return 0
+
+
 def main(
     argv: list[str] | None = None,
     session_factory: Callable[[], AbstractContextManager[Session]] | None = None,
@@ -64,10 +109,18 @@ def main(
     create.add_argument("--password", help="omit to be prompted (recommended: keeps it out of shell history)")
     commands.add_parser("audit-verify", help="check that the audit trail has not been altered")
     commands.add_parser("set-app-db-password", help="set the login password of the application database role")
+    imp = commands.add_parser("import-customers", help="import Customers and Opening Balances from a CSV file")
+    imp.add_argument("file", help="CSV saved by Excel (';' or ',' separated)")
+    imp.add_argument("--by", required=True, help="username of the Admin running the import (named in the audit trail)")
+    imp.add_argument("--commit", action="store_true", help="write the import (default: dry run)")
     args = parser.parse_args(argv)
     if args.command == "set-app-db-password":
         return _set_app_db_password()
     factory = session_factory or get_sessionmaker()
+
+    if args.command == "import-customers":
+        with factory() as db:
+            return _import_customers(db, args.file, args.by, args.commit)
 
     if args.command == "audit-verify":
         with factory() as db:

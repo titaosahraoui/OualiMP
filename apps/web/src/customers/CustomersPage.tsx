@@ -56,6 +56,11 @@ export function CustomersPage() {
                       <Anchor component={Link} to={`/customers/${c.id}`}>
                         {c.display_name}
                       </Anchor>
+                      {c.legacy_number && (
+                        <Text size="xs" c="dimmed" title={t("customers.legacyNumber")}>
+                          {c.legacy_number}
+                        </Text>
+                      )}
                       {!c.active && (
                         <Badge color="gray" variant="light">
                           {t("customers.inactive")}

@@ -98,6 +98,11 @@ export function CustomerPage() {
             <Text>
               {t("customers.rc")} : {c.rc ?? "—"}
             </Text>
+            {c.legacy_number && (
+              <Text>
+                {t("customers.legacyNumber")} : {c.legacy_number}
+              </Text>
+            )}
           </SimpleGrid>
         </>
       )}
