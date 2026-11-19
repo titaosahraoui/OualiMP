@@ -24,6 +24,7 @@ import { LoginPage } from "./auth/LoginPage";
 import { RequireAuth } from "./auth/RequireAuth";
 import { CustomerPage } from "./customers/CustomerPage";
 import { CustomersPage } from "./customers/CustomersPage";
+import { GatePage } from "./gate/GatePage";
 import { HomePage } from "./home/HomePage";
 import { AppShell } from "./layout/AppShell";
 import { OrderForm } from "./orders/OrderForm";
@@ -87,6 +88,14 @@ export function App() {
                   element={
                     <RequireAuth roles={["commercial_agent", "cashier", "manager", "gate_guard", "admin"]}>
                       <DeliveryNotePage />
+                    </RequireAuth>
+                  }
+                />
+                <Route
+                  path="gate"
+                  element={
+                    <RequireAuth roles={["gate_guard", "admin"]}>
+                      <GatePage />
                     </RequireAuth>
                   }
                 />
