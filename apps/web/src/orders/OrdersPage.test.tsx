@@ -1,0 +1,52 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
+
+import { money } from "../test/money";
+import { renderApp } from "../test/render";
+import { AGENT, mockMe, server } from "../test/server";
+
+const P1 = { id: "pl1", code: "P1", name: "Centrale 1" };
+const ORDER = {
+  id: "o1",
+  number: "CMD-P1-2026-000001",
+  kind: "sale",
+  status: "awaiting_confirmation",
+  plant: P1,
+  customer_id: "c1",
+  customer_name: "Sarl Batir",
+  internal_recipient: null,
+  product: { id: "p1", code: "B25", name: "Béton B25" },
+  quantity_m3: "10.50",
+  total_ttc: "142612.58",
+  created_at: "2026-01-05T09:00:00Z",
+};
+const INTERNAL = { ...ORDER, id: "o2", number: "CMD-P1-2026-000002", kind: "internal", customer_name: null, internal_recipient: "Sarl Ouali", total_ttc: null };
+
+beforeEach(() => mockMe({ ...AGENT, plants: [P1] }));
+
+it("lists orders with customer or recipient, total and status", async () => {
+  server.use(http.get("*/api/orders", () => HttpResponse.json([ORDER, INTERNAL])));
+  renderApp("/orders");
+  expect(await screen.findByRole("link", { name: "CMD-P1-2026-000001" })).toHaveAttribute("href", "/orders/o1");
+  expect(screen.getByText("Sarl Batir")).toBeInTheDocument();
+  expect(screen.getByText("Sarl Ouali")).toBeInTheDocument();
+  expect(screen.getByText(money("142612.58"))).toBeInTheDocument();
+  expect(within(screen.getByRole("table")).getAllByText("En attente de confirmation")).toHaveLength(2);
+});
+
+it("search by number and status filter are sent to the API", async () => {
+  const seen: URLSearchParams[] = [];
+  server.use(
+    http.get("*/api/orders", ({ request }) => {
+      seen.push(new URL(request.url).searchParams);
+      return HttpResponse.json([]);
+    }),
+  );
+  const { user } = renderApp("/orders");
+  await screen.findByText("Aucune commande");
+  await user.type(screen.getByLabelText("Rechercher par numéro"), "CMD-P1");
+  await waitFor(() => expect(seen.some((p) => p.get("q") === "CMD-P1")).toBe(true));
+  await user.click(screen.getByRole("textbox", { name: "Statut" }));
+  await user.click(await screen.findByRole("option", { name: "Ouverte" }));
+  await waitFor(() => expect(seen.some((p) => p.get("status") === "open")).toBe(true));
+});

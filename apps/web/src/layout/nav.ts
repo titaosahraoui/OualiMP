@@ -4,6 +4,8 @@ import type { Role } from "../auth/AuthProvider";
 export type NavItem = { to: string; label: string };
 
 const CLIENTS: NavItem = { to: "/customers", label: "nav.customers" };
+const ORDERS: NavItem = { to: "/orders", label: "nav.orders" };
+const NEW_ORDER: NavItem = { to: "/orders/new", label: "nav.newOrder" };
 const CASH_DESK: NavItem[] = [
   { to: "/cash/deposits/new", label: "nav.cashDesk" },
   { to: "/cash/deposits", label: "nav.depositsToday" },
@@ -11,6 +13,7 @@ const CASH_DESK: NavItem[] = [
   { to: "/cash/closing", label: "nav.cashClosing" },
 ];
 const MANAGER: NavItem[] = [
+  ORDERS,
   CLIENTS,
   { to: "/cash/deposits", label: "nav.deposits" },
   { to: "/cash/closings", label: "nav.closings" },
@@ -28,13 +31,13 @@ const ADMIN_ONLY: NavItem[] = [
 export function navFor(role: Role): NavItem[] {
   switch (role) {
     case "commercial_agent":
-      return [CLIENTS];
+      return [ORDERS, NEW_ORDER, CLIENTS];
     case "cashier":
       return CASH_DESK;
     case "manager":
       return MANAGER;
     case "admin":
-      return [...CASH_DESK, { to: "/cash/closings", label: "nav.closings" }, ...ADMIN_ONLY];
+      return [ORDERS, NEW_ORDER, ...CASH_DESK, { to: "/cash/closings", label: "nav.closings" }, ...ADMIN_ONLY];
     default:
       return [];
   }

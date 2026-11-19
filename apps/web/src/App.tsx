@@ -25,6 +25,9 @@ import { CustomerPage } from "./customers/CustomerPage";
 import { CustomersPage } from "./customers/CustomersPage";
 import { HomePage } from "./home/HomePage";
 import { AppShell } from "./layout/AppShell";
+import { OrderForm } from "./orders/OrderForm";
+import { OrderPage } from "./orders/OrderPage";
+import { OrdersPage } from "./orders/OrdersPage";
 
 function ComingSoon() {
   const { t } = useTranslation();
@@ -57,6 +60,25 @@ export function App() {
                 >
                   <Route path="customers" element={<CustomersPage />} />
                   <Route path="customers/:id" element={<CustomerPage />} />
+                </Route>
+                <Route
+                  path="orders"
+                  element={
+                    <RequireAuth roles={["commercial_agent", "cashier", "manager", "admin"]}>
+                      <Outlet />
+                    </RequireAuth>
+                  }
+                >
+                  <Route index element={<OrdersPage />} />
+                  <Route path=":id" element={<OrderPage />} />
+                  <Route
+                    path="new"
+                    element={
+                      <RequireAuth roles={["commercial_agent", "manager", "admin"]}>
+                        <OrderForm />
+                      </RequireAuth>
+                    }
+                  />
                 </Route>
                 <Route
                   path="cash"

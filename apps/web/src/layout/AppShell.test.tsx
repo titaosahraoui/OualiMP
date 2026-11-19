@@ -112,15 +112,22 @@ it("a gate guard sees Bienvenue and no menu at all", async () => {
   expect(screen.queryByRole("link")).toBeNull();
 });
 
-it("a commercial agent sees only Clients, a manager sees Clients, Versements and Clôtures", async () => {
+it("a commercial agent sees Commandes, Nouvelle commande and Clients; a manager adds Versements, Clôtures and Commandes", async () => {
   mockMe(AGENT);
   const first = renderApp("/");
-  expect(await screen.findByRole("link", { name: "Clients" })).toBeInTheDocument();
-  expect(screen.queryAllByRole("link")).toHaveLength(1);
-  first.unmount();
-  mockMe(MANAGER);
-  renderApp("/");
-  for (const label of ["Clients", "Versements", "Clôtures"]) {
+  for (const label of ["Commandes", "Nouvelle commande", "Clients"]) {
     expect(await screen.findByRole("link", { name: label })).toBeInTheDocument();
   }
+  expect(screen.queryAllByRole("link")).toHaveLength(3);
+  first.unmount();
+  mockMe(MANAGER);
+  const second = renderApp("/");
+  for (const label of ["Clients", "Versements", "Clôtures", "Commandes"]) {
+    expect(await screen.findByRole("link", { name: label })).toBeInTheDocument();
+  }
+  second.unmount();
+  mockMe(ADMIN);
+  renderApp("/");
+  expect(await screen.findByRole("link", { name: "Commandes" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Nouvelle commande" })).toBeInTheDocument();
 });

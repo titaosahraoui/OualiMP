@@ -1,0 +1,184 @@
+import { Alert, Button, SegmentedControl, Select, Stack, Switch, Text, TextInput, Title } from "@mantine/core";
+import { useState, type FormEvent } from "react";
+import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router-dom";
+
+import { ApiError, errorMessage } from "../api/errors";
+import { CustomerPicker } from "../customers/CustomerPicker";
+import { formatDzd, looksLikeGroupedThousands } from "../format";
+import { parseDiscount, parseKm, parseQuantity } from "./parse";
+import { QuoteCard } from "./QuoteCard";
+import { useCreateOrder, useCurrentPriceList, useMyPlants, useQuote, type OrderBody, type OrderKind } from "./queries";
+
+const NONE = "";
+
+function codeOf(error: unknown): string | null {
+  if (!error) return null;
+  return error instanceof ApiError ? error.code : "network";
+}
+
+export function OrderForm() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { plants } = useMyPlants();
+
+  const [chosenPlant, setChosenPlant] = useState<string | null>(null);
+  const [kind, setKind] = useState<OrderKind>("sale");
+  const [customerId, setCustomerId] = useState<string | null>(null);
+  const [recipient, setRecipient] = useState("");
+  const [destination, setDestination] = useState("");
+  const [productId, setProductId] = useState<string | null>(null);
+  const [admixtureId, setAdmixtureId] = useState<string | null>(null);
+  const [collected, setCollected] = useState(false);
+  const [withPump, setWithPump] = useState(false);
+  const [km, setKm] = useState("");
+  const [quantity, setQuantity] = useState("");
+  const [discount, setDiscount] = useState("");
+
+  const plantId = chosenPlant ?? (plants.length === 1 ? plants[0].id : null);
+  const priceList = useCurrentPriceList(plantId);
+  const products = priceList.data?.products ?? [];
+  const admixtures = priceList.data?.admixtures ?? [];
+  const product = products.find((p) => p.product_id === productId) ?? null;
+  const admixture = admixtures.find((a) => a.admixture_id === admixtureId) ?? null;
+
+  const kmShown = !collected || withPump;
+  const kmValue = kmShown ? parseKm(km) : 0;
+  const quantityValue = parseQuantity(quantity);
+  const discountValue = kind === "sale" ? parseDiscount(discount) : "0.00";
+
+  const quantityError = !quantity.trim() || quantityValue
+    ? undefined
+    : looksLikeGroupedThousands(quantity)
+      ?t("orders.quantityAmbiguous")
+      : t("orders.quantityInvalid");
+
+  // Only the fields that belong to the chosen type are sent.
+  const body: OrderBody | null =
+    plantId && product && destination.trim() && quantityValue && kmValue !== null && discountValue !== null &&
+    (kind === "sale" ? customerId !== null : recipient.trim() !== "")
+      ? {
+          plant_id: plantId,
+          kind,
+          ...(kind === "sale" ? { customer_id: customerId, discount_pct: discountValue } : { internal_recipient: recipient.trim() }),
+          destination: destination.trim(),
+          km: kmValue,
+          product_id: product.product_id,
+          admixture_id: admixture?.admixture_id ?? null,
+          with_pump: withPump,
+          collected,
+          quantity_m3: quantityValue,
+        }
+      : null;
+
+  const quote = useQuote(kind === "sale" ? body : null);
+  const create = useCreateOrder();
+  const code = codeOf(create.error) ?? (kind === "sale" ? codeOf(quote.error) : null);
+
+  function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (!body || create.isPending) return;
+    create.mutate(body, { onSuccess: (order) => navigate(`/orders/${order.id}`) });
+  }
+
+  return (
+    <form onSubmit={onSubmit}>
+      <Stack maw={560}>
+        <Title order={2}>{t("orders.newTitle")}</Title>
+        {code && (
+          <Alert color="red" role="alert">
+            {errorMessage(code)}
+          </Alert>
+        )}
+        <Select
+          label={t("orders.plant")}
+          allowDeselect={false}
+          value={plantId}
+          data={plants.map((p) => ({ value: p.id, label: `${p.code} — ${p.name}` }))}
+          onChange={(v) => {
+            setChosenPlant(v);
+            setProductId(null);
+            setAdmixtureId(null);
+          }}
+        />
+        <div>
+          <Text size="sm" fw={500} mb={4}>
+            {t("orders.kind")}
+          </Text>
+          <SegmentedControl
+            fullWidth
+            value={kind}
+            onChange={(v) => setKind(v as OrderKind)}
+            data={(["sale", "internal"] as const).map((k) => ({ value: k, label: t(`orderKinds.${k}`) }))}
+          />
+        </div>
+        {kind === "sale" ? (
+          <CustomerPicker label={t("orders.customer")} value={customerId} onChange={(id) => setCustomerId(id)} />
+        ) : (
+          <TextInput label={t("orders.recipient")} value={recipient} onChange={(e) => setRecipient(e.currentTarget.value)} />
+        )}
+        <TextInput label={t("orders.destination")} value={destination} onChange={(e) => setDestination(e.currentTarget.value)} />
+        {priceList.isSuccess && priceList.data === null && (
+          <Alert color="orange" role="alert">
+            {t("orders.noPriceList")}
+          </Alert>
+        )}
+        <Select
+          label={t("orders.product")}
+          value={productId}
+          disabled={products.length === 0}
+          data={products.map((p) => ({ value: p.product_id, label: `${p.code} — ${formatDzd(p.amount)}` }))}
+          onChange={setProductId}
+        />
+        <Select
+          label={t("orders.admixture")}
+          value={admixtureId ?? NONE}
+          disabled={products.length === 0}
+          allowDeselect={false}
+          data={[
+            { value: NONE, label: t("orders.noAdmixture") },
+            ...admixtures.map((a) => ({ value: a.admixture_id, label: `${a.name} — ${formatDzd(a.amount)}` })),
+          ]}
+          onChange={(v) => setAdmixtureId(v === NONE ? null : v)}
+        />
+        <Switch label={t("orders.collected")} checked={collected} onChange={(e) => setCollected(e.currentTarget.checked)} />
+        <Switch label={t("orders.pump")} checked={withPump} onChange={(e) => setWithPump(e.currentTarget.checked)} />
+        {kmShown && (
+          <TextInput
+            label={t("orders.km")}
+            inputMode="numeric"
+            value={km}
+            error={km.trim() && kmValue === null ? t("orders.kmInvalid") : undefined}
+            onChange={(e) => setKm(e.currentTarget.value)}
+          />
+        )}
+        <TextInput
+          label={t("orders.quantityM3")}
+          inputMode="decimal"
+          value={quantity}
+          error={quantityError}
+          onChange={(e) => setQuantity(e.currentTarget.value)}
+        />
+        {kind === "sale" && (
+          <TextInput
+            label={t("orders.discount")}
+            inputMode="decimal"
+            value={discount}
+            error={discountValue === null ? t("orders.discountInvalid") : undefined}
+            onChange={(e) => setDiscount(e.currentTarget.value)}
+          />
+        )}
+        {kind === "sale" ? (
+          <QuoteCard quote={quote.data ?? null} loading={body !== null && (quote.isFetching || quote.isPlaceholderData)} />
+        ) : (
+          <Text size="sm" c="dimmed">
+            {t("orders.internalNoPrice")}
+          </Text>
+        )}
+        <Button type="submit" loading={create.isPending} disabled={!body}>
+          {t("orders.submit")}
+        </Button>
+      </Stack>
+    </form>
+  );
+}
