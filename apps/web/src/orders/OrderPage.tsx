@@ -20,6 +20,7 @@ import {
 } from "./queries";
 import { QuoteCard } from "./QuoteCard";
 import { StatusBadge } from "./StatusBadge";
+import { WithdrawalsCard } from "./WithdrawalsCard";
 
 function messageOf(error: unknown): string {
   return errorMessage(error instanceof ApiError ? error.code : "network");
@@ -289,6 +290,7 @@ export function OrderPage() {
           {t("payment.confirmed")}
         </Alert>
       )}
+      {!awaiting && <WithdrawalsCard order={order} />}
       {awaiting && isSale && (role === "cashier" || role === "admin") && <PaymentPanel order={order} confirm={confirm} />}
       {dialog === "cancel" && <CancelModal order={order} onClose={() => setDialog(null)} />}
       {dialog === "discount" && <DiscountModal order={order} onClose={() => setDialog(null)} />}

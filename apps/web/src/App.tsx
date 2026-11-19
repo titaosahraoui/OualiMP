@@ -29,6 +29,7 @@ import { AppShell } from "./layout/AppShell";
 import { OrderForm } from "./orders/OrderForm";
 import { OrderPage } from "./orders/OrderPage";
 import { OrdersPage } from "./orders/OrdersPage";
+import { DeliveryNotePage } from "./withdrawals/DeliveryNotePage";
 
 function ComingSoon() {
   const { t } = useTranslation();
@@ -81,6 +82,14 @@ export function App() {
                     }
                   />
                 </Route>
+                <Route
+                  path="withdrawals/:id/note"
+                  element={
+                    <RequireAuth roles={["commercial_agent", "cashier", "manager", "gate_guard", "admin"]}>
+                      <DeliveryNotePage />
+                    </RequireAuth>
+                  }
+                />
                 <Route
                   path="cash"
                   element={

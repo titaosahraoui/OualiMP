@@ -17,6 +17,10 @@ export type OrderKind = components["schemas"]["OrderKind"];
 export type Quote = components["schemas"]["QuoteOut"];
 export type PriceList = components["schemas"]["PriceListOut"];
 export type PaymentPreview = components["schemas"]["PaymentPreviewOut"];
+export type Withdrawal = components["schemas"]["WithdrawalOut"];
+export type WithdrawalStatus = components["schemas"]["WithdrawalStatus"];
+export type DeliveryNote = components["schemas"]["DeliveryNoteOut"];
+export type WithdrawalIn = components["schemas"]["WithdrawalIn"];
 
 export const ORDERS_KEY = ["orders"] as const;
 
@@ -237,5 +241,67 @@ export function useGrantOverride(id: string) {
       return data;
     },
     onSuccess: after,
+  });
+}
+
+export function useWithdrawals(orderId: string) {
+  return useQuery({
+    queryKey: [...ORDERS_KEY, orderId, "withdrawals"],
+    queryFn: async () => {
+      const { data, error } = await api.GET("/api/orders/{order_id}/withdrawals", {
+        params: { path: { order_id: orderId } },
+      });
+      if (!data) throw new ApiError(errorCode(error));
+      return data;
+    },
+  });
+}
+
+export function useCreateWithdrawal(orderId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: WithdrawalIn) => {
+      const { data, error } = await api.POST("/api/orders/{order_id}/withdrawals", {
+        params: { path: { order_id: orderId } },
+        body,
+      });
+      if (!data) throw new ApiError(errorCode(error));
+      return data;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: [...ORDERS_KEY, orderId] });
+      qc.invalidateQueries({ queryKey: [...ORDERS_KEY, orderId, "withdrawals"] });
+    },
+  });
+}
+
+export function useCancelWithdrawal(orderId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ withdrawalId, reason }: { withdrawalId: string; reason: string }) => {
+      const { data, error } = await api.POST("/api/withdrawals/{id}/cancel", {
+        params: { path: { id: withdrawalId } },
+        body: { reason },
+      });
+      if (!data) throw new ApiError(errorCode(error));
+      return data;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: [...ORDERS_KEY, orderId] });
+      qc.invalidateQueries({ queryKey: [...ORDERS_KEY, orderId, "withdrawals"] });
+    },
+  });
+}
+
+export function useDeliveryNote(withdrawalId: string) {
+  return useQuery({
+    queryKey: ["withdrawals", withdrawalId, "note"],
+    queryFn: async () => {
+      const { data, error } = await api.GET("/api/withdrawals/{id}/note", {
+        params: { path: { id: withdrawalId } },
+      });
+      if (!data) throw new ApiError(errorCode(error));
+      return data;
+    },
   });
 }

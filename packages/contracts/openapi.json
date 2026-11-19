@@ -55,6 +55,107 @@
         "title": "AccountOut",
         "type": "object"
       },
+      "AdjustmentIn": {
+        "properties": {
+          "credit_amount": {
+            "anyOf": [
+              {
+                "maximum": 999999999999.99,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": "0.00",
+            "title": "Credit Amount"
+          },
+          "quantity_returned_m3": {
+            "anyOf": [
+              {
+                "maximum": 9999.99,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": "0.00",
+            "title": "Quantity Returned M3"
+          },
+          "reason": {
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "AdjustmentIn",
+        "type": "object"
+      },
+      "AdjustmentOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "credit_amount": {
+            "title": "Credit Amount",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "manager_id": {
+            "format": "uuid",
+            "title": "Manager Id",
+            "type": "string"
+          },
+          "manager_name": {
+            "title": "Manager Name",
+            "type": "string"
+          },
+          "order_id": {
+            "format": "uuid",
+            "title": "Order Id",
+            "type": "string"
+          },
+          "quantity_returned_m3": {
+            "title": "Quantity Returned M3",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "withdrawal_id": {
+            "format": "uuid",
+            "title": "Withdrawal Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "order_id",
+          "withdrawal_id",
+          "quantity_returned_m3",
+          "credit_amount",
+          "reason",
+          "manager_id",
+          "manager_name",
+          "created_at"
+        ],
+        "title": "AdjustmentOut",
+        "type": "object"
+      },
       "AdmixtureIn": {
         "properties": {
           "dosage": {
@@ -331,6 +432,21 @@
           "reason"
         ],
         "title": "CancelIn",
+        "type": "object"
+      },
+      "CloseEarlyIn": {
+        "properties": {
+          "reason": {
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "CloseEarlyIn",
         "type": "object"
       },
       "ClosingIn": {
@@ -799,6 +915,215 @@
         "title": "CustomerPatch",
         "type": "object"
       },
+      "DeliveryNoteAdmixtureOut": {
+        "properties": {
+          "dosage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dosage"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "dosage"
+        ],
+        "title": "DeliveryNoteAdmixtureOut",
+        "type": "object"
+      },
+      "DeliveryNoteCustomerOut": {
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          }
+        },
+        "required": [
+          "display_name",
+          "phone"
+        ],
+        "title": "DeliveryNoteCustomerOut",
+        "type": "object"
+      },
+      "DeliveryNoteOut": {
+        "properties": {
+          "admixture": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryNoteAdmixtureOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "collected": {
+            "title": "Collected",
+            "type": "boolean"
+          },
+          "company_name": {
+            "title": "Company Name",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by_name": {
+            "title": "Created By Name",
+            "type": "string"
+          },
+          "customer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryNoteCustomerOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "destination": {
+            "title": "Destination",
+            "type": "string"
+          },
+          "driver": {
+            "title": "Driver",
+            "type": "string"
+          },
+          "exited_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exited At"
+          },
+          "internal_recipient": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Internal Recipient"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "order_number": {
+            "title": "Order Number",
+            "type": "string"
+          },
+          "plant": {
+            "$ref": "#/components/schemas/DeliveryNotePlantOut"
+          },
+          "product": {
+            "$ref": "#/components/schemas/DeliveryNoteProductOut"
+          },
+          "quantity_m3": {
+            "title": "Quantity M3",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/WithdrawalStatus"
+          },
+          "truck": {
+            "title": "Truck",
+            "type": "string"
+          },
+          "with_pump": {
+            "title": "With Pump",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "company_name",
+          "number",
+          "status",
+          "created_at",
+          "exited_at",
+          "plant",
+          "order_number",
+          "customer",
+          "internal_recipient",
+          "destination",
+          "product",
+          "admixture",
+          "quantity_m3",
+          "truck",
+          "driver",
+          "collected",
+          "with_pump",
+          "created_by_name"
+        ],
+        "title": "DeliveryNoteOut",
+        "type": "object"
+      },
+      "DeliveryNotePlantOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name"
+        ],
+        "title": "DeliveryNotePlantOut",
+        "type": "object"
+      },
+      "DeliveryNoteProductOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name"
+        ],
+        "title": "DeliveryNoteProductOut",
+        "type": "object"
+      },
       "DepositIn": {
         "properties": {
           "amount": {
@@ -1103,6 +1428,103 @@
         "title": "EntryOut",
         "type": "object"
       },
+      "ExitOut": {
+        "properties": {
+          "customer_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Name"
+          },
+          "destination": {
+            "title": "Destination",
+            "type": "string"
+          },
+          "driver": {
+            "title": "Driver",
+            "type": "string"
+          },
+          "exited_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exited At"
+          },
+          "exited_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exited By Name"
+          },
+          "internal_recipient": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Internal Recipient"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "order_number": {
+            "title": "Order Number",
+            "type": "string"
+          },
+          "plant_code": {
+            "title": "Plant Code",
+            "type": "string"
+          },
+          "product_code": {
+            "title": "Product Code",
+            "type": "string"
+          },
+          "quantity_m3": {
+            "title": "Quantity M3",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/WithdrawalStatus"
+          },
+          "truck": {
+            "title": "Truck",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "order_number",
+          "plant_code",
+          "destination",
+          "product_code",
+          "quantity_m3",
+          "truck",
+          "driver",
+          "status"
+        ],
+        "title": "ExitOut",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1114,6 +1536,28 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "IncreaseIn": {
+        "properties": {
+          "quantity_m3": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 9999.99,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Quantity M3"
+          }
+        },
+        "required": [
+          "quantity_m3"
+        ],
+        "title": "IncreaseIn",
         "type": "object"
       },
       "LoginIn": {
@@ -1173,6 +1617,34 @@
           "plants"
         ],
         "title": "MeOut",
+        "type": "object"
+      },
+      "MyCeilingOut": {
+        "properties": {
+          "credit_limit_max": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credit Limit Max"
+          },
+          "discount_max_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discount Max Pct"
+          }
+        },
+        "title": "MyCeilingOut",
         "type": "object"
       },
       "OrderAdmixtureOut": {
@@ -1318,6 +1790,95 @@
         "title": "OrderIn",
         "type": "object"
       },
+      "OrderIncreaseOut": {
+        "properties": {
+          "amount_ttc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Ttc"
+          },
+          "customer_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Name"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "internal_recipient": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Internal Recipient"
+          },
+          "new_quantity_m3": {
+            "title": "New Quantity M3",
+            "type": "string"
+          },
+          "order_id": {
+            "format": "uuid",
+            "title": "Order Id",
+            "type": "string"
+          },
+          "order_number": {
+            "title": "Order Number",
+            "type": "string"
+          },
+          "plant_code": {
+            "title": "Plant Code",
+            "type": "string"
+          },
+          "quantity_m3": {
+            "title": "Quantity M3",
+            "type": "string"
+          },
+          "requested_at": {
+            "format": "date-time",
+            "title": "Requested At",
+            "type": "string"
+          },
+          "requested_by_name": {
+            "title": "Requested By Name",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "order_id",
+          "order_number",
+          "plant_code",
+          "quantity_m3",
+          "new_quantity_m3",
+          "status",
+          "requested_by_name",
+          "requested_at"
+        ],
+        "title": "OrderIncreaseOut",
+        "type": "object"
+      },
       "OrderKind": {
         "enum": [
           "sale",
@@ -1443,6 +2004,16 @@
             "title": "Number",
             "type": "string"
           },
+          "pending_increase": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PendingIncreaseOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "plant": {
             "$ref": "#/components/schemas/OrderPlantOut"
           },
@@ -1472,6 +2043,10 @@
           },
           "quantity_m3": {
             "title": "Quantity M3",
+            "type": "string"
+          },
+          "remaining_m3": {
+            "title": "Remaining M3",
             "type": "string"
           },
           "status": {
@@ -1535,6 +2110,10 @@
           "with_pump": {
             "title": "With Pump",
             "type": "boolean"
+          },
+          "withdrawn_m3": {
+            "title": "Withdrawn M3",
+            "type": "string"
           }
         },
         "required": [
@@ -1552,6 +2131,8 @@
           "with_pump",
           "collected",
           "quantity_m3",
+          "withdrawn_m3",
+          "remaining_m3",
           "prices",
           "unit_price_ht",
           "pump_travel_ht",
@@ -1824,6 +2405,52 @@
           "override"
         ],
         "title": "PaymentPreviewOut",
+        "type": "object"
+      },
+      "PendingIncreaseOut": {
+        "properties": {
+          "amount_ttc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Ttc"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "new_quantity_m3": {
+            "title": "New Quantity M3",
+            "type": "string"
+          },
+          "quantity_m3": {
+            "title": "Quantity M3",
+            "type": "string"
+          },
+          "requested_at": {
+            "format": "date-time",
+            "title": "Requested At",
+            "type": "string"
+          },
+          "requested_by_name": {
+            "title": "Requested By Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "quantity_m3",
+          "new_quantity_m3",
+          "requested_by_name",
+          "requested_at"
+        ],
+        "title": "PendingIncreaseOut",
         "type": "object"
       },
       "PlantAdminOut": {
@@ -2424,6 +3051,35 @@
         "title": "ReceiptOut",
         "type": "object"
       },
+      "ReduceIn": {
+        "properties": {
+          "new_quantity_m3": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 9999.99,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "New Quantity M3"
+          },
+          "reason": {
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "new_quantity_m3",
+          "reason"
+        ],
+        "title": "ReduceIn",
+        "type": "object"
+      },
       "Role": {
         "enum": [
           "commercial_agent",
@@ -2505,6 +3161,21 @@
           "discount_max_pct"
         ],
         "title": "RoleCeilingOut",
+        "type": "object"
+      },
+      "ScanIn": {
+        "properties": {
+          "number": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number"
+        ],
+        "title": "ScanIn",
         "type": "object"
       },
       "UserCreateIn": {
@@ -2686,6 +3357,161 @@
         ],
         "title": "ValidationError",
         "type": "object"
+      },
+      "WithdrawalIn": {
+        "properties": {
+          "driver": {
+            "maxLength": 80,
+            "minLength": 2,
+            "title": "Driver",
+            "type": "string"
+          },
+          "quantity_m3": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 9999.99,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Quantity M3"
+          },
+          "truck": {
+            "maxLength": 20,
+            "minLength": 2,
+            "title": "Truck",
+            "type": "string"
+          }
+        },
+        "required": [
+          "quantity_m3",
+          "truck",
+          "driver"
+        ],
+        "title": "WithdrawalIn",
+        "type": "object"
+      },
+      "WithdrawalOut": {
+        "properties": {
+          "cancel_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancel Reason"
+          },
+          "cancelled_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancelled At"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by_name": {
+            "title": "Created By Name",
+            "type": "string"
+          },
+          "driver": {
+            "title": "Driver",
+            "type": "string"
+          },
+          "exited_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exited At"
+          },
+          "exited_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exited By Name"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "order_id": {
+            "format": "uuid",
+            "title": "Order Id",
+            "type": "string"
+          },
+          "order_number": {
+            "title": "Order Number",
+            "type": "string"
+          },
+          "quantity_m3": {
+            "title": "Quantity M3",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/WithdrawalStatus"
+          },
+          "truck": {
+            "title": "Truck",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "order_id",
+          "order_number",
+          "quantity_m3",
+          "truck",
+          "driver",
+          "status",
+          "created_by_name",
+          "created_at",
+          "exited_at",
+          "exited_by_name",
+          "cancelled_at",
+          "cancel_reason"
+        ],
+        "title": "WithdrawalOut",
+        "type": "object"
+      },
+      "WithdrawalStatus": {
+        "enum": [
+          "created",
+          "exited",
+          "cancelled"
+        ],
+        "title": "WithdrawalStatus",
+        "type": "string"
       }
     }
   },
@@ -3306,6 +4132,30 @@
           }
         },
         "summary": "Me",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/me/ceiling": {
+      "get": {
+        "operationId": "me_ceiling_api_auth_me_ceiling_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyCeilingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "summary": "Me Ceiling",
         "tags": [
           "auth"
         ]
@@ -3985,6 +4835,138 @@
         ]
       }
     },
+    "/api/gate/exits": {
+      "get": {
+        "operationId": "list_today_exits_api_gate_exits_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "day",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Day"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ExitOut"
+                  },
+                  "title": "Response List Today Exits Api Gate Exits Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "List Today Exits",
+        "tags": [
+          "gate"
+        ]
+      },
+      "post": {
+        "operationId": "record_exit_api_gate_exits_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExitOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Record Exit",
+        "tags": [
+          "gate"
+        ]
+      }
+    },
+    "/api/gate/withdrawals/{number}": {
+      "get": {
+        "operationId": "lookup_withdrawal_api_gate_withdrawals__number__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "title": "Number",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExitOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Lookup Withdrawal",
+        "tags": [
+          "gate"
+        ]
+      }
+    },
     "/api/health": {
       "get": {
         "operationId": "health_api_health_get",
@@ -4005,6 +4987,265 @@
           }
         },
         "summary": "Health"
+      }
+    },
+    "/api/order-increases": {
+      "get": {
+        "operationId": "list_increases_api_order_increases_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": "pending",
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "default": "asc",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "title": "Order",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OrderIncreaseOut"
+                  },
+                  "title": "Response List Increases Api Order Increases Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "List Increases",
+        "tags": [
+          "concrete",
+          "concrete"
+        ]
+      }
+    },
+    "/api/order-increases/{id}/approve": {
+      "post": {
+        "operationId": "approve_increase_api_order_increases__id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderIncreaseOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Approve Increase",
+        "tags": [
+          "concrete",
+          "concrete"
+        ]
+      }
+    },
+    "/api/order-increases/{id}/cancel": {
+      "post": {
+        "operationId": "cancel_increase_api_order_increases__id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderIncreaseOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Cancel Increase",
+        "tags": [
+          "concrete",
+          "concrete"
+        ]
+      }
+    },
+    "/api/order-increases/{id}/confirm-payment": {
+      "post": {
+        "operationId": "confirm_increase_api_order_increases__id__confirm_payment_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfirmationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Confirm Increase",
+        "tags": [
+          "cashdesk"
+        ]
+      }
+    },
+    "/api/order-increases/{id}/payment": {
+      "get": {
+        "operationId": "increase_payment_preview_api_order_increases__id__payment_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentPreviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Increase Payment Preview",
+        "tags": [
+          "cashdesk"
+        ]
       }
     },
     "/api/orders": {
@@ -4145,6 +5386,7 @@
         },
         "summary": "List Orders",
         "tags": [
+          "concrete",
           "concrete"
         ]
       },
@@ -4183,6 +5425,7 @@
         },
         "summary": "Create Order",
         "tags": [
+          "concrete",
           "concrete"
         ]
       }
@@ -4223,6 +5466,7 @@
         },
         "summary": "Quote Order",
         "tags": [
+          "concrete",
           "concrete"
         ]
       }
@@ -4272,6 +5516,54 @@
         },
         "summary": "Get Order",
         "tags": [
+          "concrete",
+          "concrete"
+        ]
+      }
+    },
+    "/api/orders/{order_id}/adjustments": {
+      "get": {
+        "operationId": "list_adjustments_api_orders__order_id__adjustments_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AdjustmentOut"
+                  },
+                  "title": "Response List Adjustments Api Orders  Order Id  Adjustments Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "List Adjustments",
+        "tags": [
+          "concrete",
           "concrete"
         ]
       }
@@ -4317,6 +5609,7 @@
         },
         "summary": "Approve Internal",
         "tags": [
+          "concrete",
           "concrete"
         ]
       }
@@ -4372,6 +5665,63 @@
         },
         "summary": "Cancel Order",
         "tags": [
+          "concrete",
+          "concrete"
+        ]
+      }
+    },
+    "/api/orders/{order_id}/close": {
+      "post": {
+        "operationId": "close_early_api_orders__order_id__close_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloseEarlyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Close Early",
+        "tags": [
+          "concrete",
           "concrete"
         ]
       }
@@ -4472,6 +5822,63 @@
         },
         "summary": "Change Discount",
         "tags": [
+          "concrete",
+          "concrete"
+        ]
+      }
+    },
+    "/api/orders/{order_id}/increases": {
+      "post": {
+        "operationId": "request_increase_api_orders__order_id__increases_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IncreaseIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderIncreaseOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Request Increase",
+        "tags": [
+          "concrete",
           "concrete"
         ]
       }
@@ -4580,6 +5987,163 @@
         "summary": "Payment Preview",
         "tags": [
           "cashdesk"
+        ]
+      }
+    },
+    "/api/orders/{order_id}/reduce": {
+      "post": {
+        "operationId": "reduce_quantity_api_orders__order_id__reduce_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReduceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Reduce Quantity",
+        "tags": [
+          "concrete",
+          "concrete"
+        ]
+      }
+    },
+    "/api/orders/{order_id}/withdrawals": {
+      "get": {
+        "operationId": "list_withdrawals_api_orders__order_id__withdrawals_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WithdrawalOut"
+                  },
+                  "title": "Response List Withdrawals Api Orders  Order Id  Withdrawals Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "List Withdrawals",
+        "tags": [
+          "concrete",
+          "concrete"
+        ]
+      },
+      "post": {
+        "operationId": "create_withdrawal_api_orders__order_id__withdrawals_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WithdrawalIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WithdrawalOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Create Withdrawal",
+        "tags": [
+          "concrete",
+          "concrete"
         ]
       }
     },
@@ -4860,6 +6424,161 @@
         "summary": "Update Product",
         "tags": [
           "pricing"
+        ]
+      }
+    },
+    "/api/withdrawals/{id}/adjustments": {
+      "post": {
+        "operationId": "create_adjustment_api_withdrawals__id__adjustments_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdjustmentIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdjustmentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Create Adjustment",
+        "tags": [
+          "concrete",
+          "concrete"
+        ]
+      }
+    },
+    "/api/withdrawals/{id}/cancel": {
+      "post": {
+        "operationId": "cancel_withdrawal_api_withdrawals__id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WithdrawalOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Cancel Withdrawal",
+        "tags": [
+          "concrete",
+          "concrete"
+        ]
+      }
+    },
+    "/api/withdrawals/{id}/note": {
+      "get": {
+        "operationId": "get_delivery_note_api_withdrawals__id__note_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryNoteOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Get Delivery Note",
+        "tags": [
+          "concrete",
+          "concrete"
         ]
       }
     }
