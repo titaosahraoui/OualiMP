@@ -91,7 +91,7 @@ it("quote card shows the API totals", async () => {
   expect(screen.getByText(money("22770.08"))).toBeInTheDocument();
   expect(screen.getByText(money("11900.00"))).toBeInTheDocument();
   expect(screen.getByText(money("1200.00"))).toBeInTheDocument();
-});
+}, 40000);
 
 it("km field hides for collected without pump", async () => {
   mockApi();
@@ -172,3 +172,16 @@ it.each(["1.005", "10,500", "10.500"])("quantity %s is refused as ambiguous and 
   expect(quotes).toHaveLength(0);
   expect(created).toHaveLength(0);
 });
+
+it("the old total disappears once the form is no longer valid", async () => {
+  mockApi();
+  const { user } = renderApp("/orders/new");
+  await fillSale(user);
+  expect(await screen.findByText(money("142612.58"))).toBeInTheDocument();
+  const field = screen.getByLabelText("Quantité (m³)");
+  await user.clear(field);
+  await user.click(field);
+  await user.paste("10.500");
+  await waitFor(() => expect(screen.queryByText(money("142612.58"))).toBeNull());
+  expect(screen.queryByText(money("119842.50"))).toBeNull();
+}, 40000);

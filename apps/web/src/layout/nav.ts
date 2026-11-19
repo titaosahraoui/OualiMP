@@ -14,6 +14,7 @@ const CASH_DESK: NavItem[] = [
 ];
 const MANAGER: NavItem[] = [
   ORDERS,
+  NEW_ORDER,
   CLIENTS,
   { to: "/cash/deposits", label: "nav.deposits" },
   { to: "/cash/closings", label: "nav.closings" },

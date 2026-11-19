@@ -122,7 +122,7 @@ it("a commercial agent sees Commandes, Nouvelle commande and Clients; a manager 
   first.unmount();
   mockMe(MANAGER);
   const second = renderApp("/");
-  for (const label of ["Clients", "Versements", "Clôtures", "Commandes"]) {
+  for (const label of ["Clients", "Versements", "Clôtures", "Commandes", "Nouvelle commande"]) {
     expect(await screen.findByRole("link", { name: label })).toBeInTheDocument();
   }
   second.unmount();
