@@ -43,18 +43,22 @@ docker compose -f infrastructure/docker/compose.prod.yml --env-file infrastructu
 sh infrastructure/docker/smoke.sh https://<your-domain>   # checks API health and the web app over HTTPS
 ```
 
-`.env` variables: `OUALIMP_DOMAIN` (public domain), `POSTGRES_PASSWORD` (database owner, used only for migrations and `set-app-db-password`), `APP_DB_PASSWORD` (password of the `oualimp_app` role the API runs as), `OUALIMP_COMPANY_NAME` (optional; printed on Receipts, default `OualiMP`). On every start the API container runs `alembic upgrade head` then `oualimp set-app-db-password`, which sets the role's login password from `APP_DB_PASSWORD`; changing the value and restarting the stack rotates it.
+`.env` variables: `OUALIMP_DOMAIN` (public domain), `POSTGRES_PASSWORD` (database owner, used only for migrations and `set-app-db-password`), `APP_DB_PASSWORD` (password of the `oualimp_app` role the API runs as), `OUALIMP_COMPANY_NAME` (optional; printed on Receipts, default `OualiMP`), `BACKUP_DIR` and `BACKUP_REMOTE` (backups, see the runbook). On every start the API container runs `alembic upgrade head` then `oualimp set-app-db-password`, which sets the role's login password from `APP_DB_PASSWORD`; changing the value and restarting the stack rotates it.
 
 Operator commands (inside the API container): `docker compose -f infrastructure/docker/compose.prod.yml --env-file infrastructure/docker/.env exec api oualimp create-admin --username U --full-name N` and `... exec api oualimp audit-verify`. `sh infrastructure/docker/walk-plan2.sh` walks customers, credit limits, deposits and cash closing over HTTP on a fresh stack (see its header).
 
 `sh infrastructure/docker/walk-plan3.sh` walks pricing, order taking, the discount ceiling, credit check, Override and Payment Confirmation (see its header; throwaway stack only).
+
+`sh infrastructure/docker/walk-plan5.sh` walks the customer import (dry run, commit, rerun), paper Delivery Notes, and a backup + restore check.
+
+**Operations** — installing, the go-live checklist (customer import, paper booklets), updates, nightly backups and the monthly restore check, disaster restore and the outage procedure: [docs/ops/runbook.md](docs/ops/runbook.md).
 
 `sh infrastructure/docker/walk-plan4.sh` walks withdrawals, Delivery Notes, barcode gate scan exit, duplicate scan detection, quantity increases, cashier confirmation, early close with account credit, and adjustments.
 
 ## Pages by role
 
 - **Admin:** Catalogue (products, admixtures), Tarifs (per-Plant Price Lists, immutable and dated), Plafonds (role ceilings), Plants, Users, Audit.
-- **Commercial agent:** Clients, Commandes (list and details), Nouvelle commande (live quote; cancel an unconfirmed Order), Bons de livraison (creation, print A5 with Code128 barcode, cancellation), quantity increase request.
+- **Commercial agent:** Clients, Commandes (list and details), Nouvelle commande (live quote; cancel an unconfirmed Order), Bons de livraison (creation, print A5 with Code128 barcode, cancellation, paper Delivery Notes entered after an outage), quantity increase request.
 - **Manager:** the agent pages plus manager actions on an Order: raise the discount, approve an Internal Order, grant an Override, approve internal order increase, reduce quantity, close order early, record adjustment on exited delivery note.
 - **Cashier:** Versements, Clôtures, Commandes à confirmer (credit check, Payment Confirmation), Augmentations à confirmer (confirm quantity increase payment).
 - **Gate guard:** Sortie (scan delivery notes, exit registration, duplicate exit detection).

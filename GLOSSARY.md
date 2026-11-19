@@ -104,6 +104,10 @@ _Avoid_: Tranche, distribution, livraison (alone)
 The numbered, barcoded document printed for a Withdrawal; it travels with the truck.
 _Avoid_: Bon de livraison, BL, exit ticket
 
+**Paper Delivery Note**:
+A pre-printed Delivery Note (`BLP-<PLANT>-NNNNNN`) used while the system is unreachable, entered afterwards as an exited Withdrawal.
+_Avoid_: BL manuel
+
 **Gate Exit**:
 The moment a Gate Guard scans a Delivery Note and the truck leaves the Plant. A Withdrawal is considered delivered at its Gate Exit; there is no later on-site confirmation.
 _Avoid_: Sortie, exit ticket, delivery confirmation
