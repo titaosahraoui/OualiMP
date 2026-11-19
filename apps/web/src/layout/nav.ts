@@ -18,6 +18,8 @@ const MANAGER: NavItem[] = [
 const ADMIN_ONLY: NavItem[] = [
   { to: "/admin/plants", label: "nav.plants" },
   { to: "/admin/users", label: "nav.users" },
+  { to: "/admin/catalogue", label: "nav.catalogue" },
+  { to: "/admin/price-lists", label: "nav.priceLists" },
   { to: "/admin/ceilings", label: "nav.ceilings" },
   { to: "/admin/audit", label: "nav.audit" },
 ];

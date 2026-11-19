@@ -4,7 +4,15 @@ import { http, HttpResponse } from "msw";
 import { renderApp } from "../test/render";
 import { ADMIN, AGENT, CASHIER, GUARD, MANAGER, mockMe, server } from "../test/server";
 
-const ADMIN_MENU = ["Sites", "Utilisateurs", "Plafonds", "Journal"];
+const ADMIN_MENU = ["Sites", "Utilisateurs", "Catalogue", "Tarifs", "Plafonds", "Journal"];
+
+it("a commercial agent sees neither Catalogue nor Tarifs", async () => {
+  mockMe(AGENT);
+  renderApp("/");
+  await screen.findByRole("link", { name: "Clients" });
+  expect(screen.queryByRole("link", { name: "Catalogue" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "Tarifs" })).toBeNull();
+});
 
 it("an admin sees the admin menu", async () => {
   mockMe(ADMIN);
