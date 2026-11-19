@@ -269,7 +269,20 @@
     "debtOf": "Dette {{debt}} pour une limite de {{limit}}",
     "closingDifferences": "Écarts de caisse",
     "overrides": "Dépassements accordés",
-    "overrideUsed": "Utilisé"
+    "overrideUsed": "Utilisé",
+    "charts": {
+      "deliveredByDay": "Livré par jour (m³)",
+      "salesAndDeposits": "Ventes et encaissements par jour (DA)",
+      "deliveredByPlant": "Livré par centrale (m³)",
+      "depositsByMethod": "Versements par mode (DA)",
+      "pickTwoDays": "Choisissez au moins 2 jours pour voir l'évolution",
+      "showTable": "Voir le tableau",
+      "showChart": "Voir le graphique",
+      "delivered": "Livré",
+      "amount": "Montant",
+      "salesSeries": "Ventes TTC",
+      "depositsSeries": "Versements (tous modes)"
+    }
   },
   "methods": {
     "cash": "Espèces",

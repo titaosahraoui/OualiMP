@@ -1,0 +1,12 @@
+/* Dashboard chart colours (dataviz reference palette, categorical slots 1-2), validated with
+   validate_palette.js in both modes: every check passes, CVD ΔE >= 24, contrast >= 3:1 on the surface.
+   Text never uses these: titles, values and legends stay in Mantine's text colours. */
+:root {
+  --viz-series-1: #2a78d6; /* blue */
+  --viz-series-2: #eb6834; /* orange */
+}
+
+[data-mantine-color-scheme="dark"] {
+  --viz-series-1: #3987e5;
+  --viz-series-2: #d95926;
+}

@@ -5,6 +5,7 @@ import { Link, useSearchParams } from "react-router-dom";
 
 import { ApiError, errorMessage } from "../api/errors";
 import { formatDateTime, formatDzd } from "../format";
+import { DashboardCharts } from "./DashboardCharts";
 import { periodFromSearch, presetPeriod, type Period, type Preset } from "./period";
 import { useDashboard, type Dashboard } from "./queries";
 
@@ -185,6 +186,8 @@ export function DashboardPage() {
               detail={t("dashboard.customersInDebt", { count: d.customers_in_debt })}
             />
           </SimpleGrid>
+
+          <DashboardCharts data={d} />
 
           <Card withBorder>
             <Stack gap="sm">
