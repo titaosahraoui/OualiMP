@@ -159,7 +159,7 @@ export function DepositPage() {
                       <Text size="sm" fw={600}>
                         {t("cash.balanceAfter")}
                       </Text>
-                      <Text size="sm" fw={700} c={balance + cents < 0n ? "red" : "teal"}>
+                      <Text size="sm" fw={700} c={balance + cents < 0n ? "red" : "green"}>
                         {formatDzd(fromCents(balance + cents))}
                       </Text>
                     </Group>

@@ -259,7 +259,7 @@ export function OrderPage() {
         <Grid.Col span={{ base: 12, md: isSale && order.prices ? 7 : 12 }}>
           <Card>
             <Title order={4} mb="xs">
-              {t("orders.details")}
+              {t("orders.detailsTitle")}
             </Title>
             <Table withRowBorders={false}>
               <Table.Tbody>

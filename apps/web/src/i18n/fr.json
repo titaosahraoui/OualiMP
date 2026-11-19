@@ -357,7 +357,7 @@
     "quote": "Estimation",
     "quoteLoading": "Calcul du prix…",
     "internalNoPrice": "Une commande interne n'a pas de prix",
-    "details": "Détails de la commande",
+    "details": "Détails",
     "createdBy": "Créée par {{name}} le {{date}}",
     "confirmedBy": "Confirmée par {{name}} le {{date}}",
     "cancelReason": "Motif d'annulation : {{reason}}",
@@ -405,7 +405,8 @@
     "sectionConcrete": "Béton",
     "sectionDelivery": "Livraison",
     "sectionPrice": "Prix et remise",
-    "overCredit": "Le total dépasse le crédit disponible : un versement ou une dérogation sera nécessaire."
+    "overCredit": "Le total dépasse le crédit disponible : un versement ou une dérogation sera nécessaire.",
+    "detailsTitle": "Détails de la commande"
   },
   "adjustments": {
     "title": "Régularisation du bon {{number}}",
@@ -443,7 +444,8 @@
     "confirmTitle": "Confirmer le paiement de {{number}}",
     "confirmQuestion": "Débiter {{amount}} du compte de {{customer}} ?",
     "confirmed": "Paiement confirmé",
-    "waitingAmount": "Montant en attente"
+    "waitingAmount": "Montant en attente",
+    "waitingCount": "Commandes en attente"
   },
   "common": {
     "save": "Enregistrer",

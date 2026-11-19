@@ -57,7 +57,7 @@ it("shows how many Orders are waiting and their total, and a row click opens the
     http.get("*/api/orders/o2", () => new HttpResponse(null, { status: 500 })),
   );
   const { user } = renderApp("/cash/orders");
-  const count = await screen.findByRole("group", { name: "Commandes à confirmer" });
+  const count = await screen.findByRole("group", { name: "Commandes en attente" });
   expect(within(count).getByText("2")).toBeInTheDocument();
   const total = screen.getByRole("group", { name: "Montant en attente" });
   expect(within(total).getByText(money("285225.16"))).toBeInTheDocument();

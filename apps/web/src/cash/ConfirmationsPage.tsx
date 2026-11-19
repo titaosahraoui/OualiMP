@@ -6,15 +6,10 @@ import { ApiError, errorMessage } from "../api/errors";
 import { formatDateTime, formatDzd } from "../format";
 import { StatCard } from "../layout/StatCard";
 import { ORDERS_MAX, useOrderIncreases, useOrders } from "../orders/queries";
-import { fromCents, toCents } from "./cents";
+import { sumDecimals } from "./cents";
 
 const FILTERS = { status: "awaiting_confirmation", kind: "sale", order: "asc", limit: ORDERS_MAX } as const;
 const INCREASE_FILTERS = { status: "pending", order: "asc", limit: ORDERS_MAX } as const;
-
-/** Sum of decimal amounts in integer cents; missing amounts count as zero. */
-function total(amounts: (string | null | undefined)[]): string {
-  return fromCents(amounts.reduce((sum, a) => sum + (a ? (toCents(a) ?? 0n) : 0n), 0n));
-}
 
 /** Sale Orders waiting for the Cashier, oldest first (the API filters Internal Orders out and sorts). */
 export function ConfirmationsPage() {
@@ -30,13 +25,9 @@ export function ConfirmationsPage() {
     <Stack>
       <Title order={2}>{t("payment.confirmationsTitle")}</Title>
       {orders.isSuccess && (
-        <SimpleGrid cols={{ base: 1, xs: 3 }}>
-          <StatCard label={t("payment.confirmationsTitle")} value={String(sales.length)} />
-          <StatCard
-            label={t("payment.waitingAmount")}
-            value={formatDzd(total([...sales.map((o) => o.total_ttc), ...increases.map((i) => i.amount_ttc)]))}
-          />
-          <StatCard label={t("payment.increasesTitle")} value={String(increases.length)} />
+        <SimpleGrid cols={{ base: 1, xs: 2 }} maw={640}>
+          <StatCard label={t("payment.waitingCount")} value={String(sales.length)} />
+          <StatCard label={t("payment.waitingAmount")} value={formatDzd(sumDecimals(sales.map((o) => o.total_ttc)))} />
         </SimpleGrid>
       )}
       {orders.isError && (

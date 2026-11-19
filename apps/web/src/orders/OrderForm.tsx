@@ -248,8 +248,9 @@ export function OrderForm() {
               {kind === "sale" && (
                 <CustomerAccountSummary customerId={customerId}>
                   {(account) =>
-                    shownQuote && overCredit(shownQuote.total_ttc, account.available_credit) ? (
-                      <Alert color="orange" p="xs" mt={4}>
+                    // Only against a settled Quote, never the previous one shown while recalculating.
+                    shownQuote && !quoteLoading && overCredit(shownQuote.total_ttc, account.available_credit) ? (
+                      <Alert color="orange" p="xs" mt={4} role="alert">
                         <Text size="sm">{t("orders.overCredit")}</Text>
                       </Alert>
                     ) : null

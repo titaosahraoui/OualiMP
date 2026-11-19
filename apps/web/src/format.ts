@@ -1,7 +1,7 @@
 /** Display formats shared by pages. Amounts arrive from the API as decimal strings ("500000.00"). */
 
 const DZD = new Intl.NumberFormat("fr-DZ", { style: "currency", currency: "DZD" });
-const PCT = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const TWO_DECIMALS = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export function formatDzd(amount: string | number): string {
   return DZD.format(Number(amount));
@@ -49,12 +49,12 @@ export function todayAlgiers(): string {
 }
 
 export function formatPct(value: string | number): string {
-  return `${PCT.format(Number(value))} %`;
+  return `${TWO_DECIMALS.format(Number(value))} %`;
 }
 
 /** A volume as "12,50 m³" (French decimals). */
 export function formatM3(value: string | number): string {
-  return `${PCT.format(Number(value))} m³`;
+  return `${TWO_DECIMALS.format(Number(value))} m³`;
 }
 
 /**

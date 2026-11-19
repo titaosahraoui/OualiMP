@@ -2,6 +2,7 @@ import { Card, Group, Skeleton, Stack, Text } from "@mantine/core";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import { toCents } from "../cash/cents";
 import { formatDzd } from "../format";
 import { useCustomerAccount, type Account } from "./queries";
 
@@ -18,7 +19,7 @@ function Line({ label, value, color, strong }: { label: string; value: string; c
   );
 }
 
-const negative = (amount: string) => amount.trim().startsWith("-");
+const negative = (amount: string) => (toCents(amount) ?? 0n) < 0n;
 
 /**
  * Where a Customer stands: balance, Credit Limit, available credit.

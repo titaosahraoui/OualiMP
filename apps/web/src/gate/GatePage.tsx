@@ -1,13 +1,13 @@
 import { Box, Button, Group, Paper, SimpleGrid, Stack, Table, Text, TextInput, Title } from "@mantine/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { components } from "@oualimp/contracts";
 
 import { api } from "../api/client";
 import { errorCode, errorMessage } from "../api/errors";
-import { fromCents, toCents } from "../cash/cents";
+import { sumDecimals } from "../cash/cents";
 import { formatM3, formatTime } from "../format";
 import { StatCard } from "../layout/StatCard";
 import "./gate.css";
@@ -151,10 +151,17 @@ export function GatePage() {
   }
 
   const todayExits = todayQuery.data ?? [];
-  const volume = fromCents(todayExits.reduce((sum, x) => sum + (toCents(x.quantity_m3) ?? 0n), 0n));
+  const volume = sumDecimals(todayExits.map((x) => x.quantity_m3));
+
+  // A tap anywhere that is not a control sends focus back to the scan field.
+  function refocusUnlessControl(e: MouseEvent<HTMLDivElement>) {
+    if (!(e.target as HTMLElement).closest("input, button, a, textarea, select, [role='button']")) {
+      inputRef.current?.focus();
+    }
+  }
 
   return (
-    <Stack gap="lg" maw={960}>
+    <Stack gap="lg" maw={960} onClick={refocusUnlessControl}>
       <Title order={2}>{t("gate.title")}</Title>
 
       <Paper withBorder p="md">

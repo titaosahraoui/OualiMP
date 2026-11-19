@@ -86,7 +86,20 @@ describe("GatePage", () => {
     const input = await screen.findByLabelText("Scanner le bon de livraison");
     await user.type(input, "BL-P1-2026-000001{enter}");
 
-    expect(await screen.findByText("Ce bon de livraison est annulé")).toBeInTheDocument();
+    const alert = await screen.findByRole("alert");
+    expect(within(alert).getByText("Ce bon de livraison est annulé")).toBeInTheDocument();
+  });
+
+  it("a tap elsewhere on the page sends focus back to the scan field", async () => {
+    mockMe({ ...GUARD, plants: [P1] });
+    server.use(http.get("*/api/gate/exits", () => HttpResponse.json([])));
+    const user = userEvent.setup();
+    renderApp("/gate");
+    const input = await screen.findByLabelText("Scanner le bon de livraison");
+    input.blur();
+    expect(document.activeElement).not.toBe(input);
+    await user.click(screen.getByRole("group", { name: "Volume sorti" }));
+    expect(document.activeElement).toBe(input);
   });
 
   it("input is cleared and focused after each scan", async () => {
