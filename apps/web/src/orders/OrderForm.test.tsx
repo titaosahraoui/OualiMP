@@ -210,3 +210,20 @@ it("the previous quote is dimmed from the moment the form changes, before the ne
   release();
   await waitFor(() => expect(dimmed().style.opacity).toBe("1"));
 }, 40000);
+
+it("order form shows the discount ceiling hint", async () => {
+  mockMe({ ...AGENT, plants: [P1] });
+  server.use(
+    http.get("*/api/plants/pl1/price-list/current", () => HttpResponse.json(PRICE_LIST)),
+    http.get("*/api/auth/me/ceiling", () =>
+      HttpResponse.json({
+        discount_max_pct: "5.00",
+        cash_order_max_amount: null,
+        credit_limit_max: null,
+        unallocated_deposit_max: null,
+      }),
+    ),
+  );
+  renderApp("/orders/new");
+  expect(await screen.findByText("Remise max : 5.00 %")).toBeInTheDocument();
+});

@@ -21,6 +21,7 @@ import {
 import { QuoteCard } from "./QuoteCard";
 import { StatusBadge } from "./StatusBadge";
 import { WithdrawalsCard } from "./WithdrawalsCard";
+import { QuantityActions } from "./QuantityActions";
 
 function messageOf(error: unknown): string {
   return errorMessage(error instanceof ApiError ? error.code : "network");
@@ -238,6 +239,7 @@ export function OrderPage() {
         </Group>
       </Group>
       <ErrorAlert error={approve.error} />
+      {!awaiting && <QuantityActions order={order} />}
       <Card withBorder>
         <Table withRowBorders={false}>
           <Table.Tbody>
@@ -289,6 +291,9 @@ export function OrderPage() {
         <Alert color="green" role="status">
           {t("payment.confirmed")}
         </Alert>
+      )}
+      {!awaiting && isSale && !!order.pending_increase && (role === "cashier" || role === "admin") && (
+        <PaymentPanel order={order} increase={order.pending_increase} />
       )}
       {!awaiting && <WithdrawalsCard order={order} />}
       {awaiting && isSale && (role === "cashier" || role === "admin") && <PaymentPanel order={order} confirm={confirm} />}

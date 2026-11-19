@@ -21,6 +21,12 @@ export type Withdrawal = components["schemas"]["WithdrawalOut"];
 export type WithdrawalStatus = components["schemas"]["WithdrawalStatus"];
 export type DeliveryNote = components["schemas"]["DeliveryNoteOut"];
 export type WithdrawalIn = components["schemas"]["WithdrawalIn"];
+export type OrderIncrease = components["schemas"]["OrderIncreaseOut"];
+export type PendingIncrease = components["schemas"]["PendingIncreaseOut"];
+export type IncreaseIn = components["schemas"]["IncreaseIn"];
+export type Adjustment = components["schemas"]["AdjustmentOut"];
+export type AdjustmentIn = components["schemas"]["AdjustmentIn"];
+export type MyCeiling = components["schemas"]["MyCeilingOut"];
 
 export const ORDERS_KEY = ["orders"] as const;
 
@@ -302,6 +308,212 @@ export function useDeliveryNote(withdrawalId: string) {
       });
       if (!data) throw new ApiError(errorCode(error));
       return data;
+    },
+  });
+}
+
+export function useMyCeiling() {
+  return useQuery({
+    queryKey: ["auth", "me", "ceiling"],
+    queryFn: async (): Promise<MyCeiling> => {
+      const { data, error } = await api.GET("/api/auth/me/ceiling");
+      if (!data) throw new ApiError(errorCode(error));
+      return data;
+    },
+  });
+}
+
+export function useRequestIncrease(orderId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: IncreaseIn) => {
+      const { data, error } = await api.POST("/api/orders/{order_id}/increases", {
+        params: { path: { order_id: orderId } },
+        body,
+      });
+      if (!data) throw new ApiError(errorCode(error));
+      return data;
+    },
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: [...ORDERS_KEY, orderId] }),
+        qc.invalidateQueries({ queryKey: ORDERS_KEY }),
+        qc.invalidateQueries({ queryKey: ["order-increases"] }),
+        qc.invalidateQueries({ queryKey: CUSTOMERS_KEY }),
+      ]);
+    },
+  });
+}
+
+export function useCancelIncrease(orderId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (increaseId: string) => {
+      const { data, error } = await api.POST("/api/order-increases/{id}/cancel", {
+        params: { path: { id: increaseId } },
+      });
+      if (!data) throw new ApiError(errorCode(error));
+      return data;
+    },
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: [...ORDERS_KEY, orderId] }),
+        qc.invalidateQueries({ queryKey: ORDERS_KEY }),
+        qc.invalidateQueries({ queryKey: ["order-increases"] }),
+      ]);
+    },
+  });
+}
+
+export function useApproveIncrease(orderId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (increaseId: string) => {
+      const { data, error } = await api.POST("/api/order-increases/{id}/approve", {
+        params: { path: { id: increaseId } },
+      });
+      if (!data) throw new ApiError(errorCode(error));
+      return data;
+    },
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: [...ORDERS_KEY, orderId] }),
+        qc.invalidateQueries({ queryKey: ORDERS_KEY }),
+        qc.invalidateQueries({ queryKey: ["order-increases"] }),
+      ]);
+    },
+  });
+}
+
+export function useOrderIncreases(filters?: { status?: string; order?: "asc" | "desc"; limit?: number }) {
+  return useQuery({
+    queryKey: ["order-increases", "list", filters],
+    queryFn: async () => {
+      const { data, error } = await api.GET("/api/order-increases", {
+        params: {
+          query: {
+            status: filters?.status,
+            order: filters?.order,
+            limit: filters?.limit,
+          },
+        },
+      });
+      if (!data) throw new ApiError(errorCode(error));
+      return data;
+    },
+  });
+}
+
+export function useIncreasePaymentPreview(increaseId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["order-increases", increaseId, "payment"],
+    enabled,
+    retry: false,
+    queryFn: async () => {
+      const { data, error } = await api.GET("/api/order-increases/{id}/payment", {
+        params: { path: { id: increaseId } },
+      });
+      if (!data) throw new ApiError(errorCode(error));
+      return data;
+    },
+  });
+}
+
+export function useConfirmIncrease(increaseId: string) {
+  const qc = useQueryClient();
+  const previewKey = ["order-increases", increaseId, "payment"];
+  return useMutation({
+    mutationFn: async () => {
+      const { data, error } = await api.POST("/api/order-increases/{id}/confirm-payment", {
+        params: { path: { id: increaseId } },
+      });
+      if (!data) throw new ApiError(errorCode(error));
+      return data;
+    },
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["order-increases"] }),
+        qc.invalidateQueries({ queryKey: ORDERS_KEY }),
+        qc.invalidateQueries({ queryKey: CUSTOMERS_KEY }),
+      ]);
+    },
+    onError: () => qc.invalidateQueries({ queryKey: previewKey }),
+  });
+}
+
+export function useReduceOrder(orderId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: { new_quantity_m3: string; reason: string }) => {
+      const { data, error } = await api.POST("/api/orders/{order_id}/reduce", {
+        params: { path: { order_id: orderId } },
+        body,
+      });
+      if (!data) throw new ApiError(errorCode(error));
+      return data;
+    },
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: [...ORDERS_KEY, orderId] }),
+        qc.invalidateQueries({ queryKey: ORDERS_KEY }),
+        qc.invalidateQueries({ queryKey: CUSTOMERS_KEY }),
+      ]);
+    },
+  });
+}
+
+export function useCloseEarlyOrder(orderId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (reason: string) => {
+      const { data, error } = await api.POST("/api/orders/{order_id}/close", {
+        params: { path: { order_id: orderId } },
+        body: { reason },
+      });
+      if (!data) throw new ApiError(errorCode(error));
+      return data;
+    },
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: [...ORDERS_KEY, orderId] }),
+        qc.invalidateQueries({ queryKey: ORDERS_KEY }),
+        qc.invalidateQueries({ queryKey: CUSTOMERS_KEY }),
+      ]);
+    },
+  });
+}
+
+export function useOrderAdjustments(orderId: string) {
+  return useQuery({
+    queryKey: [...ORDERS_KEY, orderId, "adjustments"],
+    queryFn: async () => {
+      const { data, error } = await api.GET("/api/orders/{order_id}/adjustments", {
+        params: { path: { order_id: orderId } },
+      });
+      if (!data) throw new ApiError(errorCode(error));
+      return data;
+    },
+  });
+}
+
+export function useCreateAdjustment(orderId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ withdrawalId, body }: { withdrawalId: string; body: AdjustmentIn }) => {
+      const { data, error } = await api.POST("/api/withdrawals/{id}/adjustments", {
+        params: { path: { id: withdrawalId } },
+        body,
+      });
+      if (!data) throw new ApiError(errorCode(error));
+      return data;
+    },
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: [...ORDERS_KEY, orderId] }),
+        qc.invalidateQueries({ queryKey: [...ORDERS_KEY, orderId, "withdrawals"] }),
+        qc.invalidateQueries({ queryKey: [...ORDERS_KEY, orderId, "adjustments"] }),
+        qc.invalidateQueries({ queryKey: CUSTOMERS_KEY }),
+      ]);
     },
   });
 }

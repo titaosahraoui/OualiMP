@@ -5,9 +5,11 @@ import { Link, useNavigate } from "react-router-dom";
 
 import { ApiError, errorMessage } from "../api/errors";
 import { useAuth } from "../auth/AuthProvider";
-import { formatDateTime } from "../format";
+import { formatDateTime, formatDzd } from "../format";
+import { AdjustmentModal } from "./AdjustmentModal";
 import {
   useCancelWithdrawal,
+  useOrderAdjustments,
   useWithdrawals,
   type Order,
   type Withdrawal,
@@ -99,12 +101,16 @@ export function WithdrawalsCard({ order }: { order: Order }) {
 
   const [formOpen, setFormOpen] = useState(false);
   const [cancellingWithdrawal, setCancellingWithdrawal] = useState<Withdrawal | null>(null);
+  const [adjustingWithdrawal, setAdjustingWithdrawal] = useState<Withdrawal | null>(null);
 
   const withdrawalsQuery = useWithdrawals(order.id);
   const items = withdrawalsQuery.data ?? [];
+  const adjustmentsQuery = useOrderAdjustments(order.id);
+  const adjustments = adjustmentsQuery.data ?? [];
 
   const role = user?.role;
-  const canAct = role === "commercial_agent" || role === "manager" || role === "admin";
+  const isManager = role === "manager" || role === "admin";
+  const canAct = role === "commercial_agent" || isManager;
   const isOpenOrInProgress = order.status === "open" || order.status === "in_progress";
   const hasRemaining = Number(order.remaining_m3) > 0;
   const canCreate = canAct && isOpenOrInProgress && hasRemaining;
@@ -183,12 +189,49 @@ export function WithdrawalsCard({ order }: { order: Order }) {
                           {t("withdrawals.cancel")}
                         </Button>
                       )}
+                      {isManager && w.status === "exited" && (
+                        <Button
+                          size="xs"
+                          variant="subtle"
+                          onClick={() => setAdjustingWithdrawal(w)}
+                        >
+                          {t("adjustments.button")}
+                        </Button>
+                      )}
                     </Group>
                   </Table.Td>
                 </Table.Tr>
               ))}
             </Table.Tbody>
           </Table>
+        )}
+
+        {adjustments.length > 0 && (
+          <Stack gap="xs" mt="sm">
+            <Title order={5}>{t("adjustments.listTitle")}</Title>
+            <Table striped highlightOnHover withTableBorder>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>{t("adjustments.date")}</Table.Th>
+                  <Table.Th>{t("adjustments.quantityReturned")}</Table.Th>
+                  <Table.Th>{t("adjustments.credit")}</Table.Th>
+                  <Table.Th>{t("adjustments.reason")}</Table.Th>
+                  <Table.Th>{t("adjustments.manager")}</Table.Th>
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {adjustments.map((a) => (
+                  <Table.Tr key={a.id}>
+                    <Table.Td>{formatDateTime(a.created_at)}</Table.Td>
+                    <Table.Td>{a.quantity_returned_m3 ? `${a.quantity_returned_m3} m³` : "-"}</Table.Td>
+                    <Table.Td>{a.credit_amount ? formatDzd(a.credit_amount) : "-"}</Table.Td>
+                    <Table.Td>{a.reason}</Table.Td>
+                    <Table.Td>{a.manager_name}</Table.Td>
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </Table>
+          </Stack>
         )}
 
         {formOpen && (
@@ -207,6 +250,14 @@ export function WithdrawalsCard({ order }: { order: Order }) {
             withdrawal={cancellingWithdrawal}
             orderId={order.id}
             onClose={() => setCancellingWithdrawal(null)}
+          />
+        )}
+
+        {adjustingWithdrawal && (
+          <AdjustmentModal
+            withdrawal={adjustingWithdrawal}
+            orderId={order.id}
+            onClose={() => setAdjustingWithdrawal(null)}
           />
         )}
       </Stack>
