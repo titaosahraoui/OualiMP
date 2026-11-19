@@ -17,6 +17,7 @@ const BATIR: Customer = {
   phone: "+213550123456",
   nif: "123456789012345",
   rc: null,
+  legacy_number: "C001",
   credit_limit: "100000.00",
   active: true,
   created_at: "2026-11-01T08:00:00Z",
@@ -39,6 +40,7 @@ it("searching customers queries the API with q and lists the match", async () =>
   expect(queries).toContain("bat");
   expect(screen.getByText("+213550123456")).toBeInTheDocument();
   expect(screen.getByText("123456789012345")).toBeInTheDocument();
+  expect(screen.getByText("C001")).toBeInTheDocument();
   expect(screen.getByText(/^100\s000,00\sDA$/)).toBeInTheDocument();
 });
 

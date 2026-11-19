@@ -12,7 +12,7 @@ from oualimp.modules.identity.passwords import (
     verify_password,
 )
 from oualimp.modules.identity.plants import get_plant
-from oualimp.modules.identity.service import IdentityError, create_admin, normalize_username
+from oualimp.modules.identity.service import IdentityError, acting_admin, create_admin, normalize_username
 from oualimp.modules.identity.sessions import UserSession, revoke_user_sessions
 
 __all__ = [
@@ -20,6 +20,7 @@ __all__ = [
     "MIN_PASSWORD_LENGTH",
     "CurrentUser",
     "IdentityError",
+    "acting_admin",
     "create_admin",
     "ensure_plant_access",
     "get_plant",

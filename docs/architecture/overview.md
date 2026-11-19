@@ -147,7 +147,11 @@ override(id, order_id, customer_id, approved_by, reason, balance_at_grant, creat
 - **Override at Payment Confirmation:** an Override is granted by a Manager/Admin for one Order awaiting confirmation, with a reason, and lets that Payment Confirmation take the Customer beyond their Credit Limit. The next Payment Confirmation of the Order consumes it (recording `debt_after`) whether or not it was needed, so it never outlives that confirmation. Confirmation charges the stored `total_ttc`, never a recomputation.
 - **Quantity changes:**
   - Increase from $Q$ to $Q + \Delta Q$: additional charge is `quote(Q + \Delta Q) - quote(Q)` evaluated using the order's copied prices and discount. Because pump travel is already charged once on the order, the increase amount equals `round(round(unit_price_ht * \Delta Q * (1 - discount_pct)) * 1.19)`. Requires cashier confirmation (or manager approval for internal orders).
-  - Reduction or early close to $Q_{new}$: credits the customer account with `quote(Q_{old}) - quote(Q_{new})` where $Q_{new}$ is the withdrawn volume (early close) or the reduced volume (reduction). Posts an `order_credit` entry.
+  - An increase may not take the Order past 9 999.99 m³ (`quantity_too_large`). Cancelling a pending increase voids any unused Override granted for it.
+  - Reduction or early close to $Q_{new}$: credits the customer account with `quote(Q_{old}) - quote(Q_{new})` where $Q_{new}$ is the withdrawn volume (early close) or the reduced volume (reduction). Posts an `order_credit` entry. Pricing is linear in quantity, so this is never negative; a reprice that would raise the total is refused (`reprice_increased_total`).
+  - Early close with nothing withdrawn credits the whole `total_ttc` and sets the Order's `total_ht`, `vat`, `total_ttc` and `pump_travel_ht` to 0. `quantity_m3` keeps the ordered volume (it must stay > 0); `withdrawn = 0` shows what was delivered.
+- **Adjustment credits:** returned quantity goes back to the Order (re-delivered, or credited by a reduction or an early close). A credit covers only concrete the Customer keeps, so the sum of an Order's Adjustment credits never exceeds `quote(withdrawn)` after the Adjustment (`credit_too_large`). This keeps total refunds (order credits + Adjustment credits) within what was charged.
+- **Withdrawn** = Σ non-cancelled Withdrawals − Σ returned Adjustment quantities, computed the same way for the order page and the order list (`withdrawn_m3_many`).
 - Credit Limit set per Customer by Agent / Manager / Admin within `role_ceiling.credit_limit_max` (Admin unlimited).
 - Only `cash` deposits count in the Cash Closing.
 
@@ -161,7 +165,7 @@ Agent: create Order ──▶ Cashier: Deposit? + Payment Confirmation ──▶
 - A Withdrawal never touches money. Second scan of the same BL is refused ("already exited at hh:mm").
 - Cancelled Withdrawal returns quantity; its number stays, marked cancelled.
 - Problems after exit → Manager Adjustment (quantity returned and/or credit amount) with mandatory reason.
-- Paper Delivery Note fallback is covered in Plan 5 (Dashboard, import, ops).
+- **Paper Delivery Notes** (outage fallback): pre-printed booklets numbered `BLP-<PLANT>-NNNNNN` (no year, not from `next_number`). After the outage the Agent or Manager enters each one on its Order with the exit time written by the Gate Guard (not in the future, at most 30 days old, not before the Order's confirmation). It becomes a Withdrawal created already `exited` with `paper = true`, under the same remaining-quantity rule (a larger load needs a confirmed increase first). Orders, Deposits and Payment Confirmations are never taken on paper. Procedure: [runbook §7](../ops/runbook.md).
 
 **Documents:** A5 PDF printed from the browser; BL carries a Code128 barcode of its number. Numbers are gapless: `RC-YYYY-NNNNNN` (company-wide), `BL-<PLANT>-YYYY-NNNNNN` (per Plant).
 
@@ -173,7 +177,7 @@ Agent: create Order ──▶ Cashier: Deposit? + Payment Confirmation ──▶
 - **Time:** stored UTC (`timestamptz`), displayed in `Africa/Algiers`. Money: `numeric(14,2)` DZD.
 - **Database roles:** migrations run as the schema owner (`oualimp`); the application connects as the non-owner role `oualimp_app`, which cannot alter tables, disable triggers or truncate, and has no UPDATE/DELETE on append-only tables ([ADR 0003](../adr/0003-audit-trail-tamper-evidence.md)).
 - **Security:** HTTPS only, argon2 password hashing, SameSite=Strict cookie, login lock after 5 failures for 15 min.
-- **Backups:** nightly `pg_dump` copied off the VPS, 30-day retention, monthly restore test.
+- **Backups:** `infrastructure/ops/backup.sh` (cron, nightly) records the audit head then runs `pg_dump -Fc`, keeps 30 days locally and copies off the VPS with rclone (`BACKUP_REMOTE`, 30 days); `restore-check.sh` (monthly) restores into a throw-away database and checks that the recorded audit event is there. See the [runbook](../ops/runbook.md).
 - **Connectivity:** Plants use internet + 4G backup router; outage fallback is pre-printed paper BLs entered afterwards.
 
 ## 8. Delivery roadmap
@@ -186,4 +190,5 @@ Each plan ships working, testable software and is written when the previous one 
 | 2. Customers & cash desk | Customers, Credit Limits, ledger, numbering, Deposits + Receipts, Cash Closing |
 | 3. Pricing & Orders | Products, Admixtures, Price Lists, Orders, Internal Orders, Payment Confirmation, Overrides |
 | 4. Withdrawals & gate | Withdrawals, Delivery Notes with barcode, gate scan screen, cancellations, Adjustments |
-| 5. Dashboard, import, ops | Dashboard, Customer/Opening Balance import, backups, production deployment runbook |
+| 5. Go-live | Customer + Opening Balance import (`oualimp import-customers`), paper Delivery Notes, backups and restore check, operations runbook |
+| 6. Dashboard | Admin dashboard |

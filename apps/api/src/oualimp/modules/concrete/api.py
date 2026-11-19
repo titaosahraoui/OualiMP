@@ -44,6 +44,7 @@ from oualimp.modules.concrete.schemas import (
     PendingIncreaseOut,
     QuoteOut,
     ReduceIn,
+    PaperWithdrawalIn,
     WithdrawalIn,
     WithdrawalOut,
 )
@@ -85,6 +86,11 @@ STATUS = {
     "not_internal": 422,
     "not_sale": 422,
     "total_too_large": 422,
+    "paper_number_invalid": 422,
+    "paper_number_taken": 409,
+    "exited_at_in_future": 422,
+    "exited_at_too_old": 422,
+    "exited_at_before_order": 422,
     "quantity_too_large": 422,
     "reprice_increased_total": 409,
 }
@@ -204,6 +210,7 @@ def withdrawal_out(w: Withdrawal) -> WithdrawalOut:
         exited_by_name=w.exited_by_name,
         cancelled_at=w.cancelled_at,
         cancel_reason=w.cancel_reason,
+        paper=w.paper,
     )
 
 
@@ -399,6 +406,30 @@ def create_withdrawal(
             quantity_m3=body.quantity_m3,
             truck=body.truck,
             driver=body.driver,
+            actor=me,
+        )
+    except ConcreteError as e:
+        raise http_error(e) from None
+    db.commit()
+    return withdrawal_out(w)
+
+
+@orders_router.post("/{order_id}/paper-withdrawals", status_code=201, responses={403: {}, 404: {}, 409: {}, 422: {}})
+def create_paper_withdrawal(
+    order_id: uuid.UUID,
+    body: PaperWithdrawalIn,
+    db: Session = Depends(get_db),
+    me: CurrentUser = TAKERS,
+) -> WithdrawalOut:
+    try:
+        w = withdrawal_service.create_paper_withdrawal(
+            db,
+            order_id,
+            paper_number=body.paper_number,
+            quantity_m3=body.quantity_m3,
+            truck=body.truck,
+            driver=body.driver,
+            exited_at=body.exited_at,
             actor=me,
         )
     except ConcreteError as e:

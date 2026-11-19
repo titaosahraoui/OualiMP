@@ -83,14 +83,14 @@ def get_customer(db: Session, customer_id: uuid.UUID) -> Customer:
 
 
 def search_customers(db: Session, q: str, *, include_inactive: bool, limit: int) -> list[Customer]:
-    """Case-insensitive match on name, company name, phone or NIF; ordered by display name."""
+    """Case-insensitive match on name, company name, phone, NIF or legacy number; ordered by display name."""
     stmt = select(Customer)
     if not include_inactive:
         stmt = stmt.where(Customer.active.is_(True))
     q = q.strip()
     if q:
         pattern = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-        columns = (Customer.name, Customer.company_name, Customer.phone, Customer.nif)
+        columns = (Customer.name, Customer.company_name, Customer.phone, Customer.nif, Customer.legacy_number)
         stmt = stmt.where(or_(*(col.ilike(pattern, escape="\\") for col in columns)))
     sort = func.lower(case((Customer.kind == CustomerKind.BUSINESS, Customer.company_name), else_=Customer.name))
     return list(db.scalars(stmt.order_by(sort, Customer.id).limit(limit)))

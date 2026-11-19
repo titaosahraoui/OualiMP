@@ -18,6 +18,7 @@ const CUSTOMER: Customer = {
   phone: "+213550123456",
   nif: "123456789012345",
   rc: null,
+  legacy_number: "C001",
   credit_limit: "100000.00",
   active: true,
   created_at: "2026-11-01T08:00:00Z",
@@ -64,6 +65,12 @@ it("shows debt, account figures and the running balance", async () => {
   expect(within(rows[1]).getAllByText(/75,00\sDA/)).toHaveLength(2);
   expect(within(rows[2]).getByText("Versement")).toBeInTheDocument();
   expect(within(rows[2]).getByText("RC-2026-000001")).toBeInTheDocument();
+});
+
+it("shows the customer's number in the old system", async () => {
+  setup(AGENT);
+  renderApp(`/customers/${CUSTOMER.id}`);
+  expect(await screen.findByText("N° ancien : C001")).toBeInTheDocument();
 });
 
 it("credit limit '150.000' is refused as ambiguous and not sent", async () => {

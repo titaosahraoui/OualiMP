@@ -281,6 +281,26 @@ export function useCreateWithdrawal(orderId: string) {
   });
 }
 
+export type PaperWithdrawalIn = components["schemas"]["PaperWithdrawalIn"];
+
+export function useCreatePaperWithdrawal(orderId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: PaperWithdrawalIn) => {
+      const { data, error } = await api.POST("/api/orders/{order_id}/paper-withdrawals", {
+        params: { path: { order_id: orderId } },
+        body,
+      });
+      if (!data) throw new ApiError(errorCode(error));
+      return data;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: [...ORDERS_KEY, orderId] });
+      qc.invalidateQueries({ queryKey: [...ORDERS_KEY, orderId, "withdrawals"] });
+    },
+  });
+}
+
 export function useCancelWithdrawal(orderId: string) {
   const qc = useQueryClient();
   return useMutation({

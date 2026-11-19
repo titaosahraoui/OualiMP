@@ -1,8 +1,10 @@
-from datetime import datetime
+import re
 import uuid
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from oualimp.clock import now_utc
@@ -89,6 +91,82 @@ def create_withdrawal(
     db.add(w)
     db.flush()
     refresh_status(db, order)
+    return w
+
+
+PAPER_MAX_AGE = timedelta(days=30)
+
+
+def create_paper_withdrawal(
+    db: Session,
+    order_id: uuid.UUID,
+    *,
+    paper_number: str,
+    quantity_m3: Decimal,
+    truck: str,
+    driver: str,
+    exited_at: datetime,
+    actor: CurrentUser,
+) -> Withdrawal:
+    """A pre-printed paper Delivery Note (`BLP-<PLANT>-NNNNNN`) written during an outage, entered
+    afterwards: created already exited, at the time written on the paper. Same quantity rules as
+    `create_withdrawal`; the number comes from the booklet, not from `next_number`."""
+    number = paper_number.strip().upper()
+    order = lock_order(db, order_id, actor)
+    if order.status not in (OrderStatus.OPEN, OrderStatus.IN_PROGRESS):
+        raise ConcreteError("order_not_withdrawable")
+    if not re.fullmatch(rf"BLP-{re.escape(order.plant.code)}-\d{{6}}", number):
+        raise ConcreteError("paper_number_invalid")
+    if find_by_number(db, number) is not None:
+        raise ConcreteError("paper_number_taken")
+    now = now_utc()
+    if exited_at > now:
+        raise ConcreteError("exited_at_in_future")
+    if exited_at < now - PAPER_MAX_AGE:
+        raise ConcreteError("exited_at_too_old")
+    # Only loads of an already confirmed Order leave on paper (a mistyped date is caught here too).
+    if exited_at < (order.confirmed_at or order.created_at):
+        raise ConcreteError("exited_at_before_order")
+    if quantity_m3 > order.quantity_m3 - withdrawn_m3(db, order):
+        raise ConcreteError("quantity_exceeds_remaining")
+    w = Withdrawal(
+        id=uuid.uuid4(),
+        number=number,
+        order_id=order.id,
+        plant_id=order.plant_id,
+        quantity_m3=quantity_m3,
+        truck=truck.strip().upper(),
+        driver=driver.strip(),
+        status=WithdrawalStatus.EXITED,
+        created_by=actor.id,
+        created_by_name=actor.full_name,
+        created_at=now,
+        exited_at=exited_at,
+        exited_by=actor.id,
+        exited_by_name=actor.full_name,
+        paper=True,
+    )
+    try:
+        with db.begin_nested():
+            db.add(w)
+            db.flush()
+    except IntegrityError:  # the unique number; unreachable while the order lock is held for this Plant
+        raise ConcreteError("paper_number_taken") from None
+    refresh_status(db, order)
+    record_event(
+        db,
+        actor_id=actor.id,
+        actor_name=actor.username,
+        action="withdrawal.paper_entered",
+        entity_type="withdrawal",
+        entity_id=w.id,
+        data={
+            "number": number,
+            "order_number": order.number,
+            "quantity_m3": to_str(quantity_m3),
+            "exited_at": exited_at.astimezone(UTC).isoformat(),
+        },
+    )
     return w
 
 

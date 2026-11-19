@@ -31,6 +31,7 @@ class Customer(UUIDPk, Timestamps, Base):
     phone: Mapped[str | None] = mapped_column(String(16))
     nif: Mapped[str | None] = mapped_column(String(20))
     rc: Mapped[str | None] = mapped_column(String(32))
+    legacy_number: Mapped[str | None] = mapped_column(String(20), unique=True)  # number in the system used before OualiMP
     credit_limit: Mapped[Decimal] = mapped_column(Numeric(14, 2), server_default="0", default=Decimal("0"))
     active: Mapped[bool] = mapped_column(default=True)
 

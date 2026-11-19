@@ -1,0 +1,126 @@
+# OualiMP operations runbook
+
+How to install OualiMP on its server, put it into service, keep it updated and backed up, restore it, and keep working through an outage. Every command runs on the server, from the repository folder (`/opt/oualimp` below), unless it says otherwise.
+
+To shorten the commands, set this once per shell:
+
+```sh
+cd /opt/oualimp
+DC="docker compose -f infrastructure/docker/compose.prod.yml --env-file infrastructure/docker/.env"
+```
+
+## 1. Server prerequisites
+
+1. A Linux VPS (2 vCPU, 4 GB RAM, 40 GB disk is plenty for about 100 users) with a public IP address.
+2. A DNS `A` record for the chosen domain (e.g. `erp.example.dz`) pointing at that IP. Ports **80** and **443** must be open: Caddy gets the TLS certificate on its own.
+3. Docker Engine with the Compose plugin: `docker compose version` must work.
+4. `git`, `cron`, and `rclone` for the off-site backup copy.
+5. An off-site backup destination that rclone can reach: an S3-compatible bucket, or SFTP on another machine. Run `rclone config` once and note the remote name, e.g. `offsite`. Test it with `rclone lsd offsite:`.
+
+## 2. First install
+
+1. `sudo git clone https://github.com/titaosahraoui/OualiMP.git /opt/oualimp && cd /opt/oualimp`
+2. `cp infrastructure/docker/.env.example infrastructure/docker/.env`, then edit it:
+   - `OUALIMP_DOMAIN`: the public domain.
+   - `POSTGRES_PASSWORD` and `APP_DB_PASSWORD`: two different long random values, e.g. `openssl rand -base64 32`. Keep them in the company password manager.
+   - `OUALIMP_COMPANY_NAME`: printed on Receipts and Delivery Notes.
+   - `BACKUP_DIR` (default `/var/backups/oualimp`) and `BACKUP_REMOTE`, e.g. `offsite:oualimp-backups`.
+3. `chmod 600 infrastructure/docker/.env`
+4. `$DC up -d --build --wait` builds and starts the stack. Migrations run when the API starts.
+5. `sh infrastructure/docker/smoke.sh https://<domain>` must print three `ok:` lines.
+6. Create the first Admin: `$DC exec api oualimp create-admin --username <name> --full-name "<Full Name>"`. It prompts for the password.
+7. Install the backup jobs (section 5) and run one backup by hand.
+
+## 3. Go-live checklist
+
+Do these in order, the week before the first real day:
+
+- [ ] **Reference data** (Admin, in the web app): Plants, Products and Admixtures, a Price List per Plant, role ceilings (Plafonds), and one account per employee with their Plants.
+- [ ] **Export the old customer table** to CSV from Excel: "CSV UTF-8" or "CSV (séparateur : point-virgule)". The header row must contain `numero` (or `N°Client`), `solde`, `dette` and `dette max` (rename e.g. "Solde (DA)" to "Solde" first; a missing one is reported as `column_missing`). The columns it understands are `numero`, `nom`, `entreprise`, `telephone`, `nif`, `rc`, `solde`, `dette` and `dette max`. Accents, case and spacing don't matter, and `solde min` is ignored. A row with `entreprise` filled in is a business, otherwise an individual. The Credit Limit comes from `dette max`, and the Opening Balance is `solde − dette`.
+- [ ] **Dry run the import:**
+
+  ```sh
+  docker cp clients.csv "$($DC ps -q api)":/tmp/clients.csv
+  $DC exec api oualimp import-customers /tmp/clients.csv --by <admin username>
+  ```
+
+  It prints `N to create, opening total …` and writes nothing. Errors are listed as `line N: <code>`. The common ones:
+  - `phone_invalid`: 9–15 digits.
+  - `nif_invalid`: 15–20 digits.
+  - `nif_taken`: the same NIF twice.
+  - `amount_invalid`: an amount that isn't a positive number, e.g. `-5` or `abc`.
+  - `numero_duplicate`, `numero_required`.
+
+  Fix the CSV and run the dry run again until it reports no errors.
+- [ ] **Import for real:** the same command with `--commit`. Running it again is harmless: Customers already imported are listed as `skipped` and nothing is posted twice.
+- [ ] **Spot-check three Customers** in the web app against the old system: one in credit, one in debt, one at zero. Search by their old number ("N° ancien").
+- [ ] **Paper booklets:** print, per Plant, pre-numbered Delivery Note booklets `BLP-<plant code>-000001`, `-000002`, … (six digits, no year). Give them to the commercial agents and keep them for outages (section 7).
+- [ ] **Backups:** cron installed, one manual `backup.sh` run, one manual `restore-check.sh` run, and both succeeded (section 5).
+- [ ] Note the audit head printed by `$DC exec api oualimp audit-verify` in the go-live log.
+
+## 4. Updating to a new version
+
+1. `sh infrastructure/ops/backup.sh`. Don't continue unless it prints `backup written`.
+2. `git pull`
+3. `$DC up -d --build --wait`. Migrations run when the API starts. If the API stays unhealthy, read `$DC logs api`.
+4. `sh infrastructure/docker/smoke.sh https://<domain>`
+5. If the new version is broken, `git checkout <previous tag or commit>` and repeat step 3. If a migration already ran and the old version refuses the database, restore the backup from step 1 (section 6).
+
+## 5. Backups
+
+What runs:
+
+| Job | When | What it does |
+|---|---|---|
+| `infrastructure/ops/backup.sh` | every night 01:30 | Records the audit head, dumps the database (`pg_dump -Fc`) to `$BACKUP_DIR/oualimp-<UTC time>.dump` next to its `.audit` file, deletes local files older than 30 days, then copies to `BACKUP_REMOTE` and deletes off-site files older than 30 days. |
+| `infrastructure/ops/restore-check.sh` | 1st of the month 04:00 | Restores the newest dump into a throw-away database `oualimp_restore_check`, checks that the recorded audit event is in it, prints row counts, then drops it. Production is never touched. |
+
+Install them with `crontab -e` as a user allowed to run `docker`:
+
+```cron
+MAILTO=it@example.dz
+30 1 * * * cd /opt/oualimp && sh infrastructure/ops/backup.sh
+0 4 1 * * cd /opt/oualimp && sh infrastructure/ops/restore-check.sh
+```
+
+Exit statuses, which cron mails on output:
+- `backup.sh`: 0 = ok; 1 = the dump failed and nothing was written; **2 = the dump is fine but the off-site copy was skipped or failed**. Fix `BACKUP_REMOTE` or rclone. Until then the backups exist only on this server.
+- `restore-check.sh`: 0 = `restore check ok`; 1 = the backup can't be restored or its audit head doesn't match. Investigate at once: keep the file, and run `oualimp audit-verify`.
+
+Monthly, after the restore check, run `$DC exec api oualimp audit-verify`. It must say `chain intact`, and its `head: #N …` must be at or after the head in the newest `.audit` file. A head that went backwards means recent audit events were removed.
+
+## 6. Restoring after a disaster
+
+Use this when the database is lost or corrupted. Data entered after the backup is lost: list it from paper Receipts and Delivery Notes and re-enter it.
+
+1. Pick the dump, normally the newest: `ls -t /var/backups/oualimp/*.dump | head -1` (or your `BACKUP_DIR`). If the server itself is gone, install a new one (sections 1–2, stopping before `create-admin`). Then fetch the dump **and its `.audit` file** from off-site: run `rclone lsf offsite:oualimp-backups` to see the times, then `rclone copy offsite:oualimp-backups . --include 'oualimp-<time>.*'`.
+2. Stop the application, keeping the database running: `$DC stop api caddy`
+3. Replace the database with the dump:
+
+   ```sh
+   $DC exec -T db dropdb -U oualimp oualimp
+   $DC exec -T db createdb -U oualimp oualimp
+   $DC exec -T db pg_restore -U oualimp --exit-on-error -d oualimp < /path/to/oualimp-<time>.dump
+   ```
+
+4. `$DC up -d --wait`. The API runs any newer migrations and resets the `oualimp_app` password.
+5. `$DC exec api oualimp audit-verify` must say `chain intact`. Its head should be at or after the one in the dump's `.audit` file.
+6. `sh infrastructure/docker/smoke.sh https://<domain>`, then log in and check a few recent Orders and balances.
+
+## 7. Working through an outage (paper Delivery Notes)
+
+When the system can't be reached at a Plant (no internet, or the server is down):
+
+1. **Orders and payments wait.** No new Order, Deposit or Payment Confirmation is taken on paper: they move money and need the credit check.
+2. **Loads of already-confirmed Orders can still leave**, on a paper Delivery Note from the booklet:
+   - The Agent fills in the Order number, quantity, truck, driver and the customer's name, and keeps the carbon copy.
+   - The Agent may only load what remains on the Order, as known before the outage. When in doubt, call the Manager.
+   - The Gate Guard checks the paper note, writes the **exit date and time** on it and signs it. The truck leaves with the original.
+3. **When the system is back**, the Agent (or the Manager) enters each paper note:
+   1. Open the Order and choose **Saisir un BL papier**.
+   2. Copy the printed number `BLP-<plant>-NNNNNN`, the quantity, truck, driver, and the exit date and time written by the guard.
+   3. The note appears as **Papier** and counts as delivered at that time.
+   - Notes are accepted for 30 days after the exit. The exit time is never filled in for you: copy it from the paper. It can't be earlier than the Order's confirmation (`exited_at_before_order`): check the date you typed.
+   - **Refused because the load exceeds the remaining quantity** (`quantity_exceeds_remaining`): first request a quantity increase and have the Cashier confirm it, then enter the paper note.
+   - **Already entered** (`paper_number_taken`): someone entered it before. Check the Order's list.
+4. **Keep the paper copies** with the day's documents. Spoiled or unused sheets are simply never entered; write "ANNULÉ" across them and file them too.

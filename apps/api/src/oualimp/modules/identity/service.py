@@ -68,6 +68,22 @@ def create_admin(db: Session, *, username: str, full_name: str, password: str) -
     return user
 
 
+def acting_admin(db: Session, username: str):
+    """The active Admin named `username`, as the actor of an operator command (CLI). Raises admin_not_found."""
+    from oualimp.modules.identity.deps import CurrentUser  # local import: deps imports this module
+
+    user = db.scalar(select(User).where(User.username == normalize_username(username)))
+    if user is None or not user.active or user.role is not Role.ADMIN:
+        raise IdentityError("admin_not_found")
+    return CurrentUser(
+        id=user.id,
+        username=user.username,
+        full_name=user.full_name,
+        role=user.role,
+        plant_ids=frozenset(p.id for p in user.plants),
+    )
+
+
 def authenticate(db: Session, username: str, password: str) -> User:
     """Return the active user for these credentials, or raise 401 invalid_credentials / 423 account_locked."""
     # Row lock: parallel attempts for the same username are serialised, so no failure is lost

@@ -7,6 +7,7 @@ import { ApiError, errorMessage } from "../api/errors";
 import { useAuth } from "../auth/AuthProvider";
 import { formatDateTime, formatDzd } from "../format";
 import { AdjustmentModal } from "./AdjustmentModal";
+import { PaperWithdrawalModal } from "./PaperWithdrawalModal";
 import {
   useCancelWithdrawal,
   useOrderAdjustments,
@@ -100,6 +101,7 @@ export function WithdrawalsCard({ order }: { order: Order }) {
   const navigate = useNavigate();
 
   const [formOpen, setFormOpen] = useState(false);
+  const [paperOpen, setPaperOpen] = useState(false);
   const [cancellingWithdrawal, setCancellingWithdrawal] = useState<Withdrawal | null>(null);
   const [adjustingWithdrawal, setAdjustingWithdrawal] = useState<Withdrawal | null>(null);
 
@@ -121,9 +123,14 @@ export function WithdrawalsCard({ order }: { order: Order }) {
         <Group justify="space-between" align="center">
           <Title order={4}>{t("withdrawals.title")}</Title>
           {canCreate && (
-            <Button size="xs" onClick={() => setFormOpen(true)}>
-              {t("withdrawals.newWithdrawal")}
-            </Button>
+            <Group gap="xs">
+              <Button size="xs" variant="default" onClick={() => setPaperOpen(true)}>
+                {t("withdrawals.paperButton")}
+              </Button>
+              <Button size="xs" onClick={() => setFormOpen(true)}>
+                {t("withdrawals.newWithdrawal")}
+              </Button>
+            </Group>
           )}
         </Group>
 
@@ -159,7 +166,16 @@ export function WithdrawalsCard({ order }: { order: Order }) {
             <Table.Tbody>
               {items.map((w) => (
                 <Table.Tr key={w.id}>
-                  <Table.Td fw={500}>{w.number}</Table.Td>
+                  <Table.Td fw={500}>
+                    <Group gap="xs" wrap="nowrap">
+                      {w.number}
+                      {w.paper && (
+                        <Badge color="orange" variant="light">
+                          {t("withdrawals.paper")}
+                        </Badge>
+                      )}
+                    </Group>
+                  </Table.Td>
                   <Table.Td>{formatDateTime(w.created_at)}</Table.Td>
                   <Table.Td>{w.quantity_m3} m³</Table.Td>
                   <Table.Td>{w.truck}</Table.Td>
@@ -171,14 +187,16 @@ export function WithdrawalsCard({ order }: { order: Order }) {
                   </Table.Td>
                   <Table.Td>
                     <Group gap="xs">
-                      <Button
-                        component={Link}
-                        to={`/withdrawals/${w.id}/note`}
-                        size="xs"
-                        variant="subtle"
-                      >
-                        {t("withdrawals.note")}
-                      </Button>
+                      {!w.paper && (
+                        <Button
+                          component={Link}
+                          to={`/withdrawals/${w.id}/note`}
+                          size="xs"
+                          variant="subtle"
+                        >
+                          {t("withdrawals.note")}
+                        </Button>
+                      )}
                       {canAct && w.status === "created" && (
                         <Button
                           size="xs"
@@ -244,6 +262,8 @@ export function WithdrawalsCard({ order }: { order: Order }) {
             }}
           />
         )}
+
+        {paperOpen && <PaperWithdrawalModal order={order} onClose={() => setPaperOpen(false)} />}
 
         {cancellingWithdrawal && (
           <CancelModal

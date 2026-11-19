@@ -61,6 +61,7 @@ from oualimp.modules.concrete.schemas import (
 )
 from oualimp.modules.concrete.withdrawals import (
     cancel_withdrawal,
+    create_paper_withdrawal,
     create_withdrawal,
     find_by_number,
     get_withdrawal,
@@ -107,6 +108,7 @@ __all__ = [
     "close_early",
     "create_adjustment",
     "create_order",
+    "create_paper_withdrawal",
     "create_withdrawal",
     "find_by_number",
     "get_increase",

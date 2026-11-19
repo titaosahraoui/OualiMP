@@ -18,6 +18,7 @@ const BATIR: Customer = {
   phone: "+213550123456",
   nif: null,
   rc: null,
+  legacy_number: null,
   credit_limit: "100000.00",
   active: true,
   created_at: "2026-11-01T08:00:00Z",

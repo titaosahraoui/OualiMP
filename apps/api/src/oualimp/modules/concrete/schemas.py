@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, Field
+from pydantic import AwareDatetime, BaseModel, Field
 
 from oualimp.modules.concrete.models import OrderKind, OrderStatus, WithdrawalStatus
 from oualimp.money import Money, NonNegativeQuantity, Percent, Quantity
@@ -13,6 +13,13 @@ class WithdrawalIn(BaseModel):
     quantity_m3: Quantity
     truck: required_text(2, 20)
     driver: required_text(2, 80)
+
+
+class PaperWithdrawalIn(WithdrawalIn):
+    """A paper Delivery Note written during an outage, entered afterwards with the exit time on the paper."""
+
+    paper_number: required_text(1, 28)
+    exited_at: AwareDatetime
 
 
 class WithdrawalOut(BaseModel):
@@ -30,6 +37,7 @@ class WithdrawalOut(BaseModel):
     exited_by_name: str | None
     cancelled_at: datetime | None
     cancel_reason: str | None
+    paper: bool
 
 
 class DeliveryNotePlantOut(BaseModel):

@@ -50,6 +50,7 @@ class CustomerOut(BaseModel):
     phone: str | None
     nif: str | None
     rc: str | None
+    legacy_number: str | None
     credit_limit: Money
     active: bool
     created_at: datetime
