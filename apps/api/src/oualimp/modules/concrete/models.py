@@ -143,6 +143,8 @@ class Withdrawal(UUIDPk, Base):
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     cancelled_by: Mapped[uuid.UUID | None]
     cancel_reason: Mapped[str | None] = mapped_column(String(500))
+    # A pre-printed paper Delivery Note (BLP-<PLANT>-NNNNNN) entered after an outage, created already exited.
+    paper: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
 
     order: Mapped[Order] = relationship(lazy="joined")
     plant: Mapped[Plant] = relationship(lazy="joined")
