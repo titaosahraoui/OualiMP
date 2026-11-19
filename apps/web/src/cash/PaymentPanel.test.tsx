@@ -129,6 +129,33 @@ it("409 credit_limit_exceeded refetches the preview and shows the error", async 
   await waitFor(() => expect(counters.previews).toBe(2));
 });
 
+it("after a successful confirmation the preview is not refetched (it would 409) and no error flashes", async () => {
+  mockMe(cashier);
+  const counters = mockOrderAndPreview(PREVIEW);
+  let confirmed = false;
+  server.use(
+    http.get("*/api/orders/o1/payment", () => {
+      counters.previews += 1;
+      return confirmed
+        ? HttpResponse.json({ detail: "order_not_awaiting_confirmation" }, { status: 409 })
+        : HttpResponse.json(PREVIEW);
+    }),
+    http.post("*/api/orders/o1/confirm-payment", () => {
+      confirmed = true;
+      return HttpResponse.json(CONFIRMED);
+    }),
+    http.get("*/api/orders/o1", () => HttpResponse.json({ ...ORDER, status: confirmed ? "open" : "awaiting_confirmation" })),
+  );
+  const { user } = renderApp("/orders/o1");
+  await user.click(await screen.findByRole("button", { name: "Confirmer le paiement" }));
+  const dialog = await screen.findByRole("dialog");
+  await user.click(within(dialog).getByRole("button", { name: "Confirmer le paiement" }));
+  expect(await screen.findByText("Paiement confirmé")).toBeInTheDocument();
+  expect(await screen.findByText("Ouverte")).toBeInTheDocument();
+  expect(counters.previews).toBe(1);
+  expect(screen.queryByText(/n'est plus en attente/)).toBeNull();
+});
+
 it("manager does not see the payment panel and no preview is fetched", async () => {
   mockMe({ ...MANAGER, plants: [P1] });
   const counters = mockOrderAndPreview(PREVIEW);

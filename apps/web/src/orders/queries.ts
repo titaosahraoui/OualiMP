@@ -189,7 +189,6 @@ export type ConfirmPayment = ReturnType<typeof useConfirmPayment>;
 /** Payment Confirmation. On a failure (e.g. the balance changed) the preview is refetched. */
 export function useConfirmPayment(id: string) {
   const queryClient = useQueryClient();
-  const after = useAfterChange();
   const previewKey = [...ORDERS_KEY, id, "payment"];
   return useMutation({
     mutationFn: async () => {
@@ -200,9 +199,11 @@ export function useConfirmPayment(id: string) {
       return data;
     },
     onSuccess: async () => {
-      // The Order is no longer payable: the preview would 409, so drop it instead of refetching.
-      queryClient.removeQueries({ queryKey: previewKey });
-      await after();
+      // The Order is no longer payable: refetching the (still mounted) preview would 409, so leave it alone.
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ORDERS_KEY, predicate: (q) => q.queryKey[2] !== "payment" }),
+        queryClient.invalidateQueries({ queryKey: CUSTOMERS_KEY }),
+      ]);
     },
     onError: () => queryClient.invalidateQueries({ queryKey: previewKey }),
   });
