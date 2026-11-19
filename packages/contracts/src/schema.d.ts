@@ -228,6 +228,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/me/ceiling": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Me Ceiling */
+        get: operations["me_ceiling_api_auth_me_ceiling_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/cash-closings": {
         parameters: {
             query?: never;
@@ -385,6 +402,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/gate/exits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Today Exits */
+        get: operations["list_today_exits_api_gate_exits_get"];
+        put?: never;
+        /** Record Exit */
+        post: operations["record_exit_api_gate_exits_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/gate/withdrawals/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lookup Withdrawal */
+        get: operations["lookup_withdrawal_api_gate_withdrawals__number__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -394,6 +446,91 @@ export interface paths {
         };
         /** Health */
         get: operations["health_api_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/order-increases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Increases */
+        get: operations["list_increases_api_order_increases_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/order-increases/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve Increase */
+        post: operations["approve_increase_api_order_increases__id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/order-increases/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Increase */
+        post: operations["cancel_increase_api_order_increases__id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/order-increases/{id}/confirm-payment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm Increase */
+        post: operations["confirm_increase_api_order_increases__id__confirm_payment_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/order-increases/{id}/payment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Increase Payment Preview */
+        get: operations["increase_payment_preview_api_order_increases__id__payment_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -454,6 +591,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orders/{order_id}/adjustments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Adjustments */
+        get: operations["list_adjustments_api_orders__order_id__adjustments_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/orders/{order_id}/approve": {
         parameters: {
             query?: never;
@@ -482,6 +636,23 @@ export interface paths {
         put?: never;
         /** Cancel Order */
         post: operations["cancel_order_api_orders__order_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orders/{order_id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close Early */
+        post: operations["close_early_api_orders__order_id__close_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -522,6 +693,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orders/{order_id}/increases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Request Increase */
+        post: operations["request_increase_api_orders__order_id__increases_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/orders/{order_id}/override": {
         parameters: {
             query?: never;
@@ -550,6 +738,41 @@ export interface paths {
         get: operations["payment_preview_api_orders__order_id__payment_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orders/{order_id}/reduce": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reduce Quantity */
+        post: operations["reduce_quantity_api_orders__order_id__reduce_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orders/{order_id}/withdrawals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Withdrawals */
+        get: operations["list_withdrawals_api_orders__order_id__withdrawals_get"];
+        put?: never;
+        /** Create Withdrawal */
+        post: operations["create_withdrawal_api_orders__order_id__withdrawals_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -626,6 +849,57 @@ export interface paths {
         patch: operations["update_product_api_products__product_id__patch"];
         trace?: never;
     };
+    "/api/withdrawals/{id}/adjustments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Adjustment */
+        post: operations["create_adjustment_api_withdrawals__id__adjustments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/withdrawals/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Withdrawal */
+        post: operations["cancel_withdrawal_api_withdrawals__id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/withdrawals/{id}/note": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Delivery Note */
+        get: operations["get_delivery_note_api_withdrawals__id__note_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -649,6 +923,57 @@ export interface components {
             entries: components["schemas"]["EntryOut"][];
             /** Next Before */
             next_before: number | null;
+        };
+        /** AdjustmentIn */
+        AdjustmentIn: {
+            /**
+             * Credit Amount
+             * @default 0.00
+             */
+            credit_amount: number | string;
+            /**
+             * Quantity Returned M3
+             * @default 0.00
+             */
+            quantity_returned_m3: number | string;
+            /** Reason */
+            reason: string;
+        };
+        /** AdjustmentOut */
+        AdjustmentOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Credit Amount */
+            credit_amount: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Manager Id
+             * Format: uuid
+             */
+            manager_id: string;
+            /** Manager Name */
+            manager_name: string;
+            /**
+             * Order Id
+             * Format: uuid
+             */
+            order_id: string;
+            /** Quantity Returned M3 */
+            quantity_returned_m3: string;
+            /** Reason */
+            reason: string;
+            /**
+             * Withdrawal Id
+             * Format: uuid
+             */
+            withdrawal_id: string;
         };
         /** AdmixtureIn */
         AdmixtureIn: {
@@ -740,6 +1065,11 @@ export interface components {
         };
         /** CancelIn */
         CancelIn: {
+            /** Reason */
+            reason: string;
+        };
+        /** CloseEarlyIn */
+        CloseEarlyIn: {
             /** Reason */
             reason: string;
         };
@@ -883,6 +1213,71 @@ export interface components {
             /** Rc */
             rc?: string | null;
         };
+        /** DeliveryNoteAdmixtureOut */
+        DeliveryNoteAdmixtureOut: {
+            /** Dosage */
+            dosage: string | null;
+            /** Name */
+            name: string;
+        };
+        /** DeliveryNoteCustomerOut */
+        DeliveryNoteCustomerOut: {
+            /** Display Name */
+            display_name: string;
+            /** Phone */
+            phone: string | null;
+        };
+        /** DeliveryNoteOut */
+        DeliveryNoteOut: {
+            admixture: components["schemas"]["DeliveryNoteAdmixtureOut"] | null;
+            /** Collected */
+            collected: boolean;
+            /** Company Name */
+            company_name: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By Name */
+            created_by_name: string;
+            customer: components["schemas"]["DeliveryNoteCustomerOut"] | null;
+            /** Destination */
+            destination: string;
+            /** Driver */
+            driver: string;
+            /** Exited At */
+            exited_at: string | null;
+            /** Internal Recipient */
+            internal_recipient: string | null;
+            /** Number */
+            number: string;
+            /** Order Number */
+            order_number: string;
+            plant: components["schemas"]["DeliveryNotePlantOut"];
+            product: components["schemas"]["DeliveryNoteProductOut"];
+            /** Quantity M3 */
+            quantity_m3: string;
+            status: components["schemas"]["WithdrawalStatus"];
+            /** Truck */
+            truck: string;
+            /** With Pump */
+            with_pump: boolean;
+        };
+        /** DeliveryNotePlantOut */
+        DeliveryNotePlantOut: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+        };
+        /** DeliveryNoteProductOut */
+        DeliveryNoteProductOut: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+        };
         /** DepositIn */
         DepositIn: {
             /** Amount */
@@ -975,10 +1370,43 @@ export interface components {
             /** Seq */
             seq: number;
         };
+        /** ExitOut */
+        ExitOut: {
+            /** Customer Name */
+            customer_name?: string | null;
+            /** Destination */
+            destination: string;
+            /** Driver */
+            driver: string;
+            /** Exited At */
+            exited_at?: string | null;
+            /** Exited By Name */
+            exited_by_name?: string | null;
+            /** Internal Recipient */
+            internal_recipient?: string | null;
+            /** Number */
+            number: string;
+            /** Order Number */
+            order_number: string;
+            /** Plant Code */
+            plant_code: string;
+            /** Product Code */
+            product_code: string;
+            /** Quantity M3 */
+            quantity_m3: string;
+            status: components["schemas"]["WithdrawalStatus"];
+            /** Truck */
+            truck: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** IncreaseIn */
+        IncreaseIn: {
+            /** Quantity M3 */
+            quantity_m3: number | string;
         };
         /** LoginIn */
         LoginIn: {
@@ -1001,6 +1429,13 @@ export interface components {
             role: components["schemas"]["Role"];
             /** Username */
             username: string;
+        };
+        /** MyCeilingOut */
+        MyCeilingOut: {
+            /** Credit Limit Max */
+            credit_limit_max?: string | null;
+            /** Discount Max Pct */
+            discount_max_pct?: string | null;
         };
         /** OrderAdmixtureOut */
         OrderAdmixtureOut: {
@@ -1049,6 +1484,42 @@ export interface components {
             /** With Pump */
             with_pump: boolean;
         };
+        /** OrderIncreaseOut */
+        OrderIncreaseOut: {
+            /** Amount Ttc */
+            amount_ttc?: string | null;
+            /** Customer Name */
+            customer_name?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Internal Recipient */
+            internal_recipient?: string | null;
+            /** New Quantity M3 */
+            new_quantity_m3: string;
+            /**
+             * Order Id
+             * Format: uuid
+             */
+            order_id: string;
+            /** Order Number */
+            order_number: string;
+            /** Plant Code */
+            plant_code: string;
+            /** Quantity M3 */
+            quantity_m3: string;
+            /**
+             * Requested At
+             * Format: date-time
+             */
+            requested_at: string;
+            /** Requested By Name */
+            requested_by_name: string;
+            /** Status */
+            status: string;
+        };
         /**
          * OrderKind
          * @enum {string}
@@ -1092,6 +1563,7 @@ export interface components {
             km: number;
             /** Number */
             number: string;
+            pending_increase?: components["schemas"]["PendingIncreaseOut"] | null;
             plant: components["schemas"]["OrderPlantOut"];
             prices: components["schemas"]["OrderPricesOut"] | null;
             product: components["schemas"]["OrderProductOut"];
@@ -1099,6 +1571,8 @@ export interface components {
             pump_travel_ht: string | null;
             /** Quantity M3 */
             quantity_m3: string;
+            /** Remaining M3 */
+            remaining_m3: string;
             status: components["schemas"]["OrderStatus"];
             /** Total Ht */
             total_ht: string | null;
@@ -1112,6 +1586,8 @@ export interface components {
             vat_rate: string | null;
             /** With Pump */
             with_pump: boolean;
+            /** Withdrawn M3 */
+            withdrawn_m3: string;
         };
         /** OrderPlantOut */
         OrderPlantOut: {
@@ -1221,6 +1697,27 @@ export interface components {
             total_ttc: string;
             /** Within Limit */
             within_limit: boolean;
+        };
+        /** PendingIncreaseOut */
+        PendingIncreaseOut: {
+            /** Amount Ttc */
+            amount_ttc?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** New Quantity M3 */
+            new_quantity_m3: string;
+            /** Quantity M3 */
+            quantity_m3: string;
+            /**
+             * Requested At
+             * Format: date-time
+             */
+            requested_at: string;
+            /** Requested By Name */
+            requested_by_name: string;
         };
         /** PlantAdminOut */
         PlantAdminOut: {
@@ -1431,6 +1928,13 @@ export interface components {
             /** Reference */
             reference: string | null;
         };
+        /** ReduceIn */
+        ReduceIn: {
+            /** New Quantity M3 */
+            new_quantity_m3: number | string;
+            /** Reason */
+            reason: string;
+        };
         /**
          * Role
          * @enum {string}
@@ -1450,6 +1954,11 @@ export interface components {
             /** Discount Max Pct */
             discount_max_pct: string | null;
             role: components["schemas"]["Role"];
+        };
+        /** ScanIn */
+        ScanIn: {
+            /** Number */
+            number: string;
         };
         /** UserCreateIn */
         UserCreateIn: {
@@ -1506,6 +2015,59 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /** WithdrawalIn */
+        WithdrawalIn: {
+            /** Driver */
+            driver: string;
+            /** Quantity M3 */
+            quantity_m3: number | string;
+            /** Truck */
+            truck: string;
+        };
+        /** WithdrawalOut */
+        WithdrawalOut: {
+            /** Cancel Reason */
+            cancel_reason: string | null;
+            /** Cancelled At */
+            cancelled_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By Name */
+            created_by_name: string;
+            /** Driver */
+            driver: string;
+            /** Exited At */
+            exited_at: string | null;
+            /** Exited By Name */
+            exited_by_name: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number: string;
+            /**
+             * Order Id
+             * Format: uuid
+             */
+            order_id: string;
+            /** Order Number */
+            order_number: string;
+            /** Quantity M3 */
+            quantity_m3: string;
+            status: components["schemas"]["WithdrawalStatus"];
+            /** Truck */
+            truck: string;
+        };
+        /**
+         * WithdrawalStatus
+         * @enum {string}
+         */
+        WithdrawalStatus: "created" | "exited" | "cancelled";
     };
     responses: never;
     parameters: never;
@@ -2039,6 +2601,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MeOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    me_ceiling_api_auth_me_ceiling_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyCeilingOut"];
                 };
             };
             /** @description Unauthorized */
@@ -2599,6 +3188,137 @@ export interface operations {
             };
         };
     };
+    list_today_exits_api_gate_exits_get: {
+        parameters: {
+            query?: {
+                day?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExitOut"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    record_exit_api_gate_exits_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScanIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExitOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    lookup_withdrawal_api_gate_withdrawals__number__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExitOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     health_api_health_get: {
         parameters: {
             query?: never;
@@ -2618,6 +3338,245 @@ export interface operations {
                         [key: string]: string;
                     };
                 };
+            };
+        };
+    };
+    list_increases_api_order_increases_get: {
+        parameters: {
+            query?: {
+                status?: string | null;
+                kind?: components["schemas"]["OrderKind"] | null;
+                order?: "asc" | "desc";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderIncreaseOut"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    approve_increase_api_order_increases__id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderIncreaseOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    cancel_increase_api_order_increases__id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderIncreaseOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    confirm_increase_api_order_increases__id__confirm_payment_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfirmationOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    increase_payment_preview_api_order_increases__id__payment_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentPreviewOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -2798,6 +3757,49 @@ export interface operations {
             };
         };
     };
+    list_adjustments_api_orders__order_id__adjustments_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdjustmentOut"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     approve_internal_api_orders__order_id__approve_post: {
         parameters: {
             query?: never;
@@ -2860,6 +3862,60 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CancelIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    close_early_api_orders__order_id__close_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloseEarlyIn"];
             };
         };
         responses: {
@@ -3006,6 +4062,60 @@ export interface operations {
             };
         };
     };
+    request_increase_api_orders__order_id__increases_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IncreaseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderIncreaseOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     grant_override_api_orders__order_id__override_post: {
         parameters: {
             query?: never;
@@ -3109,6 +4219,157 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    reduce_quantity_api_orders__order_id__reduce_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReduceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_withdrawals_api_orders__order_id__withdrawals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WithdrawalOut"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_withdrawal_api_orders__order_id__withdrawals_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithdrawalIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WithdrawalOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -3334,6 +4595,157 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ProductOut"];
                 };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_adjustment_api_withdrawals__id__adjustments_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdjustmentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdjustmentOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    cancel_withdrawal_api_withdrawals__id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WithdrawalOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_delivery_note_api_withdrawals__id__note_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryNoteOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Not Found */
             404: {

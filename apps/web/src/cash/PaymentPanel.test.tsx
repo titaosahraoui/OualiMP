@@ -187,3 +187,42 @@ it("the confirm modal shows a freshly fetched total, not the cached one", async 
   expect(calls).toBe(2);
   expect(counters.posts).toBe(0);
 });
+
+it("over-limit increase without override disables confirm", async () => {
+  mockMe(cashier);
+  server.use(
+    http.get("*/api/orders/o1", () =>
+      HttpResponse.json({
+        ...ORDER,
+        status: "open",
+        pending_increase: {
+          id: "inc1",
+          quantity_m3: "2.00",
+          new_quantity_m3: "12.00",
+          amount_ttc: "22840.00",
+          requested_by_name: "Karim Commercial",
+          requested_at: "2026-01-05T09:00:00Z",
+        },
+      }),
+    ),
+    http.get("*/api/order-increases/inc1/payment", () =>
+      HttpResponse.json({
+        order_id: "o1",
+        number: ORDER.number,
+        customer_id: "c1",
+        customer_name: "Sarl Batir",
+        total_ttc: "22840.00",
+        balance: "-190000.00",
+        credit_limit: "200000.00",
+        balance_after: "-212840.00",
+        within_limit: false,
+        override: null,
+      }),
+    ),
+  );
+  renderApp("/orders/o1");
+  expect(
+    await screen.findByText("Limite de crédit dépassée : un versement ou une dérogation du manager est nécessaire"),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Confirmer le paiement" })).toBeDisabled();
+});

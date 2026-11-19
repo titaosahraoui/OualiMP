@@ -31,6 +31,18 @@ export const server = setupServer(
   http.get("*/api/health", () => HttpResponse.json({ status: "ok" })),
   http.get("*/api/auth/me", () => HttpResponse.json({ detail: "not_authenticated" }, { status: 401 })),
   http.post("*/api/auth/logout", () => new HttpResponse(null, { status: 204 })),
+  http.get("*/api/orders/:id/withdrawals", () => HttpResponse.json([])),
+  http.get("*/api/gate/exits", () => HttpResponse.json([])),
+  http.get("*/api/order-increases", () => HttpResponse.json([])),
+  http.get("*/api/orders/:id/adjustments", () => HttpResponse.json([])),
+  http.get("*/api/auth/me/ceiling", () =>
+    HttpResponse.json({
+      discount_max_pct: null,
+      cash_order_max_amount: null,
+      credit_limit_max: null,
+      unallocated_deposit_max: null,
+    }),
+  ),
 );
 
 /** Make /api/auth/me return this user (i.e. a valid session). */

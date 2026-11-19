@@ -23,6 +23,19 @@ export function formatDateTime(iso: string): string {
   return `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}`;
 }
 
+const TIME_PARTS = new Intl.DateTimeFormat("fr-FR", {
+  timeZone: "Africa/Algiers",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+/** An instant as "HH:mm" in Algiers time. */
+export function formatTime(iso: string): string {
+  const p = Object.fromEntries(TIME_PARTS.formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
+  return `${p.hour}:${p.minute}`;
+}
+
 const DAY_FORMAT = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Algiers" });
 
 /** The Algiers calendar day of an instant, "YYYY-MM-DD". */

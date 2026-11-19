@@ -14,12 +14,15 @@ import {
   useChangeDiscount,
   useConfirmPayment,
   useGrantOverride,
+  useIncreasePaymentPreview,
   useOrder,
   usePaymentPreview,
   type Order,
 } from "./queries";
 import { QuoteCard } from "./QuoteCard";
 import { StatusBadge } from "./StatusBadge";
+import { WithdrawalsCard } from "./WithdrawalsCard";
+import { QuantityActions } from "./QuantityActions";
 
 function messageOf(error: unknown): string {
   return errorMessage(error instanceof ApiError ? error.code : "network");
@@ -94,7 +97,10 @@ function CancelModal({ order, onClose }: { order: Order; onClose: () => void }) 
 
 function OverrideModal({ order, onClose }: { order: Order; onClose: () => void }) {
   const { t } = useTranslation();
-  const preview = usePaymentPreview(order.id, true);
+  const isIncrease = !!order.pending_increase;
+  const orderPreview = usePaymentPreview(order.id, !isIncrease);
+  const increasePreview = useIncreasePaymentPreview(order.pending_increase?.id ?? "", isIncrease);
+  const preview = isIncrease ? increasePreview : orderPreview;
   const grant = useGrantOverride(order.id);
   const p = preview.data;
   return (
@@ -224,7 +230,7 @@ export function OrderPage() {
               {t("orders.changeDiscount")}
             </Button>
           )}
-          {awaiting && isManager && isSale && (
+          {isManager && isSale && (awaiting || !!order.pending_increase) && (
             <Button variant="light" onClick={() => setDialog("override")}>
               {t("orders.override")}
             </Button>
@@ -237,6 +243,7 @@ export function OrderPage() {
         </Group>
       </Group>
       <ErrorAlert error={approve.error} />
+      {!awaiting && <QuantityActions order={order} />}
       <Card withBorder>
         <Table withRowBorders={false}>
           <Table.Tbody>
@@ -289,6 +296,10 @@ export function OrderPage() {
           {t("payment.confirmed")}
         </Alert>
       )}
+      {!awaiting && isSale && !!order.pending_increase && (role === "cashier" || role === "admin") && (
+        <PaymentPanel order={order} increase={order.pending_increase} />
+      )}
+      {!awaiting && <WithdrawalsCard order={order} />}
       {awaiting && isSale && (role === "cashier" || role === "admin") && <PaymentPanel order={order} confirm={confirm} />}
       {dialog === "cancel" && <CancelModal order={order} onClose={() => setDialog(null)} />}
       {dialog === "discount" && <DiscountModal order={order} onClose={() => setDialog(null)} />}

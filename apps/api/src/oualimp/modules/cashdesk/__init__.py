@@ -10,9 +10,12 @@ from oualimp.modules.cashdesk.closings import (
 from oualimp.modules.cashdesk.confirmations import (
     ConfirmationResult,
     PaymentPreview,
+    confirm_increase,
     confirm_payment,
     grant_override,
+    increase_preview,
     payment_preview,
+    void_unused_override,
 )
 from oualimp.modules.cashdesk.deposits import (
     cancel_deposit,
@@ -55,14 +58,20 @@ __all__ = [
     "ReceiptOut",
     "cancel_deposit",
     "close_cash_desk",
+    "confirm_increase",
     "confirm_payment",
     "expected_cash",
     "get_deposit",
     "grant_override",
+    "increase_preview",
     "is_closed",
     "list_closings",
     "list_deposits",
     "payment_preview",
     "record_deposit",
     "router",
+    "void_unused_override",
 ]
+
+from oualimp.modules.concrete import register_close_hook
+register_close_hook(void_unused_override)

@@ -2,9 +2,10 @@ from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy.orm import Session
 
 from oualimp.db import get_db
+from oualimp.modules.identity.ceilings import get_role_ceiling
 from oualimp.modules.identity.deps import CurrentUser, get_current_user, get_settings_from_app
-from oualimp.modules.identity.models import User
-from oualimp.modules.identity.schemas import LoginIn, MeOut, PlantOut
+from oualimp.modules.identity.models import Role, User
+from oualimp.modules.identity.schemas import LoginIn, MeOut, MyCeilingOut, PlantOut
 from oualimp.modules.identity.service import authenticate
 from oualimp.modules.identity.sessions import ABSOLUTE_LIFETIME, COOKIE_NAME, open_session, revoke_session
 
@@ -50,3 +51,12 @@ def logout(request: Request, response: Response, db: Session = Depends(get_db)) 
 @router.get("/me", responses={401: {}})
 def me(current: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)) -> MeOut:
     return me_out(db.get(User, current.id))
+
+
+@router.get("/me/ceiling", responses={401: {}})
+def me_ceiling(current: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)) -> MyCeilingOut:
+    ceiling = get_role_ceiling(db, current.role)
+    return MyCeilingOut(
+        credit_limit_max=ceiling.credit_limit_max,
+        discount_max_pct=ceiling.discount_max_pct,
+    )

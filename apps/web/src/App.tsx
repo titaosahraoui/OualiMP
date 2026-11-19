@@ -24,11 +24,13 @@ import { LoginPage } from "./auth/LoginPage";
 import { RequireAuth } from "./auth/RequireAuth";
 import { CustomerPage } from "./customers/CustomerPage";
 import { CustomersPage } from "./customers/CustomersPage";
+import { GatePage } from "./gate/GatePage";
 import { HomePage } from "./home/HomePage";
 import { AppShell } from "./layout/AppShell";
 import { OrderForm } from "./orders/OrderForm";
 import { OrderPage } from "./orders/OrderPage";
 import { OrdersPage } from "./orders/OrdersPage";
+import { DeliveryNotePage } from "./withdrawals/DeliveryNotePage";
 
 function ComingSoon() {
   const { t } = useTranslation();
@@ -81,6 +83,22 @@ export function App() {
                     }
                   />
                 </Route>
+                <Route
+                  path="withdrawals/:id/note"
+                  element={
+                    <RequireAuth roles={["commercial_agent", "cashier", "manager", "gate_guard", "admin"]}>
+                      <DeliveryNotePage />
+                    </RequireAuth>
+                  }
+                />
+                <Route
+                  path="gate"
+                  element={
+                    <RequireAuth roles={["gate_guard", "admin"]}>
+                      <GatePage />
+                    </RequireAuth>
+                  }
+                />
                 <Route
                   path="cash"
                   element={

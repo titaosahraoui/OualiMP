@@ -59,3 +59,102 @@ it("shows an empty message", async () => {
   renderApp("/cash/orders");
   expect(await screen.findByText("Aucune commande à confirmer")).toBeInTheDocument();
 });
+
+it("cashier sees pending increases and confirms one", async () => {
+  mockMe(CASHIER);
+  let confirmed = false;
+  server.use(
+    http.get("*/api/orders", () => HttpResponse.json([])),
+    http.get("*/api/order-increases", () =>
+      HttpResponse.json([
+        {
+          id: "inc1",
+          order_id: "o1",
+          order_number: "CMD-P1-2026-000001",
+          plant_code: "P1",
+          customer_id: "c1",
+          customer_name: "Sarl Batir",
+          internal_recipient: null,
+          quantity_m3: "2.00",
+          new_quantity_m3: "12.00",
+          amount_ttc: "22840.00",
+          status: "pending",
+          requested_by_id: "u1",
+          requested_by_name: "Karim Commercial",
+          requested_at: "2026-01-05T09:00:00Z",
+          confirmed_by_id: null,
+          confirmed_by_name: null,
+          confirmed_at: null,
+        },
+      ]),
+    ),
+    http.get("*/api/orders/o1", () =>
+      HttpResponse.json({
+        ...order("o1", "CMD-P1-2026-000001", "2026-01-05T09:00:00Z"),
+        status: "open",
+        withdrawn_m3: "0.00",
+        remaining_m3: "10.00",
+        destination: "Chantier",
+        km: 10,
+        collected: false,
+        with_pump: false,
+        admixture: null,
+        discount_pct: "0.00",
+        unit_price_ht: "9000.00",
+        pump_travel_ht: "0.00",
+        total_ht: "90000.00",
+        vat: "17100.00",
+        vat_rate: "19.00",
+        total_ttc: "107100.00",
+        created_by_name: "Karim Commercial",
+        confirmed_at: "2026-01-05T09:10:00Z",
+        confirmed_by_name: "Ali Caissier",
+        cancel_reason: null,
+        pending_increase: {
+          id: "inc1",
+          quantity_m3: "2.00",
+          new_quantity_m3: "12.00",
+          amount_ttc: "22840.00",
+          requested_by_name: "Karim Commercial",
+          requested_at: "2026-01-05T09:00:00Z",
+        },
+      }),
+    ),
+    http.get("*/api/order-increases/inc1/payment", () =>
+      HttpResponse.json({
+        order_id: "o1",
+        number: "CMD-P1-2026-000001",
+        customer_id: "c1",
+        customer_name: "Sarl Batir",
+        total_ttc: "22840.00",
+        balance: "0.00",
+        credit_limit: "200000.00",
+        balance_after: "-22840.00",
+        within_limit: true,
+        override: null,
+      }),
+    ),
+    http.post("*/api/order-increases/inc1/confirm-payment", () => {
+      confirmed = true;
+      return HttpResponse.json({
+        order_id: "o1",
+        number: "CMD-P1-2026-000001",
+        status: "open",
+        total_ttc: "22840.00",
+        balance_after: "-22840.00",
+        override_used: false,
+      });
+    }),
+  );
+
+  const { user } = renderApp("/cash/orders");
+  const link = await screen.findByRole("link", { name: "CMD-P1-2026-000001" });
+  await user.click(link);
+
+  expect(await screen.findByText("Paiement de l'augmentation")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Confirmer le paiement" }));
+  const dialog = await screen.findByRole("dialog");
+  await user.click(within(dialog).getByRole("button", { name: "Confirmer le paiement" }));
+  expect(await screen.findByText("Paiement confirmé")).toBeInTheDocument();
+  expect(confirmed).toBe(true);
+});

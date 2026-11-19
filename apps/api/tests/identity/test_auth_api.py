@@ -32,6 +32,15 @@ def test_session_cookie_is_secure_in_production(db):
         assert "Secure" in login(c, "admin").headers["set-cookie"]
 
 
+def test_me_ceiling(agent_client, admin_client, db):
+    from concrete.helpers import set_discount_ceiling
+    set_discount_ceiling(db, Role.COMMERCIAL_AGENT, "5.00")
+    ceil = agent_client.get("/api/auth/me/ceiling").json()
+    assert ceil["discount_max_pct"] == "5.00"
+    admin_ceil = admin_client.get("/api/auth/me/ceiling").json()
+    assert admin_ceil == {"credit_limit_max": None, "discount_max_pct": None}
+
+
 def test_wrong_password_and_unknown_user_look_the_same(client, db):
     make_user(db)
     a = login(client, "admin", "nope-nope")

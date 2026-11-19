@@ -8,7 +8,15 @@ import { CustomerPicker } from "../customers/CustomerPicker";
 import { formatDzd, looksLikeGroupedThousands } from "../format";
 import { parseDiscount, parseKm, parseQuantity } from "./parse";
 import { QuoteCard } from "./QuoteCard";
-import { useCreateOrder, useCurrentPriceList, useMyPlants, useQuote, type OrderBody, type OrderKind } from "./queries";
+import {
+  useCreateOrder,
+  useCurrentPriceList,
+  useMyCeiling,
+  useMyPlants,
+  useQuote,
+  type OrderBody,
+  type OrderKind,
+} from "./queries";
 
 const NONE = "";
 
@@ -36,6 +44,8 @@ export function OrderForm() {
   const [discount, setDiscount] = useState("");
 
   const plantId = chosenPlant ?? (plants.length === 1 ? plants[0].id : null);
+  const ceilingQuery = useMyCeiling();
+  const ceiling = ceilingQuery.data;
   const priceList = useCurrentPriceList(plantId);
   const products = priceList.data?.products ?? [];
   const admixtures = priceList.data?.admixtures ?? [];
@@ -164,6 +174,7 @@ export function OrderForm() {
             label={t("orders.discount")}
             inputMode="decimal"
             value={discount}
+            description={ceiling?.discount_max_pct ? t("orders.discountCeiling", { max: ceiling.discount_max_pct }) : undefined}
             error={discountValue === null ? t("orders.discountInvalid") : undefined}
             onChange={(e) => setDiscount(e.currentTarget.value)}
           />

@@ -33,10 +33,12 @@ from oualimp.money import to_str
 deposits_router = APIRouter(prefix="/deposits", tags=["cashdesk"])
 closings_router = APIRouter(prefix="/cash-closings", tags=["cashdesk"])
 orders_router = APIRouter(prefix="/orders", tags=["cashdesk"])
+increases_router = APIRouter(prefix="/order-increases", tags=["cashdesk"])
 router = APIRouter()
 router.include_router(deposits_router)
 router.include_router(closings_router)
 router.include_router(orders_router)
+router.include_router(increases_router)
 
 STATUS = {
     "customer_not_found": 404,
@@ -49,6 +51,9 @@ STATUS = {
     "order_not_awaiting_confirmation": 409,
     "override_exists": 409,
     "credit_limit_exceeded": 409,
+    "increase_not_found": 404,
+    "increase_not_pending": 409,
+    "not_sale": 422,
 }
 
 CASHIER = Depends(require_roles(Role.CASHIER))
@@ -185,12 +190,7 @@ def override_out(o: Override) -> OverrideOut:
     return OverrideOut.model_validate(o, from_attributes=True)
 
 
-@orders_router.get("/{order_id}/payment", responses={403: {}, 404: {}, 409: {}})
-def payment_preview(order_id: uuid.UUID, db: Session = Depends(get_db), me: CurrentUser = DESK) -> PaymentPreviewOut:
-    try:
-        p = confirmations.payment_preview(db, order_id, me)
-    except (CashdeskError, ConcreteError) as e:
-        raise http_error(e) from None
+def payment_preview_out(p: confirmations.PaymentPreview) -> PaymentPreviewOut:
     return PaymentPreviewOut(
         order_id=p.order_id,
         number=p.number,
@@ -203,6 +203,15 @@ def payment_preview(order_id: uuid.UUID, db: Session = Depends(get_db), me: Curr
         within_limit=p.within_limit,
         override=None if p.override is None else override_out(p.override),
     )
+
+
+@orders_router.get("/{order_id}/payment", responses={403: {}, 404: {}, 409: {}})
+def payment_preview(order_id: uuid.UUID, db: Session = Depends(get_db), me: CurrentUser = DESK) -> PaymentPreviewOut:
+    try:
+        p = confirmations.payment_preview(db, order_id, me)
+    except (CashdeskError, ConcreteError) as e:
+        raise http_error(e) from None
+    return payment_preview_out(p)
 
 
 @orders_router.post("/{order_id}/confirm-payment", responses={403: {}, 404: {}, 409: {}, 422: {}})
@@ -235,3 +244,36 @@ def grant_override(
     out = override_out(override)
     db.commit()
     return out
+
+
+@increases_router.get("/{id}/payment", responses={403: {}, 404: {}, 409: {}, 422: {}})
+def increase_payment_preview(
+    id: uuid.UUID, db: Session = Depends(get_db), me: CurrentUser = DESK
+) -> PaymentPreviewOut:
+    try:
+        p = confirmations.increase_preview(db, id, me)
+    except (CashdeskError, ConcreteError) as e:
+        raise http_error(e) from None
+    return payment_preview_out(p)
+
+
+@increases_router.post("/{id}/confirm-payment", responses={403: {}, 404: {}, 409: {}, 422: {}})
+def confirm_increase(
+    id: uuid.UUID, db: Session = Depends(get_db), me: CurrentUser = CASHIER
+) -> ConfirmationOut:
+    try:
+        result = confirmations.confirm_increase(db, id, me)
+    except (CashdeskError, ConcreteError) as e:
+        raise http_error(e) from None
+    o = result.order
+    out = ConfirmationOut(
+        order_id=o.id,
+        number=o.number,
+        status=o.status,
+        total_ttc=result.amount_ttc,
+        balance_after=result.balance_after,
+        override_used=result.override_used,
+    )
+    db.commit()
+    return out
+

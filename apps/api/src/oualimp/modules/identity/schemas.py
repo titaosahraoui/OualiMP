@@ -88,6 +88,11 @@ class RoleCeilingIn(BaseModel):
     discount_max_pct: Percent
 
 
+class MyCeilingOut(BaseModel):
+    credit_limit_max: Money | None = None
+    discount_max_pct: Percent | None = None
+
+
 class MeOut(BaseModel):
     id: uuid.UUID
     username: str

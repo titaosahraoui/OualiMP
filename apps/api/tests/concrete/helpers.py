@@ -94,3 +94,15 @@ def client_for_plant(db: Session, plant, username: str, role: Role = Role.COMMER
     c = make_test_client(db)
     assert login(c, username).status_code == 200
     return c
+
+
+def confirmed_order(client_agent, cashier_client, db: Session, customer, **kw) -> dict:
+    o = make_order(client_agent, db, customer, **kw)
+    total = o["total_ttc"]
+    r_dep = cashier_client.post(
+        "/api/deposits", json={"customer_id": str(customer.id), "method": "cash", "amount": total}
+    )
+    assert r_dep.status_code == 201, r_dep.text
+    r_conf = cashier_client.post(f"/api/orders/{o['id']}/confirm-payment")
+    assert r_conf.status_code == 200, r_conf.text
+    return client_agent.get(f"/api/orders/{o['id']}").json()

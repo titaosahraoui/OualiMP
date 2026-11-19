@@ -49,11 +49,14 @@ Operator commands (inside the API container): `docker compose -f infrastructure/
 
 `sh infrastructure/docker/walk-plan3.sh` walks pricing, order taking, the discount ceiling, credit check, Override and Payment Confirmation (see its header; throwaway stack only).
 
+`sh infrastructure/docker/walk-plan4.sh` walks withdrawals, Delivery Notes, barcode gate scan exit, duplicate scan detection, quantity increases, cashier confirmation, early close with account credit, and adjustments.
+
 ## Pages by role
 
 - **Admin:** Catalogue (products, admixtures), Tarifs (per-Plant Price Lists, immutable and dated), Plafonds (role ceilings), Plants, Users, Audit.
-- **Commercial agent:** Clients, Commandes (list and details), Nouvelle commande (live quote; cancel an unconfirmed Order).
-- **Manager:** the agent pages plus manager actions on an Order: raise the discount, approve an Internal Order, grant an Override.
-- **Cashier:** Versements, Clôtures, Commandes à confirmer (credit check, Payment Confirmation).
+- **Commercial agent:** Clients, Commandes (list and details), Nouvelle commande (live quote; cancel an unconfirmed Order), Bons de livraison (creation, print A5 with Code128 barcode, cancellation), quantity increase request.
+- **Manager:** the agent pages plus manager actions on an Order: raise the discount, approve an Internal Order, grant an Override, approve internal order increase, reduce quantity, close order early, record adjustment on exited delivery note.
+- **Cashier:** Versements, Clôtures, Commandes à confirmer (credit check, Payment Confirmation), Augmentations à confirmer (confirm quantity increase payment).
+- **Gate guard:** Sortie (scan delivery notes, exit registration, duplicate exit detection).
 
 With `OUALIMP_DOMAIN=localhost`, Caddy uses its own local certificate authority (browsers will warn unless you trust it); with a real domain pointing at the server, it obtains a Let's Encrypt certificate automatically. Ports 80 and 443 must be open.

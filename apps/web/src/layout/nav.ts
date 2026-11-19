@@ -6,6 +6,7 @@ export type NavItem = { to: string; label: string };
 const CLIENTS: NavItem = { to: "/customers", label: "nav.customers" };
 const ORDERS: NavItem = { to: "/orders", label: "nav.orders" };
 const NEW_ORDER: NavItem = { to: "/orders/new", label: "nav.newOrder" };
+const GATE: NavItem = { to: "/gate", label: "nav.gate" };
 const CASH_DESK: NavItem[] = [
   { to: "/cash/deposits/new", label: "nav.cashDesk" },
   { to: "/cash/orders", label: "nav.confirmations" },
@@ -38,8 +39,10 @@ export function navFor(role: Role): NavItem[] {
       return CASH_DESK;
     case "manager":
       return MANAGER;
+    case "gate_guard":
+      return [GATE];
     case "admin":
-      return [ORDERS, NEW_ORDER, ...CASH_DESK, { to: "/cash/closings", label: "nav.closings" }, ...ADMIN_ONLY];
+      return [ORDERS, NEW_ORDER, ...CASH_DESK, { to: "/cash/closings", label: "nav.closings" }, GATE, ...ADMIN_ONLY];
     default:
       return [];
   }

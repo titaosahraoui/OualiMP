@@ -119,9 +119,14 @@ concrete_order(id, number CMD-<PLANT>-YYYY-NNNNNN, plant_id, customer_id | inter
       discount_pct, vat_rate, total_ht, vat, total_ttc   (all null for an Internal Order),
       status, created_by, confirmed_by, confirmed_at, cancelled_by, cancel_reason, closed_at)
       status ∈ awaiting_confirmation | open | in_progress | completed | closed_early
-withdrawal(id, number BL-<PLANT>-YYYY-NNNNNN, order_id, quantity_m3, truck, driver,
-      status[created|exited|cancelled], created_by, exited_at, exited_by)
-adjustment(id, order_id, withdrawal_id?, quantity_delta_m3, amount, reason, manager_id)
+withdrawal(id, number BL-<PLANT>-YYYY-NNNNNN, order_id, plant_id, quantity_m3, truck, driver,
+      status[created|exited|cancelled], created_by_id, created_by_name, created_at,
+      exited_at, exited_by_id, exited_by_name, cancelled_at, cancelled_by_id, cancelled_by_name, cancel_reason)
+order_increase(id, order_id, quantity_m3, new_quantity_m3, amount_ttc,
+      status[pending|confirmed|cancelled], requested_by_id, requested_by_name, requested_at,
+      confirmed_by_id, confirmed_by_name, confirmed_at)
+adjustment(id, order_id, withdrawal_id?, quantity_returned_m3, credit_amount, reason,
+      manager_id, manager_name, created_at)
 override(id, order_id, customer_id, approved_by, reason, balance_at_grant, created_at, used_at, debt_after)
       at most one unused per Order; consumed by the Order's next Payment Confirmation
 ```
@@ -140,7 +145,9 @@ override(id, order_id, customer_id, approved_by, reason, balance_at_grant, creat
 - Deposits credit the Customer Account; entries are immutable; corrections are reversals.
 - Payment Confirmation (Cashier) debits the Order's `total_ttc`. Allowed if `balance_after ≥ −credit_limit`; otherwise needs a Manager/Admin Override.
 - **Override at Payment Confirmation:** an Override is granted by a Manager/Admin for one Order awaiting confirmation, with a reason, and lets that Payment Confirmation take the Customer beyond their Credit Limit. The next Payment Confirmation of the Order consumes it (recording `debt_after`) whether or not it was needed, so it never outlives that confirmation. Confirmation charges the stored `total_ttc`, never a recomputation.
-- Quantity increase → new Payment Confirmation for the delta. Reduction / early close → `order_credit` for the unwithdrawn value.
+- **Quantity changes:**
+  - Increase from $Q$ to $Q + \Delta Q$: additional charge is `quote(Q + \Delta Q) - quote(Q)` evaluated using the order's copied prices and discount. Because pump travel is already charged once on the order, the increase amount equals `round(round(unit_price_ht * \Delta Q * (1 - discount_pct)) * 1.19)`. Requires cashier confirmation (or manager approval for internal orders).
+  - Reduction or early close to $Q_{new}$: credits the customer account with `quote(Q_{old}) - quote(Q_{new})` where $Q_{new}$ is the withdrawn volume (early close) or the reduced volume (reduction). Posts an `order_credit` entry.
 - Credit Limit set per Customer by Agent / Manager / Admin within `role_ceiling.credit_limit_max` (Admin unlimited).
 - Only `cash` deposits count in the Cash Closing.
 
@@ -153,13 +160,14 @@ Agent: create Order ──▶ Cashier: Deposit? + Payment Confirmation ──▶
 - Internal Orders (e.g. Sarl Ouali): no price, no account; Manager approval replaces Payment Confirmation.
 - A Withdrawal never touches money. Second scan of the same BL is refused ("already exited at hh:mm").
 - Cancelled Withdrawal returns quantity; its number stays, marked cancelled.
-- Problems after exit → Manager Adjustment (quantity and/or credit) with mandatory reason.
+- Problems after exit → Manager Adjustment (quantity returned and/or credit amount) with mandatory reason.
+- Paper Delivery Note fallback is covered in Plan 5 (Dashboard, import, ops).
 
 **Documents:** A5 PDF printed from the browser; BL carries a Code128 barcode of its number. Numbers are gapless: `RC-YYYY-NNNNNN` (company-wide), `BL-<PLANT>-YYYY-NNNNNN` (per Plant).
 
 ## 7. Cross-cutting
 
-- **Lock order** (to avoid deadlocks, always acquired in this order): Cashier (`lock_cashier`) → Order row (`lock_order`) → Customer account (`lock_account`) → document number counter (`next_number`) → audit. Never lock an Order after an account.
+- **Lock order** (to avoid deadlocks, always acquired in this order): Cashier (`lock_cashier`) → Order row (`lock_order`) → Withdrawal row → Customer account (`lock_account`) → document number counter (`next_number`) → audit. Never lock an Order after an account.
 - **Audit:** Overrides, Credit Limit changes, discounts beyond ceiling, Adjustments, cancellations, user/role changes.
 - **Errors:** API returns `{"detail": "<snake_case_code>"}`; French text lives only in the web i18n files.
 - **Time:** stored UTC (`timestamptz`), displayed in `Africa/Algiers`. Money: `numeric(14,2)` DZD.

@@ -5,7 +5,14 @@ import { Link } from "react-router-dom";
 
 import { ApiError, errorMessage } from "../api/errors";
 import { formatDzd } from "../format";
-import { usePaymentPreview, type ConfirmPayment, type Order } from "../orders/queries";
+import {
+  useConfirmIncrease,
+  useIncreasePaymentPreview,
+  usePaymentPreview,
+  type ConfirmPayment,
+  type Order,
+  type PendingIncrease,
+} from "../orders/queries";
 
 function messageOf(error: unknown): string {
   return errorMessage(error instanceof ApiError ? error.code : "network");
@@ -22,18 +29,40 @@ function Line({ label, value, color, bold }: { label: string; value: string; col
   );
 }
 
-/** The Cashier's credit check and Payment Confirmation for a sale Order awaiting confirmation. */
-/** `confirm` is owned by the page: the panel unmounts as soon as the Order is no longer awaiting confirmation. */
-export function PaymentPanel({ order, confirm }: { order: Order; confirm: ConfirmPayment }) {
+/** The Cashier's credit check and Payment Confirmation for an Order or Order Increase. */
+export function PaymentPanel({
+  order,
+  confirm,
+  increase,
+  onConfirmed,
+}: {
+  order: Order;
+  confirm?: ConfirmPayment;
+  increase?: PendingIncrease | null;
+  onConfirmed?: () => void;
+}) {
   const { t } = useTranslation();
-  const preview = usePaymentPreview(order.id, true);
   const [asking, setAsking] = useState(false);
+
+  const isIncrease = !!increase;
+  const orderPreview = usePaymentPreview(order.id, !isIncrease);
+  const increasePreview = useIncreasePaymentPreview(increase?.id ?? "", isIncrease);
+  const preview = isIncrease ? increasePreview : orderPreview;
+
+  const defaultIncreaseConfirm = useConfirmIncrease(increase?.id ?? "");
+  const confirmMutation = isIncrease ? defaultIncreaseConfirm : confirm!;
+
   const p = preview.data;
   const allowed = !!p && (p.within_limit || p.override !== null);
 
   return (
     <>
-      <Title order={4}>{t("payment.title")}</Title>
+      <Title order={4}>{isIncrease ? t("payment.increaseTitle") : t("payment.title")}</Title>
+      {confirmMutation.isSuccess && (
+        <Alert color="green" role="status">
+          {t("payment.confirmed")}
+        </Alert>
+      )}
       <Card withBorder>
         <Stack gap="xs">
           {preview.isError && (
@@ -41,9 +70,9 @@ export function PaymentPanel({ order, confirm }: { order: Order; confirm: Confir
               {messageOf(preview.error)}
             </Alert>
           )}
-          {!asking && confirm.isError && (
+          {!asking && confirmMutation.error && (
             <Alert color="red" role="alert">
-              {messageOf(confirm.error)}
+              {messageOf(confirmMutation.error)}
             </Alert>
           )}
           {p && (
@@ -71,10 +100,13 @@ export function PaymentPanel({ order, confirm }: { order: Order; confirm: Confir
                 </Alert>
               )}
               <Group justify="flex-end">
-                <Button disabled={!allowed} onClick={() => {
+                <Button
+                  disabled={!allowed}
+                  onClick={() => {
                     setAsking(true);
-                    void preview.refetch(); // the Manager may have changed the discount since the preview was cached
-                  }}>
+                    void preview.refetch();
+                  }}
+                >
                   {t("payment.confirm")}
                 </Button>
               </Group>
@@ -86,13 +118,17 @@ export function PaymentPanel({ order, confirm }: { order: Order; confirm: Confir
         <Modal
           opened
           onClose={() => setAsking(false)}
-          title={t("payment.confirmTitle", { number: order.number })}
+          title={
+            isIncrease
+              ? t("payment.confirmIncreaseTitle", { number: order.number })
+              : t("payment.confirmTitle", { number: order.number })
+          }
           closeButtonProps={{ "aria-label": t("common.close") }}
         >
           <Stack>
-            {confirm.isError && (
+            {confirmMutation.error && (
               <Alert color="red" role="alert">
-                {messageOf(confirm.error)}
+                {messageOf(confirmMutation.error)}
               </Alert>
             )}
             <Text>{t("payment.confirmQuestion", { amount: formatDzd(p.total_ttc), customer: p.customer_name })}</Text>
@@ -101,9 +137,17 @@ export function PaymentPanel({ order, confirm }: { order: Order; confirm: Confir
                 {t("orders.back")}
               </Button>
               <Button
-                loading={confirm.isPending}
+                loading={confirmMutation.isPending}
                 disabled={preview.isFetching}
-                onClick={() => confirm.mutate(undefined, { onSuccess: () => setAsking(false), onError: () => setAsking(false) })}
+                onClick={() =>
+                  confirmMutation.mutate(undefined, {
+                    onSuccess: () => {
+                      setAsking(false);
+                      onConfirmed?.();
+                    },
+                    onError: () => setAsking(false),
+                  })
+                }
               >
                 {t("payment.confirm")}
               </Button>

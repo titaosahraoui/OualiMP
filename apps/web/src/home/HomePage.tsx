@@ -1,6 +1,7 @@
 import { Badge, Stack, Text } from "@mantine/core";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { Navigate } from "react-router-dom";
 
 import { api } from "../api/client";
 import { useAuth } from "../auth/AuthProvider";
@@ -21,6 +22,10 @@ export function HomePage() {
   const { t } = useTranslation();
   const { user } = useAuth();
   const health = useApiHealth();
+
+  if (user?.role === "gate_guard") {
+    return <Navigate to="/gate" replace />;
+  }
 
   const status = health.isPending ? "checking" : health.isSuccess ? "online" : "unreachable";
   const color = { checking: "gray", online: "green", unreachable: "red" }[status];

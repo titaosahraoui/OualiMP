@@ -105,11 +105,12 @@ it("a cashier sees the cash desk menu, not the admin menu", async () => {
   expect(screen.queryByRole("link", { name: "Utilisateurs" })).toBeNull();
 });
 
-it("a gate guard sees Bienvenue and no menu at all", async () => {
+it("a gate guard sees Sortie menu and lands on /gate", async () => {
   mockMe(GUARD);
+  server.use(http.get("*/api/gate/exits/today", () => HttpResponse.json([])));
   renderApp("/");
-  expect(await screen.findByText("Bienvenue, Omar Porte")).toBeInTheDocument();
-  expect(screen.queryByRole("link")).toBeNull();
+  expect(await screen.findByRole("link", { name: "Sortie" })).toBeInTheDocument();
+  expect(await screen.findByText("Sortie usine")).toBeInTheDocument();
 });
 
 it("a commercial agent sees Commandes, Nouvelle commande and Clients; a manager adds Versements, Clôtures and Commandes", async () => {
