@@ -1,0 +1,22 @@
+/* Scan result banner: high contrast in both colour schemes (read from a truck cab). */
+.gate-banner {
+  background: var(--gate-bg);
+  color: var(--gate-fg-light);
+  border-left: 8px solid var(--gate-edge);
+}
+[data-mantine-color-scheme="dark"] .gate-banner {
+  color: var(--gate-fg-dark);
+}
+
+.gate-banner[data-color="green"] {
+  --gate-bg: var(--mantine-color-green-light);
+  --gate-fg-light: var(--mantine-color-green-9);
+  --gate-fg-dark: var(--mantine-color-green-light-color);
+  --gate-edge: var(--mantine-color-green-filled);
+}
+.gate-banner[data-color="red"] {
+  --gate-bg: var(--mantine-color-red-light);
+  --gate-fg-light: var(--mantine-color-red-9);
+  --gate-fg-dark: var(--mantine-color-red-light-color);
+  --gate-edge: var(--mantine-color-red-filled);
+}

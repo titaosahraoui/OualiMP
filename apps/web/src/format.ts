@@ -52,6 +52,11 @@ export function formatPct(value: string | number): string {
   return `${PCT.format(Number(value))} %`;
 }
 
+/** A volume as "12,50 m³" (French decimals). */
+export function formatM3(value: string | number): string {
+  return `${PCT.format(Number(value))} m³`;
+}
+
 /**
  * Reads a non-negative amount the way people type it here — spaces for thousands, comma (or dot)
  * for decimals: "150 000", "1 000,50", "10.5" — and returns a plain decimal string ("1000.50").

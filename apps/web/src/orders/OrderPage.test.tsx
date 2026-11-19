@@ -3,7 +3,7 @@ import { http, HttpResponse } from "msw";
 
 import { money } from "../test/money";
 import { renderApp } from "../test/render";
-import { AGENT, MANAGER, mockMe, server } from "../test/server";
+import { AGENT, CASHIER, MANAGER, mockMe, server } from "../test/server";
 
 const P1 = { id: "pl1", code: "P1", name: "Centrale 1" };
 
@@ -98,6 +98,16 @@ it("shows the stored prices and a French status", async () => {
   expect(screen.getByText(money("142612.58"))).toBeInTheDocument();
   expect(screen.getByText(money("22770.08"))).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Modifier la remise" })).toBeNull();
+});
+
+it("a Cashier sees the Payment Confirmation above the Order details", async () => {
+  mockMe({ ...CASHIER, plants: [P1] });
+  mockOrder(BASE);
+  server.use(http.get("*/api/orders/o1/payment", () => HttpResponse.json(PREVIEW)));
+  renderApp("/orders/o1");
+  const payment = await screen.findByRole("heading", { name: "Confirmation du paiement" });
+  const details = screen.getByRole("heading", { name: "Détails de la commande" });
+  expect(payment.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
 it("no actions once the order is open", async () => {

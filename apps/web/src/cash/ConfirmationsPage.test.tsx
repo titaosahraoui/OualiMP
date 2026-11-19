@@ -45,6 +45,26 @@ it("confirmations list asks the API for awaiting sale orders, oldest first", asy
   expect(screen.queryByText(/premières commandes/)).toBeNull();
 });
 
+it("shows how many Orders are waiting and their total, and a row click opens the Order", async () => {
+  mockMe(CASHIER);
+  server.use(
+    http.get("*/api/orders", () =>
+      HttpResponse.json([
+        order("o1", "CMD-P1-2026-000001", "2026-01-05T09:00:00Z"),
+        order("o2", "CMD-P1-2026-000002", "2026-01-06T09:00:00Z"),
+      ]),
+    ),
+    http.get("*/api/orders/o2", () => new HttpResponse(null, { status: 500 })),
+  );
+  const { user } = renderApp("/cash/orders");
+  const count = await screen.findByRole("group", { name: "Commandes à confirmer" });
+  expect(within(count).getByText("2")).toBeInTheDocument();
+  const total = screen.getByRole("group", { name: "Montant en attente" });
+  expect(within(total).getByText(money("285225.16"))).toBeInTheDocument();
+  await user.click(screen.getAllByRole("cell", { name: "Sarl Batir" })[1]);
+  expect(window.location.pathname).toBe("/orders/o2");
+});
+
 it("warns when the list is cut at the limit", async () => {
   mockMe(CASHIER);
   const many = Array.from({ length: 200 }, (_, i) => order(`o${i}`, `CMD-P1-2026-${String(i + 1).padStart(6, "0")}`, "2026-01-05T09:00:00Z"));

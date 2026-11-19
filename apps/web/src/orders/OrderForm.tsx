@@ -1,9 +1,25 @@
-import { Alert, Button, SegmentedControl, Select, Stack, Switch, Text, TextInput, Title } from "@mantine/core";
-import { useState, type FormEvent } from "react";
+import {
+  Alert,
+  Button,
+  Card,
+  Grid,
+  Group,
+  SegmentedControl,
+  Select,
+  SimpleGrid,
+  Stack,
+  Switch,
+  Text,
+  TextInput,
+  Title,
+} from "@mantine/core";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 
 import { ApiError, errorMessage } from "../api/errors";
+import { toCents } from "../cash/cents";
+import { CustomerAccountSummary } from "../customers/CustomerAccountSummary";
 import { CustomerPicker } from "../customers/CustomerPicker";
 import { formatDzd, looksLikeGroupedThousands } from "../format";
 import { parseDiscount, parseKm, parseQuantity } from "./parse";
@@ -17,12 +33,32 @@ import {
   type OrderBody,
   type OrderKind,
 } from "./queries";
+import "./orderForm.css";
 
 const NONE = "";
 
 function codeOf(error: unknown): string | null {
   if (!error) return null;
   return error instanceof ApiError ? error.code : "network";
+}
+
+/** The API's total against the account's available credit: a hint only, the Payment Confirmation decides. */
+function overCredit(totalTtc: string | null, available: string): boolean {
+  if (totalTtc === null) return false;
+  const total = toCents(totalTtc);
+  const room = toCents(available);
+  return total !== null && room !== null && total > room;
+}
+
+function FormSection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <Card>
+      <Stack gap="sm">
+        <Text fw={600}>{title}</Text>
+        {children}
+      </Stack>
+    </Card>
+  );
 }
 
 export function OrderForm() {
@@ -60,7 +96,7 @@ export function OrderForm() {
   const quantityError = !quantity.trim() || quantityValue
     ? undefined
     : looksLikeGroupedThousands(quantity)
-      ?t("orders.quantityAmbiguous")
+      ? t("orders.quantityAmbiguous")
       : t("orders.quantityInvalid");
 
   // Only the fields that belong to the chosen type are sent.
@@ -84,6 +120,8 @@ export function OrderForm() {
   const quote = useQuote(kind === "sale" ? body : null);
   const create = useCreateOrder();
   const code = codeOf(create.error) ?? (kind === "sale" ? codeOf(quote.error) : null);
+  const shownQuote = kind === "sale" && body !== null ? (quote.data ?? null) : null;
+  const quoteLoading = body !== null && (quote.isSettling || quote.isFetching || quote.isPlaceholderData);
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -93,102 +131,137 @@ export function OrderForm() {
 
   return (
     <form onSubmit={onSubmit}>
-      <Stack maw={560}>
+      <Stack>
         <Title order={2}>{t("orders.newTitle")}</Title>
         {code && (
           <Alert color="red" role="alert">
             {errorMessage(code)}
           </Alert>
         )}
-        <Select
-          label={t("orders.plant")}
-          allowDeselect={false}
-          value={plantId}
-          data={plants.map((p) => ({ value: p.id, label: `${p.code} — ${p.name}` }))}
-          onChange={(v) => {
-            setChosenPlant(v);
-            setProductId(null);
-            setAdmixtureId(null);
-          }}
-        />
-        <div>
-          <Text size="sm" fw={500} mb={4}>
-            {t("orders.kind")}
-          </Text>
-          <SegmentedControl
-            fullWidth
-            value={kind}
-            onChange={(v) => setKind(v as OrderKind)}
-            data={(["sale", "internal"] as const).map((k) => ({ value: k, label: t(`orderKinds.${k}`) }))}
-          />
-        </div>
-        {kind === "sale" ? (
-          <CustomerPicker label={t("orders.customer")} value={customerId} onChange={(id) => setCustomerId(id)} />
-        ) : (
-          <TextInput label={t("orders.recipient")} value={recipient} onChange={(e) => setRecipient(e.currentTarget.value)} />
-        )}
-        <TextInput label={t("orders.destination")} value={destination} onChange={(e) => setDestination(e.currentTarget.value)} />
-        {priceList.isSuccess && priceList.data === null && (
-          <Alert color="orange" role="alert">
-            {t("orders.noPriceList")}
-          </Alert>
-        )}
-        <Select
-          label={t("orders.product")}
-          value={productId}
-          disabled={products.length === 0}
-          data={products.map((p) => ({ value: p.product_id, label: `${p.code} — ${formatDzd(p.amount)}` }))}
-          onChange={setProductId}
-        />
-        <Select
-          label={t("orders.admixture")}
-          value={admixtureId ?? NONE}
-          disabled={products.length === 0}
-          allowDeselect={false}
-          data={[
-            { value: NONE, label: t("orders.noAdmixture") },
-            ...admixtures.map((a) => ({ value: a.admixture_id, label: `${a.name} — ${formatDzd(a.amount)}` })),
-          ]}
-          onChange={(v) => setAdmixtureId(v === NONE ? null : v)}
-        />
-        <Switch label={t("orders.collected")} checked={collected} onChange={(e) => setCollected(e.currentTarget.checked)} />
-        <Switch label={t("orders.pump")} checked={withPump} onChange={(e) => setWithPump(e.currentTarget.checked)} />
-        {kmShown && (
-          <TextInput
-            label={t("orders.km")}
-            inputMode="numeric"
-            value={km}
-            error={km.trim() && kmValue === null ? t("orders.kmInvalid") : undefined}
-            onChange={(e) => setKm(e.currentTarget.value)}
-          />
-        )}
-        <TextInput
-          label={t("orders.quantityM3")}
-          inputMode="decimal"
-          value={quantity}
-          error={quantityError}
-          onChange={(e) => setQuantity(e.currentTarget.value)}
-        />
-        {kind === "sale" && (
-          <TextInput
-            label={t("orders.discount")}
-            inputMode="decimal"
-            value={discount}
-            description={ceiling?.discount_max_pct ? t("orders.discountCeiling", { max: ceiling.discount_max_pct }) : undefined}
-            error={discountValue === null ? t("orders.discountInvalid") : undefined}
-            onChange={(e) => setDiscount(e.currentTarget.value)}
-          />
-        )}
-        {kind === "sale" ? (
-          <QuoteCard quote={body !== null ? (quote.data ?? null) : null} loading={body !== null && (quote.isSettling || quote.isFetching || quote.isPlaceholderData)} />
-        ) : (
-          <Text size="sm" c="dimmed">
-            {t("orders.internalNoPrice")}
-          </Text>
-        )}
-        <Button type="submit" loading={create.isPending} disabled={!body}>
-          {t("orders.submit")}
-        </Button>
+        <Grid gutter="lg" align="flex-start">
+          <Grid.Col span={{ base: 12, md: 7 }}>
+            <Stack>
+              <FormSection title={t("orders.sectionParty")}>
+                <Select
+                  label={t("orders.plant")}
+                  allowDeselect={false}
+                  value={plantId}
+                  data={plants.map((p) => ({ value: p.id, label: `${p.code} — ${p.name}` }))}
+                  onChange={(v) => {
+                    setChosenPlant(v);
+                    setProductId(null);
+                    setAdmixtureId(null);
+                  }}
+                />
+                <div>
+                  <Text size="sm" fw={500} mb={4}>
+                    {t("orders.kind")}
+                  </Text>
+                  <SegmentedControl
+                    fullWidth
+                    value={kind}
+                    onChange={(v) => setKind(v as OrderKind)}
+                    data={(["sale", "internal"] as const).map((k) => ({ value: k, label: t(`orderKinds.${k}`) }))}
+                  />
+                </div>
+                {kind === "sale" ? (
+                  <CustomerPicker label={t("orders.customer")} value={customerId} onChange={(id) => setCustomerId(id)} />
+                ) : (
+                  <TextInput label={t("orders.recipient")} value={recipient} onChange={(e) => setRecipient(e.currentTarget.value)} />
+                )}
+              </FormSection>
+              <FormSection title={t("orders.sectionConcrete")}>
+                {priceList.isSuccess && priceList.data === null && (
+                  <Alert color="orange" role="alert">
+                    {t("orders.noPriceList")}
+                  </Alert>
+                )}
+                <SimpleGrid cols={{ base: 1, sm: 2 }}>
+                  <Select
+                    label={t("orders.product")}
+                    value={productId}
+                    disabled={products.length === 0}
+                    data={products.map((p) => ({ value: p.product_id, label: `${p.code} — ${formatDzd(p.amount)}` }))}
+                    onChange={setProductId}
+                  />
+                  <Select
+                    label={t("orders.admixture")}
+                    value={admixtureId ?? NONE}
+                    disabled={products.length === 0}
+                    allowDeselect={false}
+                    data={[
+                      { value: NONE, label: t("orders.noAdmixture") },
+                      ...admixtures.map((a) => ({ value: a.admixture_id, label: `${a.name} — ${formatDzd(a.amount)}` })),
+                    ]}
+                    onChange={(v) => setAdmixtureId(v === NONE ? null : v)}
+                  />
+                </SimpleGrid>
+                <TextInput
+                  label={t("orders.quantityM3")}
+                  inputMode="decimal"
+                  value={quantity}
+                  error={quantityError}
+                  onChange={(e) => setQuantity(e.currentTarget.value)}
+                />
+              </FormSection>
+              <FormSection title={t("orders.sectionDelivery")}>
+                <TextInput label={t("orders.destination")} value={destination} onChange={(e) => setDestination(e.currentTarget.value)} />
+                <Group gap="xl">
+                  <Switch label={t("orders.collected")} checked={collected} onChange={(e) => setCollected(e.currentTarget.checked)} />
+                  <Switch label={t("orders.pump")} checked={withPump} onChange={(e) => setWithPump(e.currentTarget.checked)} />
+                </Group>
+                {kmShown && (
+                  <TextInput
+                    label={t("orders.km")}
+                    inputMode="numeric"
+                    value={km}
+                    error={km.trim() && kmValue === null ? t("orders.kmInvalid") : undefined}
+                    onChange={(e) => setKm(e.currentTarget.value)}
+                  />
+                )}
+              </FormSection>
+              {kind === "sale" && (
+                <FormSection title={t("orders.sectionPrice")}>
+                  <TextInput
+                    label={t("orders.discount")}
+                    inputMode="decimal"
+                    value={discount}
+                    description={ceiling?.discount_max_pct ? t("orders.discountCeiling", { max: ceiling.discount_max_pct }) : undefined}
+                    error={discountValue === null ? t("orders.discountInvalid") : undefined}
+                    onChange={(e) => setDiscount(e.currentTarget.value)}
+                  />
+                </FormSection>
+              )}
+            </Stack>
+          </Grid.Col>
+          <Grid.Col span={{ base: 12, md: 5 }} className="order-summary">
+            <Stack>
+              {kind === "sale" ? (
+                <QuoteCard quote={shownQuote} loading={quoteLoading} />
+              ) : (
+                <Card>
+                  <Text size="sm" c="dimmed">
+                    {t("orders.internalNoPrice")}
+                  </Text>
+                </Card>
+              )}
+              {kind === "sale" && (
+                <CustomerAccountSummary customerId={customerId}>
+                  {(account) =>
+                    shownQuote && overCredit(shownQuote.total_ttc, account.available_credit) ? (
+                      <Alert color="orange" p="xs" mt={4}>
+                        <Text size="sm">{t("orders.overCredit")}</Text>
+                      </Alert>
+                    ) : null
+                  }
+                </CustomerAccountSummary>
+              )}
+              <Button type="submit" size="md" loading={create.isPending} disabled={!body}>
+                {t("orders.submit")}
+              </Button>
+            </Stack>
+          </Grid.Col>
+        </Grid>
       </Stack>
     </form>
   );

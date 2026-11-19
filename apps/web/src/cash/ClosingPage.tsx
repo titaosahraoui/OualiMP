@@ -1,4 +1,4 @@
-import { Alert, Button, Group, Modal, Paper, SimpleGrid, Stack, Text, Textarea, TextInput, Title } from "@mantine/core";
+import { Alert, Button, Group, Modal, SimpleGrid, Stack, Text, Textarea, TextInput, Title } from "@mantine/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
@@ -8,24 +8,14 @@ import type { components } from "@oualimp/contracts";
 import { api } from "../api/client";
 import { ApiError, errorCode, errorMessage } from "../api/errors";
 import { formatDateTime, formatDzd, looksLikeGroupedThousands, parseDecimalInput, todayAlgiers } from "../format";
+import { StatCard } from "../layout/StatCard";
 import { fromCents, toCents } from "./cents";
 
 type Closing = components["schemas"]["ClosingOut"];
 
-function Figure({ label, value, testId, color }: { label: string; value: string; testId?: string; color?: string }) {
-  return (
-    <Paper withBorder p="sm">
-      <Text size="sm" c="dimmed">
-        {label}
-      </Text>
-      <Text size="lg" fw={600} data-testid={testId} style={color ? { color } : undefined}>
-        {value}
-      </Text>
-    </Paper>
-  );
-}
+const Figure = StatCard;
 
-const RED = "var(--mantine-color-red-filled)";
+const RED = "red";
 
 function ClosedView({ closing }: { closing: Closing }) {
   const { t } = useTranslation();
@@ -154,7 +144,8 @@ export function ClosingPage() {
                 label={t("closing.difference")}
                 value={formatDzd(fromCents(diffCents))}
                 testId="difference"
-                color={diffCents !== 0n ? RED : undefined}
+                color={diffCents !== 0n ? RED : "teal"}
+                hint={diffCents === 0n ? t("closing.balanced") : t("closing.unbalanced")}
               />
             )}
             <Textarea

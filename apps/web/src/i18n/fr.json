@@ -230,7 +230,8 @@
     "amount": "Montant",
     "runningBalance": "Solde",
     "empty": "Aucune opération",
-    "loadMore": "Charger plus"
+    "loadMore": "Charger plus",
+    "unavailable": "Compte indisponible"
   },
   "entryKinds": {
     "opening_balance": "Solde d'ouverture",
@@ -356,7 +357,7 @@
     "quote": "Estimation",
     "quoteLoading": "Calcul du prix…",
     "internalNoPrice": "Une commande interne n'a pas de prix",
-    "details": "Détails",
+    "details": "Détails de la commande",
     "createdBy": "Créée par {{name}} le {{date}}",
     "confirmedBy": "Confirmée par {{name}} le {{date}}",
     "cancelReason": "Motif d'annulation : {{reason}}",
@@ -399,7 +400,12 @@
     "closeExplanation": "Cette action clôture définitivement la commande (volume retiré : {{withdrawn}} m³, restant : {{remaining}} m³).",
     "closeCreditWarning": "Le montant du volume non retiré sera crédité sur le compte du client.",
     "closeConfirm": "Confirmer la clôture",
-    "discountCeiling": "Remise max : {{max}} %"
+    "discountCeiling": "Remise max : {{max}} %",
+    "sectionParty": "Client et site",
+    "sectionConcrete": "Béton",
+    "sectionDelivery": "Livraison",
+    "sectionPrice": "Prix et remise",
+    "overCredit": "Le total dépasse le crédit disponible : un versement ou une dérogation sera nécessaire."
   },
   "adjustments": {
     "title": "Régularisation du bon {{number}}",
@@ -436,7 +442,8 @@
     "confirm": "Confirmer le paiement",
     "confirmTitle": "Confirmer le paiement de {{number}}",
     "confirmQuestion": "Débiter {{amount}} du compte de {{customer}} ?",
-    "confirmed": "Paiement confirmé"
+    "confirmed": "Paiement confirmé",
+    "waitingAmount": "Montant en attente"
   },
   "common": {
     "save": "Enregistrer",
@@ -595,7 +602,8 @@
     "confirmCancel": "Confirmer l'annulation",
     "totals": "Totaux par mode de paiement",
     "total": "Total",
-    "empty": "Aucun versement ce jour"
+    "empty": "Aucun versement ce jour",
+    "balanceAfter": "Solde après versement"
   },
   "receipt": {
     "title": "REÇU DE VERSEMENT",
@@ -633,7 +641,9 @@
     "listTitle": "Clôtures",
     "empty": "Aucune clôture ce jour",
     "expectedCol": "Attendu",
-    "countedCol": "Compté"
+    "countedCol": "Compté",
+    "balanced": "Caisse juste",
+    "unbalanced": "Écart à justifier dans la note"
   },
   "withdrawals": {
     "title": "Bons de livraison",
@@ -708,6 +718,8 @@
     "bl": "N° BL",
     "customer": "Client",
     "truck": "Camion",
-    "quantity": "Quantité"
+    "quantity": "Quantité",
+    "todayCount": "Sorties aujourd'hui",
+    "todayVolume": "Volume sorti"
   }
 }

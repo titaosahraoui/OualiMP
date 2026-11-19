@@ -1,4 +1,4 @@
-import { Alert, Button, Card, Group, Modal, Stack, Table, Text, Textarea, TextInput, Title } from "@mantine/core";
+import { Alert, Button, Card, Grid, Group, Modal, Stack, Table, Text, Textarea, TextInput, Title } from "@mantine/core";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
@@ -200,6 +200,7 @@ export function OrderPage() {
 
   const role = user?.role;
   const isManager = role === "manager" || role === "admin";
+  const isCashier = role === "cashier" || role === "admin";
   const canCreate = role === "commercial_agent" || isManager;
   const awaiting = order.status === "awaiting_confirmation";
   const isSale = order.kind === "sale";
@@ -213,7 +214,7 @@ export function OrderPage() {
   };
 
   return (
-    <Stack maw={720}>
+    <Stack maw={1200}>
       <Group justify="space-between">
         <Group>
           <Title order={2}>{order.number}</Title>
@@ -243,64 +244,76 @@ export function OrderPage() {
         </Group>
       </Group>
       <ErrorAlert error={approve.error} />
-      {!awaiting && <QuantityActions order={order} />}
-      <Card withBorder>
-        <Table withRowBorders={false}>
-          <Table.Tbody>
-            <Row label={t("orders.kind")} value={t(`orderKinds.${order.kind}`)} />
-            <Row label={t("orders.plant")} value={`${order.plant.code} — ${order.plant.name}`} />
-            <Row label={isSale ? t("orders.customer") : t("orders.recipient")} value={order.customer_name ?? order.internal_recipient ?? ""} />
-            <Row label={t("orders.destination")} value={order.destination} />
-            <Row label={t("orders.product")} value={`${order.product.code} — ${order.product.name}`} />
-            {order.admixture && <Row label={t("orders.admixture")} value={order.admixture.name} />}
-            <Row label={t("orders.quantityM3")} value={order.quantity_m3} />
-            {order.collected && <Row label={t("orders.collected")} value="✓" />}
-            {order.with_pump && <Row label={t("orders.pump")} value="✓" />}
-            {(!order.collected || order.with_pump) && <Row label={t("orders.km")} value={String(order.km)} />}
-            {isSale && <Row label={t("orders.discount")} value={formatPct(order.discount_pct)} />}
-          </Table.Tbody>
-        </Table>
-        <Text size="sm" c="dimmed" mt="sm">
-          {t("orders.createdBy", { name: order.created_by_name, date: formatDateTime(order.created_at) })}
-        </Text>
-        {order.confirmed_at && order.confirmed_by_name && (
-          <Text size="sm" c="dimmed">
-            {t("orders.confirmedBy", { name: order.confirmed_by_name, date: formatDateTime(order.confirmed_at) })}
-          </Text>
-        )}
-        {order.cancel_reason && (
-          <Text size="sm" c="dimmed">
-            {t("orders.cancelReason", { reason: order.cancel_reason })}
-          </Text>
-        )}
-      </Card>
-      {isSale && order.prices && (
-        <>
-          <Title order={4}>{t("orders.prices")}</Title>
-          <Card withBorder>
-            <Table withRowBorders={false}>
-              <Table.Tbody>
-                <Row label={t("orders.productPrice")} value={formatDzd(order.prices.product_m3)} />
-                <Row label={t("orders.transportKm")} value={formatDzd(order.prices.transport_km)} />
-                {order.prices.admixture_m3 !== null && <Row label={t("orders.admixturePrice")} value={formatDzd(order.prices.admixture_m3)} />}
-                <Row label={t("orders.pumpM3")} value={formatDzd(order.prices.pump_m3)} />
-                <Row label={t("orders.pumpKm")} value={formatDzd(order.prices.pump_km)} />
-              </Table.Tbody>
-            </Table>
-          </Card>
-          <QuoteCard quote={quote} />
-        </>
-      )}
       {confirm.isSuccess && (
         <Alert color="green" role="status">
           {t("payment.confirmed")}
         </Alert>
       )}
-      {!awaiting && isSale && !!order.pending_increase && (role === "cashier" || role === "admin") && (
+      {/* The Cashier's job on this page comes first. */}
+      {awaiting && isSale && isCashier && <PaymentPanel order={order} confirm={confirm} />}
+      {!awaiting && isSale && !!order.pending_increase && isCashier && (
         <PaymentPanel order={order} increase={order.pending_increase} />
       )}
+      {!awaiting && <QuantityActions order={order} />}
+      <Grid gutter="lg" align="flex-start">
+        <Grid.Col span={{ base: 12, md: isSale && order.prices ? 7 : 12 }}>
+          <Card>
+            <Title order={4} mb="xs">
+              {t("orders.details")}
+            </Title>
+            <Table withRowBorders={false}>
+              <Table.Tbody>
+                <Row label={t("orders.kind")} value={t(`orderKinds.${order.kind}`)} />
+                <Row label={t("orders.plant")} value={`${order.plant.code} — ${order.plant.name}`} />
+                <Row label={isSale ? t("orders.customer") : t("orders.recipient")} value={order.customer_name ?? order.internal_recipient ?? ""} />
+                <Row label={t("orders.destination")} value={order.destination} />
+                <Row label={t("orders.product")} value={`${order.product.code} — ${order.product.name}`} />
+                {order.admixture && <Row label={t("orders.admixture")} value={order.admixture.name} />}
+                <Row label={t("orders.quantityM3")} value={order.quantity_m3} />
+                {order.collected && <Row label={t("orders.collected")} value="✓" />}
+                {order.with_pump && <Row label={t("orders.pump")} value="✓" />}
+                {(!order.collected || order.with_pump) && <Row label={t("orders.km")} value={String(order.km)} />}
+                {isSale && <Row label={t("orders.discount")} value={formatPct(order.discount_pct)} />}
+              </Table.Tbody>
+            </Table>
+            <Text size="sm" c="dimmed" mt="sm">
+              {t("orders.createdBy", { name: order.created_by_name, date: formatDateTime(order.created_at) })}
+            </Text>
+            {order.confirmed_at && order.confirmed_by_name && (
+              <Text size="sm" c="dimmed">
+                {t("orders.confirmedBy", { name: order.confirmed_by_name, date: formatDateTime(order.confirmed_at) })}
+              </Text>
+            )}
+            {order.cancel_reason && (
+              <Text size="sm" c="dimmed">
+                {t("orders.cancelReason", { reason: order.cancel_reason })}
+              </Text>
+            )}
+          </Card>
+        </Grid.Col>
+        {isSale && order.prices && (
+          <Grid.Col span={{ base: 12, md: 5 }}>
+            <Stack>
+              <Card>
+                <Title order={4} mb="xs">
+                  {t("orders.prices")}
+                </Title>
+                <Table withRowBorders={false}>
+                  <Table.Tbody>
+                    <Row label={t("orders.productPrice")} value={formatDzd(order.prices.product_m3)} />
+                    <Row label={t("orders.transportKm")} value={formatDzd(order.prices.transport_km)} />
+                    {order.prices.admixture_m3 !== null && <Row label={t("orders.admixturePrice")} value={formatDzd(order.prices.admixture_m3)} />}
+                    <Row label={t("orders.pumpM3")} value={formatDzd(order.prices.pump_m3)} />
+                    <Row label={t("orders.pumpKm")} value={formatDzd(order.prices.pump_km)} />
+                  </Table.Tbody>
+                </Table>
+              </Card>
+              <QuoteCard quote={quote} />
+            </Stack>
+          </Grid.Col>
+        )}
+      </Grid>
       {!awaiting && <WithdrawalsCard order={order} />}
-      {awaiting && isSale && (role === "cashier" || role === "admin") && <PaymentPanel order={order} confirm={confirm} />}
       {dialog === "cancel" && <CancelModal order={order} onClose={() => setDialog(null)} />}
       {dialog === "discount" && <DiscountModal order={order} onClose={() => setDialog(null)} />}
       {dialog === "override" && <OverrideModal order={order} onClose={() => setDialog(null)} />}
