@@ -588,6 +588,30 @@
         "title": "ClosingPreviewOut",
         "type": "object"
       },
+      "ClosingRow": {
+        "properties": {
+          "cashier_name": {
+            "title": "Cashier Name",
+            "type": "string"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "difference": {
+            "title": "Difference",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "cashier_name",
+          "difference"
+        ],
+        "title": "ClosingRow",
+        "type": "object"
+      },
       "ConfirmationOut": {
         "properties": {
           "balance_after": {
@@ -925,6 +949,174 @@
           }
         },
         "title": "CustomerPatch",
+        "type": "object"
+      },
+      "DashboardOut": {
+        "description": "Admin dashboard. Period figures cover Algiers days from_day..to_day (inclusive);\ndebt, over_limit and the three pending counts are as of now.",
+        "properties": {
+          "awaiting_confirmation": {
+            "title": "Awaiting Confirmation",
+            "type": "integer"
+          },
+          "cash_collected": {
+            "title": "Cash Collected",
+            "type": "string"
+          },
+          "closing_differences": {
+            "items": {
+              "$ref": "#/components/schemas/ClosingRow"
+            },
+            "title": "Closing Differences",
+            "type": "array"
+          },
+          "credits_ttc": {
+            "title": "Credits Ttc",
+            "type": "string"
+          },
+          "customers_in_debt": {
+            "title": "Customers In Debt",
+            "type": "integer"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/DayRow"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "delivered_m3": {
+            "title": "Delivered M3",
+            "type": "string"
+          },
+          "deposits_by_method": {
+            "items": {
+              "$ref": "#/components/schemas/MethodRow"
+            },
+            "title": "Deposits By Method",
+            "type": "array"
+          },
+          "deposits_total": {
+            "title": "Deposits Total",
+            "type": "string"
+          },
+          "from_day": {
+            "format": "date",
+            "title": "From Day",
+            "type": "string"
+          },
+          "loads": {
+            "title": "Loads",
+            "type": "integer"
+          },
+          "over_limit": {
+            "items": {
+              "$ref": "#/components/schemas/OverLimitRow"
+            },
+            "title": "Over Limit",
+            "type": "array"
+          },
+          "over_limit_count": {
+            "title": "Over Limit Count",
+            "type": "integer"
+          },
+          "overrides": {
+            "items": {
+              "$ref": "#/components/schemas/OverrideRow"
+            },
+            "title": "Overrides",
+            "type": "array"
+          },
+          "pending_increases": {
+            "title": "Pending Increases",
+            "type": "integer"
+          },
+          "plants": {
+            "items": {
+              "$ref": "#/components/schemas/PlantRow"
+            },
+            "title": "Plants",
+            "type": "array"
+          },
+          "sales_ttc": {
+            "title": "Sales Ttc",
+            "type": "string"
+          },
+          "to_day": {
+            "format": "date",
+            "title": "To Day",
+            "type": "string"
+          },
+          "total_debt": {
+            "title": "Total Debt",
+            "type": "string"
+          },
+          "unexited_withdrawals": {
+            "title": "Unexited Withdrawals",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "from_day",
+          "to_day",
+          "delivered_m3",
+          "loads",
+          "sales_ttc",
+          "credits_ttc",
+          "deposits_total",
+          "cash_collected",
+          "deposits_by_method",
+          "plants",
+          "total_debt",
+          "customers_in_debt",
+          "over_limit",
+          "over_limit_count",
+          "awaiting_confirmation",
+          "pending_increases",
+          "unexited_withdrawals",
+          "closing_differences",
+          "overrides",
+          "days"
+        ],
+        "title": "DashboardOut",
+        "type": "object"
+      },
+      "DayRow": {
+        "properties": {
+          "cash_collected": {
+            "title": "Cash Collected",
+            "type": "string"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "delivered_m3": {
+            "title": "Delivered M3",
+            "type": "string"
+          },
+          "deposits_total": {
+            "title": "Deposits Total",
+            "type": "string"
+          },
+          "loads": {
+            "title": "Loads",
+            "type": "integer"
+          },
+          "sales_ttc": {
+            "title": "Sales Ttc",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "delivered_m3",
+          "loads",
+          "sales_ttc",
+          "deposits_total",
+          "cash_collected"
+        ],
+        "title": "DayRow",
         "type": "object"
       },
       "DeliveryNoteAdmixtureOut": {
@@ -1640,6 +1832,28 @@
         "title": "MeOut",
         "type": "object"
       },
+      "MethodRow": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "method": {
+            "$ref": "#/components/schemas/DepositMethod"
+          }
+        },
+        "required": [
+          "method",
+          "count",
+          "amount"
+        ],
+        "title": "MethodRow",
+        "type": "object"
+      },
       "MyCeilingOut": {
         "properties": {
           "credit_limit_max": {
@@ -2272,6 +2486,35 @@
         "title": "OrderStatus",
         "type": "string"
       },
+      "OverLimitRow": {
+        "properties": {
+          "credit_limit": {
+            "title": "Credit Limit",
+            "type": "string"
+          },
+          "customer_id": {
+            "format": "uuid",
+            "title": "Customer Id",
+            "type": "string"
+          },
+          "debt": {
+            "title": "Debt",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "customer_id",
+          "name",
+          "debt",
+          "credit_limit"
+        ],
+        "title": "OverLimitRow",
+        "type": "object"
+      },
       "OverrideIn": {
         "properties": {
           "reason": {
@@ -2346,6 +2589,51 @@
           "debt_after"
         ],
         "title": "OverrideOut",
+        "type": "object"
+      },
+      "OverrideRow": {
+        "properties": {
+          "approved_by_name": {
+            "title": "Approved By Name",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "customer_name": {
+            "title": "Customer Name",
+            "type": "string"
+          },
+          "order_id": {
+            "format": "uuid",
+            "title": "Order Id",
+            "type": "string"
+          },
+          "order_number": {
+            "title": "Order Number",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "used": {
+            "title": "Used",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "order_id",
+          "order_number",
+          "customer_name",
+          "approved_by_name",
+          "reason",
+          "created_at",
+          "used"
+        ],
+        "title": "OverrideRow",
         "type": "object"
       },
       "PaperWithdrawalIn": {
@@ -2597,6 +2885,50 @@
           "name"
         ],
         "title": "PlantOut",
+        "type": "object"
+      },
+      "PlantRow": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "delivered_m3": {
+            "title": "Delivered M3",
+            "type": "string"
+          },
+          "loads": {
+            "title": "Loads",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "orders_confirmed": {
+            "title": "Orders Confirmed",
+            "type": "integer"
+          },
+          "plant_id": {
+            "format": "uuid",
+            "title": "Plant Id",
+            "type": "string"
+          },
+          "sales_ttc": {
+            "title": "Sales Ttc",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plant_id",
+          "code",
+          "name",
+          "delivered_m3",
+          "loads",
+          "orders_confirmed",
+          "sales_ttc"
+        ],
+        "title": "PlantRow",
         "type": "object"
       },
       "PlantUpdateIn": {
@@ -4699,6 +5031,69 @@
         "summary": "Set Credit Limit",
         "tags": [
           "customers"
+        ]
+      }
+    },
+    "/api/dashboard": {
+      "get": {
+        "operationId": "get_dashboard_api_dashboard_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Get Dashboard",
+        "tags": [
+          "dashboard"
         ]
       }
     },

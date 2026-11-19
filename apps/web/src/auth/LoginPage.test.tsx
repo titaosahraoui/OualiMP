@@ -49,8 +49,9 @@ it("logs in and lands on the home page", async () => {
   );
   const { user } = renderApp("/login");
   await submit(user);
-  expect(await screen.findByText("Bienvenue, Admin Dev")).toBeInTheDocument();
-  expect(window.location.pathname).toBe("/");
+  // The Admin's home is the dashboard (Plan 6).
+  expect(await screen.findByRole("heading", { name: "Tableau de bord" })).toBeInTheDocument();
+  expect(window.location.pathname).toBe("/admin/dashboard");
 });
 
 /** A server where `who` is the logged-in user (null = nobody); login switches to `next`. */
