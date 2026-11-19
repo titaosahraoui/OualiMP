@@ -131,6 +131,19 @@ def test_debt_and_over_limit(admin_client, db, freezer):
     assert d["over_limit"] == [
         {"customer_id": str(a.id), "name": "Sarl Atlas", "debt": "5000.00", "credit_limit": "3000.00"}
     ]
+    assert d["over_limit_count"] == 1
+
+
+def test_over_limit_list_is_capped_but_counted(admin_client, db, freezer):
+    freezer.move_to("2026-11-18T10:00:00Z")
+    for i in range(25):
+        c = Customer(kind=CustomerKind.INDIVIDUAL, name=f"Client {i:02d}")
+        db.add(c)
+        db.flush()
+        post_entry(db, customer_id=c.id, kind=EntryKind.OPENING_BALANCE, amount=Decimal(-1000 - i), actor=None)
+    d = dash(admin_client)
+    assert (len(d["over_limit"]), d["over_limit_count"]) == (20, 25)
+    assert d["over_limit"][0]["name"] == "Client 24"  # largest debt first
 
 
 def test_attention_lists(admin_client, agent_client, cashier_client, manager_client, db, customer, freezer):
@@ -190,7 +203,7 @@ def test_big_totals_serialise():
         from_day=date(2026, 1, 1), to_day=date(2026, 12, 31),
         delivered_m3=Decimal("12000.00"), loads=900, sales_ttc=Decimal("1000000000000.00"), credits_ttc=zero,
         deposits_total=zero, cash_collected=zero, deposits_by_method=[], plants=[], total_debt=zero,
-        customers_in_debt=0, over_limit=[], awaiting_confirmation=0, pending_increases=0, unexited_withdrawals=0,
+        customers_in_debt=0, over_limit=[], over_limit_count=0, awaiting_confirmation=0, pending_increases=0, unexited_withdrawals=0,
         closing_differences=[], overrides=[], days=[],
     ).model_dump(mode="json")
     assert (out["delivered_m3"], out["sales_ttc"]) == ("12000.00", "1000000000000.00")

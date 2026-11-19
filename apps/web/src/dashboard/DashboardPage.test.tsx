@@ -78,6 +78,28 @@ describe("DashboardPage", () => {
     expect(screen.getByText("Ali Caissier")).toBeInTheDocument();
   });
 
+  it("says when the over-limit list is cut", async () => {
+    mockMe(ADMIN);
+    serve(() => HttpResponse.json(dashboardFixture({ over_limit_count: 35 })));
+    renderApp("/admin/dashboard");
+    expect(await screen.findByText("1 sur 35 affichés (les plus grosses dettes)")).toBeInTheDocument();
+  });
+
+  it("ignores a year still being typed instead of asking for it", async () => {
+    mockMe(ADMIN);
+    const urls = serve(() => HttpResponse.json(dashboardFixture()));
+    renderApp("/admin/dashboard?from=2026-11-01&to=2026-11-10");
+    await screen.findAllByText("12,50 m³");
+    const from = screen.getByLabelText("Du");
+    for (const partial of ["0002-11-05", "0020-11-05", "0202-11-05"]) {
+      fireEvent.change(from, { target: { value: partial } });
+    }
+    fireEvent.change(from, { target: { value: "2026-11-05" } });
+    await waitFor(() => expect(urls.some((u) => u.searchParams.get("from") === "2026-11-05")).toBe(true));
+    expect(urls.some((u) => (u.searchParams.get("from") ?? "").startsWith("0"))).toBe(false);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("says when there is nothing to report", async () => {
     mockMe(ADMIN);
     serve(() => HttpResponse.json(dashboardFixture(EMPTY_DASHBOARD)));

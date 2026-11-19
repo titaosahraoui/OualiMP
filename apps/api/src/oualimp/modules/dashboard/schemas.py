@@ -76,7 +76,8 @@ class DashboardOut(BaseModel):
     plants: list[PlantRow]
     total_debt: Total
     customers_in_debt: int
-    over_limit: list[OverLimitRow]
+    over_limit: list[OverLimitRow]  # the largest debts first, at most 20
+    over_limit_count: int  # every Customer over its Credit Limit, even beyond the 20 listed
     awaiting_confirmation: int
     pending_increases: int
     unexited_withdrawals: int

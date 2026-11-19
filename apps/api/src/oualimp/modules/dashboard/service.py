@@ -171,7 +171,7 @@ def dashboard_for(db: Session, start: date, end: date) -> DashboardOut:
         for m in DepositMethod
     ]
 
-    total_debt, customers_in_debt, over_limit = _debt(db)
+    total_debt, customers_in_debt, over_limit, over_limit_count = _debt(db)
 
     closings = [
         ClosingRow(day=c.day, cashier_name=c.cashier_name, difference=c.difference)
@@ -216,6 +216,7 @@ def dashboard_for(db: Session, start: date, end: date) -> DashboardOut:
         total_debt=total_debt,
         customers_in_debt=customers_in_debt,
         over_limit=over_limit,
+        over_limit_count=over_limit_count,
         awaiting_confirmation=db.scalar(
             select(func.count(Order.id)).where(
                 Order.kind == OrderKind.SALE, Order.status == OrderStatus.AWAITING_CONFIRMATION
@@ -233,7 +234,7 @@ def dashboard_for(db: Session, start: date, end: date) -> DashboardOut:
     )
 
 
-def _debt(db: Session) -> tuple[Decimal, int, list[OverLimitRow]]:
+def _debt(db: Session) -> tuple[Decimal, int, list[OverLimitRow], int]:
     """Debt as of now: −balance of every Customer whose balance is negative."""
     balances = (
         select(AccountEntry.customer_id.label("customer_id"), func.sum(AccountEntry.amount).label("balance"))
@@ -242,14 +243,18 @@ def _debt(db: Session) -> tuple[Decimal, int, list[OverLimitRow]]:
     )
     in_debt = balances.c.balance < 0
     total, count = db.execute(select(-_sum(balances.c.balance), func.count()).where(in_debt)).one()
+    over_limit = (in_debt, -balances.c.balance > Customer.credit_limit)
+    over_count = db.scalar(
+        select(func.count()).select_from(Customer).join(balances, balances.c.customer_id == Customer.id).where(*over_limit)
+    )
     rows = db.execute(
         select(Customer.id, _customer_name(), -balances.c.balance, Customer.credit_limit)
         .join(balances, balances.c.customer_id == Customer.id)
-        .where(in_debt, -balances.c.balance > Customer.credit_limit)
+        .where(*over_limit)
         .order_by(balances.c.balance.asc(), Customer.id)
         .limit(OVER_LIMIT_MAX)
     ).all()
     over = [
         OverLimitRow(customer_id=cid, name=name or "", debt=debt, credit_limit=limit) for cid, name, debt, limit in rows
     ]
-    return total or ZERO, count, over
+    return total or ZERO, count, over, over_count

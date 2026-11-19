@@ -53,6 +53,7 @@ export const server = setupServer(
       total_debt: zero,
       customers_in_debt: 0,
       over_limit: [],
+      over_limit_count: 0,
       awaiting_confirmation: 0,
       pending_increases: 0,
       unexited_withdrawals: 0,

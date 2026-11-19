@@ -1,5 +1,5 @@
 import { Alert, Anchor, Badge, Button, Card, Group, SimpleGrid, Stack, Table, Text, TextInput, Title } from "@mantine/core";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router-dom";
 
@@ -31,6 +31,31 @@ function Figure({ label, value, detail }: { label: string; value: string; detail
   );
 }
 
+/** A full date with a plausible year. Browsers report a year still being typed ("0002", "0020"…) as a
+ * valid date; asking for it would flash an error on every keystroke. */
+function isPlausibleDay(value: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && Number(value.slice(0, 4)) >= 2000;
+}
+
+/** A date input that keeps what is being typed and commits only plausible dates to the period. */
+function DateField({ label, value, onCommit }: { label: string; value: string; onCommit: (day: string) => void }) {
+  const [draft, setDraft] = useState(value);
+  useEffect(() => setDraft(value), [value]);
+  return (
+    <TextInput
+      type="date"
+      size="xs"
+      label={label}
+      value={draft}
+      onChange={(e) => {
+        const next = e.currentTarget.value;
+        setDraft(next);
+        if (isPlausibleDay(next) && next !== value) onCommit(next);
+      }}
+    />
+  );
+}
+
 function Attention({ d }: { d: Dashboard }) {
   const { t } = useTranslation();
   const quiet =
@@ -56,6 +81,11 @@ function Attention({ d }: { d: Dashboard }) {
             {d.over_limit.length > 0 && (
               <Stack gap={4}>
                 <Text fw={600}>{t("dashboard.overLimit")}</Text>
+                {d.over_limit_count > d.over_limit.length && (
+                  <Text size="sm" c="dimmed">
+                    {t("dashboard.overLimitShown", { shown: d.over_limit.length, total: d.over_limit_count })}
+                  </Text>
+                )}
                 <Table withTableBorder>
                   <Table.Tbody>
                     {d.over_limit.map((c) => (
@@ -143,20 +173,8 @@ export function DashboardPage() {
               {t(`dashboard.preset.${p}`)}
             </Button>
           ))}
-          <TextInput
-            type="date"
-            size="xs"
-            label={t("dashboard.from")}
-            value={period.from}
-            onChange={(e) => e.currentTarget.value && setPeriod({ ...period, from: e.currentTarget.value })}
-          />
-          <TextInput
-            type="date"
-            size="xs"
-            label={t("dashboard.to")}
-            value={period.to}
-            onChange={(e) => e.currentTarget.value && setPeriod({ ...period, to: e.currentTarget.value })}
-          />
+          <DateField label={t("dashboard.from")} value={period.from} onCommit={(from) => setPeriod({ ...period, from })} />
+          <DateField label={t("dashboard.to")} value={period.to} onCommit={(to) => setPeriod({ ...period, to })} />
         </Group>
       </Group>
 

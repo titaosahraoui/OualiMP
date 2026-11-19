@@ -1015,6 +1015,10 @@
             "title": "Over Limit",
             "type": "array"
           },
+          "over_limit_count": {
+            "title": "Over Limit Count",
+            "type": "integer"
+          },
           "overrides": {
             "items": {
               "$ref": "#/components/schemas/OverrideRow"
@@ -1065,6 +1069,7 @@
           "total_debt",
           "customers_in_debt",
           "over_limit",
+          "over_limit_count",
           "awaiting_confirmation",
           "pending_increases",
           "unexited_withdrawals",

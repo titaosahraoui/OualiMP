@@ -266,6 +266,7 @@
     "pendingIncreases": "Augmentations en attente : {{count}}",
     "unexited": "Bons non sortis : {{count}}",
     "overLimit": "Clients au-delà de leur limite",
+    "overLimitShown": "{{shown}} sur {{total}} affichés (les plus grosses dettes)",
     "debtOf": "Dette {{debt}} pour une limite de {{limit}}",
     "closingDifferences": "Écarts de caisse",
     "overrides": "Dépassements accordés",

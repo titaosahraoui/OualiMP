@@ -1294,6 +1294,8 @@ export interface components {
             loads: number;
             /** Over Limit */
             over_limit: components["schemas"]["OverLimitRow"][];
+            /** Over Limit Count */
+            over_limit_count: number;
             /** Overrides */
             overrides: components["schemas"]["OverrideRow"][];
             /** Pending Increases */
