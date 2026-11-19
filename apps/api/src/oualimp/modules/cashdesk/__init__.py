@@ -15,6 +15,7 @@ from oualimp.modules.cashdesk.confirmations import (
     grant_override,
     increase_preview,
     payment_preview,
+    void_unused_override,
 )
 from oualimp.modules.cashdesk.deposits import (
     cancel_deposit,
@@ -69,4 +70,8 @@ __all__ = [
     "payment_preview",
     "record_deposit",
     "router",
+    "void_unused_override",
 ]
+
+from oualimp.modules.concrete import register_close_hook
+register_close_hook(void_unused_override)

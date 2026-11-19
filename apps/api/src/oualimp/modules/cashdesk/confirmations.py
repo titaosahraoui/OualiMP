@@ -257,3 +257,21 @@ def confirm_payment(db: Session, order_id: uuid.UUID, actor: CurrentUser) -> Con
             data={"number": order.number, "debt_after": to_str(override.debt_after), "needed": needed},
         )
     return ConfirmationResult(order=order, balance_after=after, override_used=override is not None)
+
+
+def void_unused_override(db: Session, order: Order, actor: CurrentUser) -> None:
+    override = unused_override(db, order.id, lock=True)
+    if override is None:
+        return
+    override.used_at = now_utc()
+    override.debt_after = None
+    db.flush()
+    record_event(
+        db,
+        actor_id=actor.id,
+        actor_name=actor.username,
+        action="override.voided",
+        entity_type="override",
+        entity_id=override.id,
+        data={"number": order.number},
+    )

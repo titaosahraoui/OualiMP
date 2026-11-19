@@ -131,3 +131,92 @@ def test_closed_order_cannot_increase(agent_client, db, customer, freezer):
     agent_client.post(f"/api/orders/{o['id']}/cancel", json={"reason": "Annulé"})
     r = agent_client.post(f"/api/orders/{o['id']}/increases", json={"quantity_m3": "1.00"})
     assert (r.status_code, r.json()) == (409, {"detail": "order_not_changeable"})
+
+
+def test_close_early_credits_unwithdrawn_value_and_keeps_pump_travel(agent_client, cashier_client, guard_client, manager_client, db, customer, freezer):
+    freezer.move_to("2026-11-18T10:00:00Z")
+    o = confirmed_order(agent_client, cashier_client, db, customer, collected=False, with_pump=True, km=10)  # 2.00 m³, total 29274.00
+    assert o["total_ttc"] == "29274.00"
+    w = agent_client.post(
+        f"/api/orders/{o['id']}/withdrawals",
+        json={"quantity_m3": "0.50", "truck": "T1", "driver": "D1"},
+    ).json()
+    guard_client.post("/api/gate/exits", json={"number": w["number"]})
+
+    r = manager_client.post(f"/api/orders/{o['id']}/close", json={"reason": "Chantier terminé"})
+    assert r.status_code == 200, r.text
+    closed = r.json()
+    assert (closed["status"], closed["quantity_m3"], closed["total_ttc"]) == ("closed_early", "0.50", "8211.00")
+
+    entries = cashier_client.get(f"/api/customers/{customer.id}/account").json()["entries"]
+    credits = [e for e in entries if e["kind"] == "order_credit"]
+    assert len(credits) == 1
+    assert (credits[0]["amount"], credits[0]["label"]) == ("21063.00", o["number"])
+
+
+def test_close_early_with_nothing_withdrawn_credits_everything(agent_client, cashier_client, manager_client, db, customer, freezer):
+    freezer.move_to("2026-11-18T10:00:00Z")
+    o = confirmed_order(agent_client, cashier_client, db, customer)
+    r = manager_client.post(f"/api/orders/{o['id']}/close", json={"reason": "Annulé après confirmation"})
+    assert r.status_code == 200
+    assert (r.json()["status"], r.json()["total_ttc"]) == ("closed_early", "23324.00")
+    entries = cashier_client.get(f"/api/customers/{customer.id}/account").json()["entries"]
+    credits = [e for e in entries if e["kind"] == "order_credit"]
+    assert len(credits) == 1
+    assert credits[0]["amount"] == "23324.00"
+
+
+def test_close_refused_with_unexited_withdrawal(agent_client, cashier_client, manager_client, db, customer, freezer):
+    freezer.move_to("2026-11-18T10:00:00Z")
+    o = confirmed_order(agent_client, cashier_client, db, customer)
+    agent_client.post(
+        f"/api/orders/{o['id']}/withdrawals",
+        json={"quantity_m3": "1.00", "truck": "T1", "driver": "D1"},
+    )
+    r = manager_client.post(f"/api/orders/{o['id']}/close", json={"reason": "Test"})
+    assert (r.status_code, r.json()) == (409, {"detail": "withdrawals_pending"})
+
+
+def test_reduce_quantity(agent_client, cashier_client, guard_client, manager_client, db, customer, freezer):
+    freezer.move_to("2026-11-18T10:00:00Z")
+    o = confirmed_order(agent_client, cashier_client, db, customer)  # 2.00 m³ collected, adm, total 23324.00
+    w = agent_client.post(
+        f"/api/orders/{o['id']}/withdrawals",
+        json={"quantity_m3": "0.50", "truck": "T1", "driver": "D1"},
+    ).json()
+    guard_client.post("/api/gate/exits", json={"number": w["number"]})
+
+    # Cannot reduce below withdrawn (0.50) -> 0.49 refused
+    r_below = manager_client.post(f"/api/orders/{o['id']}/reduce", json={"new_quantity_m3": "0.49", "reason": "Erreur"})
+    assert (r_below.status_code, r_below.json()) == (422, {"detail": "quantity_below_withdrawn"})
+
+    # Cannot reduce to >= current quantity (2.00) -> 2.00 refused
+    r_not_red = manager_client.post(f"/api/orders/{o['id']}/reduce", json={"new_quantity_m3": "2.00", "reason": "Erreur"})
+    assert (r_not_red.status_code, r_not_red.json()) == (422, {"detail": "quantity_not_reduced"})
+
+    # Reduce 2.00 -> 1.00: 1.00 m³ costs 11662.00, credit 11662.00
+    r_red = manager_client.post(f"/api/orders/{o['id']}/reduce", json={"new_quantity_m3": "1.00", "reason": "Besoin moindre"})
+    assert r_red.status_code == 200
+    assert (r_red.json()["quantity_m3"], r_red.json()["total_ttc"]) == ("1.00", "11662.00")
+
+    entries = cashier_client.get(f"/api/customers/{customer.id}/account").json()["entries"]
+    credits = [e for e in entries if e["kind"] == "order_credit"]
+    assert len(credits) == 1
+    assert credits[0]["amount"] == "11662.00"
+
+
+def test_unused_override_voided_on_cancel_and_close(agent_client, manager_client, cashier_client, guard_client, db, customer, freezer):
+    freezer.move_to("2026-11-18T10:00:00Z")
+    # Case 1: Override on awaiting order, order cancelled -> override voided
+    o1 = make_order(agent_client, db, customer)
+    manager_client.post(f"/api/orders/{o1['id']}/override", json={"reason": "Dépassement"})
+    agent_client.post(f"/api/orders/{o1['id']}/cancel", json={"reason": "Annulé"})
+
+    from concrete.helpers import last_event
+    ev = last_event(db)
+    assert ev.action == "override.voided"
+    assert ev.data["number"] == o1["number"]
+
+    # Preview after cancel -> 409 order_not_awaiting_confirmation
+    assert cashier_client.get(f"/api/orders/{o1['id']}/payment").status_code == 409
+

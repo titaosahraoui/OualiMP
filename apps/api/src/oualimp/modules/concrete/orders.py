@@ -4,6 +4,7 @@ Lock order (extends the cash desk's): cashier -> order row (`lock_order`) -> Cus
 (`lock_account`) -> number counter (`next_number`) -> audit. Never lock an Order after an account."""
 
 import uuid
+from collections.abc import Callable
 from datetime import datetime
 from decimal import Decimal
 
@@ -228,6 +229,20 @@ def list_orders(
     return list(db.scalars(stmt.order_by(*order).limit(limit)))
 
 
+CloseHook = Callable[[Session, Order, CurrentUser], None]
+_CLOSE_HOOKS: list[CloseHook] = []
+
+
+def register_close_hook(fn: CloseHook) -> None:
+    if fn not in _CLOSE_HOOKS:
+        _CLOSE_HOOKS.append(fn)
+
+
+def _run_close_hooks(db: Session, order: Order, actor: CurrentUser) -> None:
+    for hook in _CLOSE_HOOKS:
+        hook(db, order, actor)
+
+
 def cancel_order(db: Session, order_id: uuid.UUID, *, reason: str, actor: CurrentUser) -> Order:
     """Only an Order still awaiting confirmation; nothing touches the ledger."""
     order = lock_order(db, order_id, actor)
@@ -237,7 +252,6 @@ def cancel_order(db: Session, order_id: uuid.UUID, *, reason: str, actor: Curren
     order.cancelled_by = actor.id
     order.cancel_reason = reason
     order.closed_at = now_utc()
-    db.flush()
     record_event(
         db,
         actor_id=actor.id,
@@ -247,6 +261,8 @@ def cancel_order(db: Session, order_id: uuid.UUID, *, reason: str, actor: Curren
         entity_id=order.id,
         data={"number": order.number, "reason": reason},
     )
+    _run_close_hooks(db, order, actor)
+    db.flush()
     return order
 
 

@@ -1,17 +1,27 @@
 import uuid
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from oualimp.clock import now_utc
 from oualimp.modules import pricing
+from oualimp.modules.accounts import EntryKind, post_entry
+from oualimp.modules.audit import record_event
 from oualimp.modules.concrete.errors import ConcreteError
-from oualimp.modules.concrete.models import IncreaseStatus, Order, OrderKind, OrderIncrease, OrderStatus
-from oualimp.modules.concrete.orders import lock_order, stored_prices
-from oualimp.modules.concrete.withdrawals import refresh_status
+from oualimp.modules.concrete.models import (
+    IncreaseStatus,
+    Order,
+    OrderKind,
+    OrderIncrease,
+    OrderStatus,
+    Withdrawal,
+    WithdrawalStatus,
+)
+from oualimp.modules.concrete.orders import _run_close_hooks, lock_order, stored_prices
+from oualimp.modules.concrete.withdrawals import refresh_status, withdrawn_m3
 from oualimp.modules.identity import CurrentUser, Role, ensure_plant_access
-from oualimp.money import MAX_AMOUNT
+from oualimp.money import MAX_AMOUNT, to_str
 
 
 def pending_increase(db: Session, order_id: uuid.UUID) -> OrderIncrease | None:
@@ -150,3 +160,156 @@ def list_increases(
         else (OrderIncrease.requested_at.desc(), OrderIncrease.id.desc())
     )
     return list(db.scalars(stmt.order_by(*order_cols).limit(limit)))
+
+
+def reduce_quantity(
+    db: Session,
+    order_id: uuid.UUID,
+    *,
+    new_quantity_m3: Decimal,
+    reason: str,
+    actor: CurrentUser,
+) -> Order:
+    order = lock_order(db, order_id, actor)
+    if order.status not in (OrderStatus.OPEN, OrderStatus.IN_PROGRESS):
+        raise ConcreteError("order_not_changeable")
+    if pending_increase(db, order.id) is not None:
+        raise ConcreteError("increase_pending")
+    withdrawn = withdrawn_m3(db, order)
+    if new_quantity_m3 < withdrawn:
+        raise ConcreteError("quantity_below_withdrawn")
+    if new_quantity_m3 >= order.quantity_m3:
+        raise ConcreteError("quantity_not_reduced")
+
+    previous_quantity = order.quantity_m3
+    order.quantity_m3 = new_quantity_m3
+    credit = Decimal("0.00")
+    if order.kind == OrderKind.SALE:
+        prices = stored_prices(order)
+        q = pricing.quote(
+            prices,
+            km=order.km,
+            collected=order.collected,
+            with_pump=order.with_pump,
+            quantity_m3=new_quantity_m3,
+            discount_pct=order.discount_pct,
+        )
+        previous_total = order.total_ttc
+        order.unit_price_ht = q.unit_price_ht
+        order.pump_travel_ht = q.pump_travel_ht
+        order.total_ht = q.total_ht
+        order.vat_rate = q.vat_rate
+        order.vat = q.vat
+        order.total_ttc = q.total_ttc
+        credit = previous_total - order.total_ttc
+        if credit > 0 and order.customer_id is not None:
+            post_entry(
+                db,
+                customer_id=order.customer_id,
+                kind=EntryKind.ORDER_CREDIT,
+                amount=credit,
+                actor=actor,
+                label=order.number,
+                ref_type="order",
+                ref_id=order.id,
+            )
+
+    refresh_status(db, order)
+    db.flush()
+    record_event(
+        db,
+        actor_id=actor.id,
+        actor_name=actor.username,
+        action="order.quantity_reduced",
+        entity_type="order",
+        entity_id=order.id,
+        data={
+            "number": order.number,
+            "from": to_str(previous_quantity),
+            "to": to_str(new_quantity_m3),
+            "credit": to_str(credit),
+            "reason": reason,
+        },
+    )
+    return order
+
+
+def close_early(
+    db: Session,
+    order_id: uuid.UUID,
+    *,
+    reason: str,
+    actor: CurrentUser,
+) -> Order:
+    order = lock_order(db, order_id, actor)
+    if order.status not in (OrderStatus.OPEN, OrderStatus.IN_PROGRESS):
+        raise ConcreteError("order_not_changeable")
+    pending_withdrawals = db.scalar(
+        select(func.count(Withdrawal.id)).where(
+            Withdrawal.order_id == order.id,
+            Withdrawal.status == WithdrawalStatus.CREATED,
+        )
+    )
+    if pending_withdrawals:
+        raise ConcreteError("withdrawals_pending")
+    if pending_increase(db, order.id) is not None:
+        raise ConcreteError("increase_pending")
+
+    withdrawn = withdrawn_m3(db, order)
+    credit = Decimal("0.00")
+    if withdrawn == Decimal("0.00"):
+        if order.kind == OrderKind.SALE:
+            credit = order.total_ttc
+    else:
+        new_quantity_m3 = withdrawn
+        if order.kind == OrderKind.SALE:
+            prices = stored_prices(order)
+            q = pricing.quote(
+                prices,
+                km=order.km,
+                collected=order.collected,
+                with_pump=order.with_pump,
+                quantity_m3=new_quantity_m3,
+                discount_pct=order.discount_pct,
+            )
+            previous_total = order.total_ttc
+            order.unit_price_ht = q.unit_price_ht
+            order.pump_travel_ht = q.pump_travel_ht
+            order.total_ht = q.total_ht
+            order.vat_rate = q.vat_rate
+            order.vat = q.vat
+            order.total_ttc = q.total_ttc
+            credit = previous_total - order.total_ttc
+        order.quantity_m3 = new_quantity_m3
+
+    order.status = OrderStatus.CLOSED_EARLY
+    order.closed_at = now_utc()
+    if credit > 0 and order.customer_id is not None:
+        post_entry(
+            db,
+            customer_id=order.customer_id,
+            kind=EntryKind.ORDER_CREDIT,
+            amount=credit,
+            actor=actor,
+            label=order.number,
+            ref_type="order",
+            ref_id=order.id,
+        )
+
+    record_event(
+        db,
+        actor_id=actor.id,
+        actor_name=actor.username,
+        action="order.closed_early",
+        entity_type="order",
+        entity_id=order.id,
+        data={
+            "number": order.number,
+            "withdrawn_m3": to_str(withdrawn),
+            "credit": to_str(credit),
+            "reason": reason,
+        },
+    )
+    _run_close_hooks(db, order, actor)
+    db.flush()
+    return order

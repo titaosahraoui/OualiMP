@@ -7,11 +7,13 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from oualimp.db import get_db
+from oualimp.modules.concrete import adjustments as adjustment_service
 from oualimp.modules.concrete import changes as changes_service
 from oualimp.modules.concrete import orders as service
 from oualimp.modules.concrete import withdrawals as withdrawal_service
 from oualimp.modules.concrete.errors import ConcreteError
 from oualimp.modules.concrete.models import (
+    Adjustment,
     IncreaseStatus,
     Order,
     OrderIncrease,
@@ -21,7 +23,10 @@ from oualimp.modules.concrete.models import (
     WithdrawalStatus,
 )
 from oualimp.modules.concrete.schemas import (
+    AdjustmentIn,
+    AdjustmentOut,
     CancelIn,
+    CloseEarlyIn,
     DeliveryNoteAdmixtureOut,
     DeliveryNoteCustomerOut,
     DeliveryNoteOut,
@@ -38,6 +43,7 @@ from oualimp.modules.concrete.schemas import (
     OrderProductOut,
     PendingIncreaseOut,
     QuoteOut,
+    ReduceIn,
     WithdrawalIn,
     WithdrawalOut,
 )
@@ -65,6 +71,13 @@ STATUS = {
     "already_exited": 409,
     "already_cancelled": 409,
     "withdrawal_cancelled": 409,
+    "withdrawal_not_exited": 409,
+    "withdrawals_pending": 409,
+    "quantity_returned_too_large": 422,
+    "quantity_below_withdrawn": 422,
+    "quantity_not_reduced": 422,
+    "adjustment_empty": 422,
+    "credit_too_large": 422,
     "order_not_changeable": 409,
     "increase_pending": 409,
     "increase_not_found": 404,
@@ -225,6 +238,20 @@ def delivery_note_out(w: Withdrawal, company_name: str) -> DeliveryNoteOut:
         collected=o.collected,
         with_pump=o.with_pump,
         created_by_name=w.created_by_name,
+    )
+
+
+def adjustment_out(a: Adjustment) -> AdjustmentOut:
+    return AdjustmentOut(
+        id=a.id,
+        order_id=a.order_id,
+        withdrawal_id=a.withdrawal_id,
+        quantity_returned_m3=a.quantity_returned_m3,
+        credit_amount=a.credit_amount,
+        reason=a.reason,
+        manager_id=a.manager_id,
+        manager_name=a.manager_name,
+        created_at=a.created_at,
     )
 
 
@@ -426,6 +453,71 @@ def get_delivery_note(
     except ConcreteError as e:
         raise http_error(e) from None
     return delivery_note_out(w, request.app.state.settings.company_name)
+
+
+@withdrawals_router.post("/{id}/adjustments", status_code=201, responses={403: {}, 404: {}, 409: {}, 422: {}})
+def create_adjustment(
+    id: uuid.UUID,
+    body: AdjustmentIn,
+    db: Session = Depends(get_db),
+    me: CurrentUser = MANAGERS,
+) -> AdjustmentOut:
+    try:
+        adj = adjustment_service.create_adjustment(
+            db,
+            id,
+            quantity_returned_m3=body.quantity_returned_m3,
+            credit_amount=body.credit_amount,
+            reason=body.reason,
+            actor=me,
+        )
+    except ConcreteError as e:
+        raise http_error(e) from None
+    db.commit()
+    return adjustment_out(adj)
+
+
+@orders_router.post("/{order_id}/reduce", responses={403: {}, 404: {}, 409: {}, 422: {}})
+def reduce_quantity(
+    order_id: uuid.UUID,
+    body: ReduceIn,
+    db: Session = Depends(get_db),
+    me: CurrentUser = MANAGERS,
+) -> OrderOut:
+    try:
+        order = changes_service.reduce_quantity(db, order_id, new_quantity_m3=body.new_quantity_m3, reason=body.reason, actor=me)
+    except ConcreteError as e:
+        raise http_error(e) from None
+    db.commit()
+    return order_out(db, order)
+
+
+@orders_router.post("/{order_id}/close", responses={403: {}, 404: {}, 409: {}, 422: {}})
+def close_early(
+    order_id: uuid.UUID,
+    body: CloseEarlyIn,
+    db: Session = Depends(get_db),
+    me: CurrentUser = MANAGERS,
+) -> OrderOut:
+    try:
+        order = changes_service.close_early(db, order_id, reason=body.reason, actor=me)
+    except ConcreteError as e:
+        raise http_error(e) from None
+    db.commit()
+    return order_out(db, order)
+
+
+@orders_router.get("/{order_id}/adjustments", responses={403: {}, 404: {}, 422: {}})
+def list_adjustments(
+    order_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    me: CurrentUser = DESK,
+) -> list[AdjustmentOut]:
+    try:
+        items = adjustment_service.list_adjustments(db, order_id, me)
+    except ConcreteError as e:
+        raise http_error(e) from None
+    return [adjustment_out(a) for a in items]
 
 
 @orders_router.post("/{order_id}/increases", status_code=201, responses={403: {}, 404: {}, 409: {}, 422: {}})

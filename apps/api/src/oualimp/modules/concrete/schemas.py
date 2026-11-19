@@ -196,3 +196,30 @@ class OrderOut(BaseModel):
     confirmed_by_name: str | None
     confirmed_at: datetime | None
     cancel_reason: str | None
+
+
+class ReduceIn(BaseModel):
+    new_quantity_m3: Quantity
+    reason: required_text(3, 500)
+
+
+class CloseEarlyIn(BaseModel):
+    reason: required_text(3, 500)
+
+
+class AdjustmentIn(BaseModel):
+    quantity_returned_m3: NonNegativeQuantity = Field(default=Decimal("0.00"))
+    credit_amount: Money = Field(default=Decimal("0.00"))
+    reason: required_text(3, 500)
+
+
+class AdjustmentOut(BaseModel):
+    id: uuid.UUID
+    order_id: uuid.UUID
+    withdrawal_id: uuid.UUID
+    quantity_returned_m3: NonNegativeQuantity
+    credit_amount: Money
+    reason: str
+    manager_id: uuid.UUID
+    manager_name: str
+    created_at: datetime

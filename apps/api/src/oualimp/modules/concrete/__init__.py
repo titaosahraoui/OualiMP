@@ -1,12 +1,18 @@
 """Concrete: Orders and Internal Orders. Public interface of the module."""
 
+from oualimp.modules.concrete.adjustments import (
+    create_adjustment,
+    list_adjustments,
+)
 from oualimp.modules.concrete.api import order_out, router
 from oualimp.modules.concrete.changes import (
     apply_increase,
     approve_increase,
     cancel_increase,
+    close_early,
     list_increases,
     pending_increase,
+    reduce_quantity,
     request_increase,
 )
 from oualimp.modules.concrete.errors import ConcreteError
@@ -30,10 +36,14 @@ from oualimp.modules.concrete.orders import (
     lock_order,
     mark_confirmed,
     quote_order,
+    register_close_hook,
     stored_prices,
 )
 from oualimp.modules.concrete.schemas import (
+    AdjustmentIn,
+    AdjustmentOut,
     CancelIn,
+    CloseEarlyIn,
     DeliveryNoteOut,
     DiscountIn,
     IncreaseIn,
@@ -42,6 +52,7 @@ from oualimp.modules.concrete.schemas import (
     OrderOut,
     PendingIncreaseOut,
     QuoteOut,
+    ReduceIn,
     WithdrawalIn,
     WithdrawalOut,
 )
@@ -59,7 +70,10 @@ from oualimp.modules.concrete.withdrawals import (
 
 __all__ = [
     "Adjustment",
+    "AdjustmentIn",
+    "AdjustmentOut",
     "CancelIn",
+    "CloseEarlyIn",
     "ConcreteError",
     "DeliveryNoteOut",
     "DiscountIn",
@@ -74,6 +88,7 @@ __all__ = [
     "OrderStatus",
     "PendingIncreaseOut",
     "QuoteOut",
+    "ReduceIn",
     "Withdrawal",
     "WithdrawalIn",
     "WithdrawalOut",
@@ -85,11 +100,14 @@ __all__ = [
     "cancel_order",
     "cancel_withdrawal",
     "change_discount",
+    "close_early",
+    "create_adjustment",
     "create_order",
     "create_withdrawal",
     "find_by_number",
     "get_order",
     "get_withdrawal",
+    "list_adjustments",
     "list_increases",
     "list_orders",
     "list_withdrawals",
@@ -100,7 +118,9 @@ __all__ = [
     "order_out",
     "pending_increase",
     "quote_order",
+    "reduce_quantity",
     "refresh_status",
+    "register_close_hook",
     "request_increase",
     "router",
     "stored_prices",

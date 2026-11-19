@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from oualimp.clock import now_utc
 from oualimp.modules.audit import record_event
 from oualimp.modules.concrete.errors import ConcreteError
-from oualimp.modules.concrete.models import Order, OrderStatus, Withdrawal, WithdrawalStatus
+from oualimp.modules.concrete.models import Adjustment, Order, OrderStatus, Withdrawal, WithdrawalStatus
 from oualimp.modules.concrete.orders import get_order, lock_order
 from oualimp.modules.identity import CurrentUser, ensure_plant_access
 from oualimp.modules.numbering import next_number
@@ -21,10 +21,11 @@ def withdrawn_m3(db: Session, order: Order) -> Decimal:
         Withdrawal.status != WithdrawalStatus.CANCELLED,
     )
     withdrawn = db.scalar(stmt) or Decimal("0.00")
-    # In Task 4, adjustments table will be checked and quantity_returned subtracted
-    if hasattr(order, "adjustments"):
-        pass
-    return withdrawn
+    adj_stmt = select(func.coalesce(func.sum(Adjustment.quantity_returned_m3), Decimal("0.00"))).where(
+        Adjustment.order_id == order.id,
+    )
+    returned = db.scalar(adj_stmt) or Decimal("0.00")
+    return max(Decimal("0.00"), withdrawn - returned)
 
 
 def refresh_status(db: Session, order: Order) -> None:
