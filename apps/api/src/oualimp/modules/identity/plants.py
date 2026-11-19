@@ -3,6 +3,7 @@
 import re
 import uuid
 
+from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -23,6 +24,13 @@ def normalize_plant_code(raw: str) -> str:
     if not code.isascii() or not PLANT_CODE.fullmatch(code):
         raise IdentityError("plant_code_invalid")
     return code.upper()
+
+
+def get_plant(db: Session, plant_id: uuid.UUID) -> Plant:
+    plant = db.get(Plant, plant_id)
+    if plant is None:
+        raise HTTPException(404, "plant_not_found")
+    return plant
 
 
 def list_plants(db: Session) -> list[Plant]:

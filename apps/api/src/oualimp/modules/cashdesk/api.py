@@ -8,28 +8,35 @@ from sqlalchemy.orm import Session
 from oualimp.clock import algiers_day, now_utc
 from oualimp.db import get_db
 from oualimp.modules.accounts import balance
-from oualimp.modules.cashdesk import closings, deposits as service
+from oualimp.modules.cashdesk import closings, confirmations, deposits as service
 from oualimp.modules.cashdesk.deposits import CashdeskError
-from oualimp.modules.cashdesk.models import CashClosing, Deposit
+from oualimp.modules.cashdesk.models import CashClosing, Deposit, Override
 from oualimp.modules.cashdesk.schemas import (
     CancelIn,
     ClosingIn,
     ClosingOut,
     ClosingPreviewOut,
+    ConfirmationOut,
     DepositIn,
     DepositOut,
+    OverrideIn,
+    OverrideOut,
+    PaymentPreviewOut,
     ReceiptCustomer,
     ReceiptOut,
 )
+from oualimp.modules.concrete import ConcreteError
 from oualimp.modules.customers import CustomerError
 from oualimp.modules.identity import CurrentUser, Role, require_roles
 from oualimp.money import to_str
 
 deposits_router = APIRouter(prefix="/deposits", tags=["cashdesk"])
 closings_router = APIRouter(prefix="/cash-closings", tags=["cashdesk"])
+orders_router = APIRouter(prefix="/orders", tags=["cashdesk"])
 router = APIRouter()
 router.include_router(deposits_router)
 router.include_router(closings_router)
+router.include_router(orders_router)
 
 STATUS = {
     "customer_not_found": 404,
@@ -38,13 +45,18 @@ STATUS = {
     "cash_desk_closed": 409,
     "cancel_not_allowed": 403,
     "already_closed": 409,
+    "order_not_found": 404,  # concrete's, surfaced unchanged
+    "order_not_awaiting_confirmation": 409,
+    "override_exists": 409,
+    "credit_limit_exceeded": 409,
 }
 
 CASHIER = Depends(require_roles(Role.CASHIER))
 DESK = Depends(require_roles(Role.CASHIER, Role.MANAGER))
+MANAGERS = Depends(require_roles(Role.MANAGER))
 
 
-def http_error(e: CashdeskError | CustomerError) -> HTTPException:
+def http_error(e: CashdeskError | CustomerError | ConcreteError) -> HTTPException:
     return HTTPException(STATUS.get(e.code, 422), e.code)
 
 
@@ -167,3 +179,59 @@ def close_cash_desk(body: ClosingIn, db: Session = Depends(get_db), me: CurrentU
 @closings_router.get("", responses={403: {}, 422: {}})
 def list_closings(day: date | None = None, db: Session = Depends(get_db), me: CurrentUser = DESK) -> list[ClosingOut]:
     return [closing_out(c) for c in closings.list_closings(db, me, day=day or algiers_day(now_utc()))]
+
+
+def override_out(o: Override) -> OverrideOut:
+    return OverrideOut.model_validate(o, from_attributes=True)
+
+
+@orders_router.get("/{order_id}/payment", responses={403: {}, 404: {}, 409: {}})
+def payment_preview(order_id: uuid.UUID, db: Session = Depends(get_db), me: CurrentUser = DESK) -> PaymentPreviewOut:
+    try:
+        p = confirmations.payment_preview(db, order_id, me)
+    except (CashdeskError, ConcreteError) as e:
+        raise http_error(e) from None
+    return PaymentPreviewOut(
+        order_id=p.order_id,
+        number=p.number,
+        customer_id=p.customer_id,
+        customer_name=p.customer_name,
+        total_ttc=p.total_ttc,
+        balance=p.balance,
+        credit_limit=p.credit_limit,
+        balance_after=p.balance_after,
+        within_limit=p.within_limit,
+        override=None if p.override is None else override_out(p.override),
+    )
+
+
+@orders_router.post("/{order_id}/confirm-payment", responses={403: {}, 404: {}, 409: {}, 422: {}})
+def confirm_payment(order_id: uuid.UUID, db: Session = Depends(get_db), me: CurrentUser = CASHIER) -> ConfirmationOut:
+    try:
+        result = confirmations.confirm_payment(db, order_id, me)
+    except (CashdeskError, ConcreteError) as e:
+        raise http_error(e) from None
+    o = result.order
+    out = ConfirmationOut(
+        order_id=o.id,
+        number=o.number,
+        status=o.status,
+        total_ttc=o.total_ttc,
+        balance_after=result.balance_after,
+        override_used=result.override_used,
+    )
+    db.commit()
+    return out
+
+
+@orders_router.post("/{order_id}/override", status_code=201, responses={403: {}, 404: {}, 409: {}, 422: {}})
+def grant_override(
+    order_id: uuid.UUID, body: OverrideIn, db: Session = Depends(get_db), me: CurrentUser = MANAGERS
+) -> OverrideOut:
+    try:
+        override = confirmations.grant_override(db, order_id, reason=body.reason, actor=me)
+    except (CashdeskError, ConcreteError) as e:
+        raise http_error(e) from None
+    out = override_out(override)
+    db.commit()
+    return out

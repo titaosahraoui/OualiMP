@@ -18,9 +18,10 @@ from oualimp.modules.identity import CurrentUser, Role
 from oualimp.modules.numbering import next_number
 from oualimp.money import to_str
 
-# Lock order for every path that touches money here (Plan 3 must follow it too, to avoid deadlocks):
-# cashier (`lock_cashier`) -> Customer account (`lock_account`) -> RC number counter (`next_number`)
-# -> audit. The account lock comes before the company-wide number counter so a slow account holder
+# Lock order for every path that touches money (Deposits here, Payment Confirmation in confirmations.py,
+# Orders in concrete), to avoid deadlocks: cashier (`lock_cashier`) -> order row (`lock_order`) ->
+# Customer account (`lock_account`) -> number counter (`next_number`) -> audit. Never lock an Order after
+# an account. The account lock comes before the company-wide number counter so a slow account holder
 # never stalls Receipt numbering for everyone.
 
 NEEDS_REFERENCE = {DepositMethod.CHEQUE, DepositMethod.TRANSFER, DepositMethod.BANK_DEPOSIT}

@@ -1,0 +1,309 @@
+import { Alert, Button, Card, Group, Modal, Stack, Table, Text, Textarea, TextInput, Title } from "@mantine/core";
+import { useState, type FormEvent } from "react";
+import { useTranslation } from "react-i18next";
+import { Link, useParams } from "react-router-dom";
+
+import { ApiError, errorMessage } from "../api/errors";
+import { useAuth } from "../auth/AuthProvider";
+import { PaymentPanel } from "../cash/PaymentPanel";
+import { formatDateTime, formatDzd, formatPct } from "../format";
+import { parseDiscount } from "./parse";
+import {
+  useApproveOrder,
+  useCancelOrder,
+  useChangeDiscount,
+  useConfirmPayment,
+  useGrantOverride,
+  useOrder,
+  usePaymentPreview,
+  type Order,
+} from "./queries";
+import { QuoteCard } from "./QuoteCard";
+import { StatusBadge } from "./StatusBadge";
+
+function messageOf(error: unknown): string {
+  return errorMessage(error instanceof ApiError ? error.code : "network");
+}
+
+function ErrorAlert({ error }: { error: unknown }) {
+  return error ? (
+    <Alert color="red" role="alert">
+      {messageOf(error)}
+    </Alert>
+  ) : null;
+}
+
+function ReasonModal({
+  title,
+  confirmLabel,
+  onClose,
+  onSubmit,
+  pending,
+  error,
+  children,
+}: {
+  title: string;
+  confirmLabel: string;
+  onClose: () => void;
+  onSubmit: (reason: string) => void;
+  pending: boolean;
+  error: unknown;
+  children?: React.ReactNode;
+}) {
+  const { t } = useTranslation();
+  const [reason, setReason] = useState("");
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    if (reason.trim()) onSubmit(reason.trim());
+  }
+  return (
+    <Modal opened onClose={onClose} title={title} closeButtonProps={{ "aria-label": t("common.close") }}>
+      <form onSubmit={submit}>
+        <Stack>
+          <ErrorAlert error={error} />
+          {children}
+          <Textarea label={t("orders.reason")} value={reason} onChange={(e) => setReason(e.currentTarget.value)} data-autofocus />
+          <Group justify="flex-end">
+            <Button variant="default" onClick={onClose}>
+              {t("orders.back")}
+            </Button>
+            <Button type="submit" loading={pending} disabled={!reason.trim()}>
+              {confirmLabel}
+            </Button>
+          </Group>
+        </Stack>
+      </form>
+    </Modal>
+  );
+}
+
+function CancelModal({ order, onClose }: { order: Order; onClose: () => void }) {
+  const { t } = useTranslation();
+  const cancel = useCancelOrder(order.id);
+  return (
+    <ReasonModal
+      title={t("orders.cancelTitle", { number: order.number })}
+      confirmLabel={t("orders.cancelConfirm")}
+      onClose={onClose}
+      pending={cancel.isPending}
+      error={cancel.error}
+      onSubmit={(reason) => cancel.mutate(reason, { onSuccess: onClose })}
+    />
+  );
+}
+
+function OverrideModal({ order, onClose }: { order: Order; onClose: () => void }) {
+  const { t } = useTranslation();
+  const preview = usePaymentPreview(order.id, true);
+  const grant = useGrantOverride(order.id);
+  const p = preview.data;
+  return (
+    <ReasonModal
+      title={t("orders.overrideTitle", { number: order.number })}
+      confirmLabel={t("orders.overrideGrant")}
+      onClose={onClose}
+      pending={grant.isPending}
+      error={grant.error ?? preview.error}
+      onSubmit={(reason) => grant.mutate(reason, { onSuccess: onClose })}
+    >
+      {p && (
+        <Stack gap={4}>
+          <Group justify="space-between">
+            <Text size="sm">{t("orders.balance")}</Text>
+            <Text size="sm">{formatDzd(p.balance)}</Text>
+          </Group>
+          <Group justify="space-between">
+            <Text size="sm">{t("orders.balanceAfter")}</Text>
+            <Text size="sm" fw={600} c={p.within_limit ? undefined : "red"}>
+              {formatDzd(p.balance_after)}
+            </Text>
+          </Group>
+          <Group justify="space-between">
+            <Text size="sm">{t("orders.creditLimit")}</Text>
+            <Text size="sm">{formatDzd(p.credit_limit)}</Text>
+          </Group>
+          {p.override && (
+            <Text size="sm" c="dimmed">
+              {t("orders.overrideExists")}
+            </Text>
+          )}
+        </Stack>
+      )}
+    </ReasonModal>
+  );
+}
+
+function DiscountModal({ order, onClose }: { order: Order; onClose: () => void }) {
+  const { t } = useTranslation();
+  const change = useChangeDiscount(order.id);
+  const [value, setValue] = useState(String(Number(order.discount_pct)).replace(".", ","));
+  const parsed = parseDiscount(value);
+  const valid = value.trim() !== "" && parsed !== null;
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    if (valid) change.mutate(parsed, { onSuccess: onClose });
+  }
+  return (
+    <Modal opened onClose={onClose} title={t("orders.changeDiscount")} closeButtonProps={{ "aria-label": t("common.close") }}>
+      <form onSubmit={submit}>
+        <Stack>
+          <ErrorAlert error={change.error} />
+          <TextInput
+            label={t("orders.discount")}
+            inputMode="decimal"
+            value={value}
+            error={value.trim() && parsed === null ? t("orders.discountInvalid") : undefined}
+            onChange={(e) => setValue(e.currentTarget.value)}
+            data-autofocus
+          />
+          <Group justify="flex-end">
+            <Button variant="default" onClick={onClose}>
+              {t("orders.back")}
+            </Button>
+            <Button type="submit" loading={change.isPending} disabled={!valid}>
+              {t("common.save")}
+            </Button>
+          </Group>
+        </Stack>
+      </form>
+    </Modal>
+  );
+}
+
+type Dialog = "cancel" | "discount" | "override" | null;
+
+export function OrderPage() {
+  const { t } = useTranslation();
+  const { id = "" } = useParams();
+  const { user } = useAuth();
+  const orderQuery = useOrder(id);
+  const approve = useApproveOrder(id);
+  const confirm = useConfirmPayment(id);
+  const [dialog, setDialog] = useState<Dialog>(null);
+
+  if (orderQuery.isError) {
+    return (
+      <Stack>
+        <ErrorAlert error={orderQuery.error} />
+        <Link to="/orders">{t("orders.title")}</Link>
+      </Stack>
+    );
+  }
+  const order = orderQuery.data;
+  if (!order) return null;
+
+  const role = user?.role;
+  const isManager = role === "manager" || role === "admin";
+  const canCreate = role === "commercial_agent" || isManager;
+  const awaiting = order.status === "awaiting_confirmation";
+  const isSale = order.kind === "sale";
+  const quote = {
+    unit_price_ht: order.unit_price_ht,
+    pump_travel_ht: order.pump_travel_ht,
+    total_ht: order.total_ht,
+    vat: order.vat,
+    vat_rate: order.vat_rate,
+    total_ttc: order.total_ttc,
+  };
+
+  return (
+    <Stack maw={720}>
+      <Group justify="space-between">
+        <Group>
+          <Title order={2}>{order.number}</Title>
+          <StatusBadge status={order.status} />
+        </Group>
+        <Group>
+          {awaiting && canCreate && (
+            <Button color="red" variant="light" onClick={() => setDialog("cancel")}>
+              {t("orders.cancel")}
+            </Button>
+          )}
+          {awaiting && isManager && isSale && (
+            <Button variant="light" onClick={() => setDialog("discount")}>
+              {t("orders.changeDiscount")}
+            </Button>
+          )}
+          {awaiting && isManager && isSale && (
+            <Button variant="light" onClick={() => setDialog("override")}>
+              {t("orders.override")}
+            </Button>
+          )}
+          {awaiting && isManager && !isSale && (
+            <Button loading={approve.isPending} onClick={() => approve.mutate()}>
+              {t("orders.approve")}
+            </Button>
+          )}
+        </Group>
+      </Group>
+      <ErrorAlert error={approve.error} />
+      <Card withBorder>
+        <Table withRowBorders={false}>
+          <Table.Tbody>
+            <Row label={t("orders.kind")} value={t(`orderKinds.${order.kind}`)} />
+            <Row label={t("orders.plant")} value={`${order.plant.code} — ${order.plant.name}`} />
+            <Row label={isSale ? t("orders.customer") : t("orders.recipient")} value={order.customer_name ?? order.internal_recipient ?? ""} />
+            <Row label={t("orders.destination")} value={order.destination} />
+            <Row label={t("orders.product")} value={`${order.product.code} — ${order.product.name}`} />
+            {order.admixture && <Row label={t("orders.admixture")} value={order.admixture.name} />}
+            <Row label={t("orders.quantityM3")} value={order.quantity_m3} />
+            {order.collected && <Row label={t("orders.collected")} value="✓" />}
+            {order.with_pump && <Row label={t("orders.pump")} value="✓" />}
+            {(!order.collected || order.with_pump) && <Row label={t("orders.km")} value={String(order.km)} />}
+            {isSale && <Row label={t("orders.discount")} value={formatPct(order.discount_pct)} />}
+          </Table.Tbody>
+        </Table>
+        <Text size="sm" c="dimmed" mt="sm">
+          {t("orders.createdBy", { name: order.created_by_name, date: formatDateTime(order.created_at) })}
+        </Text>
+        {order.confirmed_at && order.confirmed_by_name && (
+          <Text size="sm" c="dimmed">
+            {t("orders.confirmedBy", { name: order.confirmed_by_name, date: formatDateTime(order.confirmed_at) })}
+          </Text>
+        )}
+        {order.cancel_reason && (
+          <Text size="sm" c="dimmed">
+            {t("orders.cancelReason", { reason: order.cancel_reason })}
+          </Text>
+        )}
+      </Card>
+      {isSale && order.prices && (
+        <>
+          <Title order={4}>{t("orders.prices")}</Title>
+          <Card withBorder>
+            <Table withRowBorders={false}>
+              <Table.Tbody>
+                <Row label={t("orders.productPrice")} value={formatDzd(order.prices.product_m3)} />
+                <Row label={t("orders.transportKm")} value={formatDzd(order.prices.transport_km)} />
+                {order.prices.admixture_m3 !== null && <Row label={t("orders.admixturePrice")} value={formatDzd(order.prices.admixture_m3)} />}
+                <Row label={t("orders.pumpM3")} value={formatDzd(order.prices.pump_m3)} />
+                <Row label={t("orders.pumpKm")} value={formatDzd(order.prices.pump_km)} />
+              </Table.Tbody>
+            </Table>
+          </Card>
+          <QuoteCard quote={quote} />
+        </>
+      )}
+      {confirm.isSuccess && (
+        <Alert color="green" role="status">
+          {t("payment.confirmed")}
+        </Alert>
+      )}
+      {awaiting && isSale && (role === "cashier" || role === "admin") && <PaymentPanel order={order} confirm={confirm} />}
+      {dialog === "cancel" && <CancelModal order={order} onClose={() => setDialog(null)} />}
+      {dialog === "discount" && <DiscountModal order={order} onClose={() => setDialog(null)} />}
+      {dialog === "override" && <OverrideModal order={order} onClose={() => setDialog(null)} />}
+    </Stack>
+  );
+}
+
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <Table.Tr>
+      <Table.Td c="dimmed" w="40%">
+        {label}
+      </Table.Td>
+      <Table.Td>{value}</Table.Td>
+    </Table.Tr>
+  );
+}

@@ -1,0 +1,197 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
+
+import { money } from "../test/money";
+import { renderApp } from "../test/render";
+import { AGENT, MANAGER, mockMe, server } from "../test/server";
+
+const P1 = { id: "pl1", code: "P1", name: "Centrale 1" };
+
+const BASE = {
+  id: "o1",
+  number: "CMD-P1-2026-000001",
+  kind: "sale",
+  status: "awaiting_confirmation",
+  plant: P1,
+  customer_id: "c1",
+  customer_name: "Sarl Batir",
+  internal_recipient: null,
+  destination: "Chantier Nord",
+  km: 20,
+  collected: false,
+  with_pump: true,
+  quantity_m3: "10.50",
+  product: { id: "p1", code: "B25", name: "Béton B25" },
+  admixture: null,
+  discount_pct: "5.00",
+  prices: { product_m3: "9000.00", transport_km: "30.00", pump_m3: "500.00", pump_km: "60.00", admixture_m3: null },
+  unit_price_ht: "11900.00",
+  pump_travel_ht: "1200.00",
+  total_ht: "119842.50",
+  vat: "22770.08",
+  vat_rate: "19.00",
+  total_ttc: "142612.58",
+  created_at: "2026-01-05T09:00:00Z",
+  created_by_name: "Karim Commercial",
+  confirmed_at: null,
+  confirmed_by_name: null,
+  cancel_reason: null,
+};
+const INTERNAL = {
+  ...BASE,
+  id: "o2",
+  kind: "internal",
+  customer_id: null,
+  customer_name: null,
+  internal_recipient: "Sarl Ouali",
+  prices: null,
+  unit_price_ht: null,
+  pump_travel_ht: null,
+  total_ht: null,
+  vat: null,
+  vat_rate: null,
+  total_ttc: null,
+  discount_pct: "0.00",
+};
+
+const PREVIEW = {
+  order_id: "o1",
+  number: BASE.number,
+  customer_id: "c1",
+  customer_name: "Sarl Batir",
+  total_ttc: "142612.58",
+  balance: "-100000.00",
+  credit_limit: "200000.00",
+  balance_after: "-242612.58",
+  within_limit: false,
+  override: null,
+};
+
+function mockOrder(order: object) {
+  server.use(http.get("*/api/orders/:id", () => HttpResponse.json(order)));
+}
+
+const agent = { ...AGENT, plants: [P1] };
+const manager = { ...MANAGER, plants: [P1] };
+
+it("agent sees Annuler but not Approuver on an awaiting internal order; manager sees both", async () => {
+  mockMe(agent);
+  mockOrder(INTERNAL);
+  const first = renderApp("/orders/o2");
+  expect(await screen.findByRole("button", { name: "Annuler" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Approuver" })).toBeNull();
+  first.unmount();
+
+  mockMe(manager);
+  renderApp("/orders/o2");
+  expect(await screen.findByRole("button", { name: "Approuver" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Annuler" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Modifier la remise" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Accorder une dérogation" })).toBeNull();
+});
+
+it("shows the stored prices and a French status", async () => {
+  mockMe(agent);
+  mockOrder(BASE);
+  renderApp("/orders/o1");
+  expect(await screen.findByText("En attente de confirmation")).toBeInTheDocument();
+  expect(screen.getByText(money("142612.58"))).toBeInTheDocument();
+  expect(screen.getByText(money("22770.08"))).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Modifier la remise" })).toBeNull();
+});
+
+it("no actions once the order is open", async () => {
+  mockMe(manager);
+  mockOrder({ ...BASE, status: "open" });
+  renderApp("/orders/o1");
+  expect(await screen.findByText("Ouverte")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Annuler" })).toBeNull();
+});
+
+it("cancel posts the reason", async () => {
+  mockMe(agent);
+  mockOrder(BASE);
+  const bodies: unknown[] = [];
+  server.use(
+    http.post("*/api/orders/o1/cancel", async ({ request }) => {
+      bodies.push(await request.json());
+      return HttpResponse.json({ ...BASE, status: "closed_early" });
+    }),
+  );
+  const { user } = renderApp("/orders/o1");
+  await user.click(await screen.findByRole("button", { name: "Annuler" }));
+  const dialog = await screen.findByRole("dialog");
+  await user.type(within(dialog).getByLabelText("Motif"), "Client a annulé");
+  await user.click(within(dialog).getByRole("button", { name: "Confirmer l'annulation" }));
+  await waitFor(() => expect(bodies).toEqual([{ reason: "Client a annulé" }]));
+});
+
+it("manager changes the discount", async () => {
+  mockMe(manager);
+  mockOrder(BASE);
+  const bodies: unknown[] = [];
+  server.use(
+    http.put("*/api/orders/o1/discount", async ({ request }) => {
+      bodies.push(await request.json());
+      return HttpResponse.json({ ...BASE, discount_pct: "8.00" });
+    }),
+  );
+  const { user } = renderApp("/orders/o1");
+  await user.click(await screen.findByRole("button", { name: "Modifier la remise" }));
+  const dialog = await screen.findByRole("dialog");
+  const field = within(dialog).getByLabelText("Remise (%)");
+  await user.clear(field);
+  await user.type(field, "8");
+  await user.click(within(dialog).getByRole("button", { name: "Enregistrer" }));
+  await waitFor(() => expect(bodies).toEqual([{ discount_pct: "8" }]));
+});
+
+it("manager approves an internal order", async () => {
+  mockMe(manager);
+  mockOrder(INTERNAL);
+  let approved = 0;
+  server.use(
+    http.post("*/api/orders/o2/approve", () => {
+      approved += 1;
+      return HttpResponse.json({ ...INTERNAL, status: "open" });
+    }),
+  );
+  const { user } = renderApp("/orders/o2");
+  await user.click(await screen.findByRole("button", { name: "Approuver" }));
+  await waitFor(() => expect(approved).toBe(1));
+});
+
+it("override dialog shows balance after and the limit, then posts the reason", async () => {
+  mockMe(manager);
+  mockOrder(BASE);
+  const bodies: unknown[] = [];
+  server.use(
+    http.get("*/api/orders/o1/payment", () => HttpResponse.json(PREVIEW)),
+    http.post("*/api/orders/o1/override", async ({ request }) => {
+      bodies.push(await request.json());
+      return HttpResponse.json({ id: "ov1" }, { status: 201 });
+    }),
+  );
+  const { user } = renderApp("/orders/o1");
+  await user.click(await screen.findByRole("button", { name: "Accorder une dérogation" }));
+  const dialog = await screen.findByRole("dialog");
+  expect(await within(dialog).findByText(money("-242612.58"))).toBeInTheDocument();
+  expect(within(dialog).getByText(money("200000.00"))).toBeInTheDocument();
+  await user.type(within(dialog).getByLabelText("Motif"), "Client fiable");
+  await user.click(within(dialog).getByRole("button", { name: "Accorder" }));
+  await waitFor(() => expect(bodies).toEqual([{ reason: "Client fiable" }]));
+});
+
+it("an error from the API is shown in French", async () => {
+  mockMe(agent);
+  mockOrder(BASE);
+  server.use(
+    http.post("*/api/orders/o1/cancel", () => HttpResponse.json({ detail: "order_not_cancellable" }, { status: 409 })),
+  );
+  const { user } = renderApp("/orders/o1");
+  await user.click(await screen.findByRole("button", { name: "Annuler" }));
+  const dialog = await screen.findByRole("dialog");
+  await user.type(within(dialog).getByLabelText("Motif"), "x");
+  await user.click(within(dialog).getByRole("button", { name: "Confirmer l'annulation" }));
+  expect(await within(dialog).findByText("Cette commande ne peut plus être annulée")).toBeInTheDocument();
+});

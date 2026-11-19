@@ -138,3 +138,9 @@ it("customer picker sends no request for 1 character and one ?q= after the debou
   await new Promise((r) => setTimeout(r, 400));
   expect(queries).toEqual(["bat"]);
 });
+
+it("deposit page preselects customer from ?customer=", async () => {
+  server.use(http.get("*/api/customers/:id", () => HttpResponse.json(BATIR)));
+  renderApp(`/cash/deposits/new?customer=${BATIR.id}`);
+  expect(await screen.findByDisplayValue(/Sarl Batir/)).toBeInTheDocument();
+});

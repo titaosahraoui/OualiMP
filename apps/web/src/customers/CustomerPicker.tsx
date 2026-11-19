@@ -13,7 +13,10 @@ export function CustomerPicker({
   onChange,
   label: fieldLabel,
   error,
+  initial,
 }: {
+  /** A Customer to show as already chosen (e.g. from a link), so its label is known before any search. */
+  initial?: Customer | null;
   value: string | null;
   onChange: (id: string | null, customer: Customer | null) => void;
   label?: string;
@@ -27,6 +30,7 @@ export function CustomerPicker({
 
   // Keep the chosen Customer in the options so its label survives a new search.
   const customers = new Map<string, Customer>();
+  if (initial) customers.set(initial.id, initial);
   if (selected) customers.set(selected.id, selected);
   for (const c of found.data ?? []) customers.set(c.id, c);
 
