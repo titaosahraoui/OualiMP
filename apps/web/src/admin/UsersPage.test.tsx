@@ -148,7 +148,7 @@ it("explains the last-admin refusal in French", async () => {
   adminApi([ADMIN_ROW]);
   server.use(http.patch("*/api/admin/users/:id", () => HttpResponse.json({ detail: "last_admin" }, { status: 409 })));
   const { user } = renderApp("/admin/users");
-  await screen.findByText("Admin Dev");
+  await screen.findByRole("row", { name: /^admin / });
   await user.click(within(row("admin")).getByRole("button", { name: "Modifier" }));
   const dialog = await screen.findByRole("dialog");
   await user.click(within(dialog).getByLabelText("Compte actif"));
