@@ -385,7 +385,7 @@ export function useApproveIncrease(orderId: string) {
   });
 }
 
-export function useOrderIncreases(filters?: { status?: string; order?: "asc" | "desc"; limit?: number }) {
+export function useOrderIncreases(filters?: { status?: "pending" | "confirmed" | "cancelled"; order?: "asc" | "desc"; limit?: number }) {
   return useQuery({
     queryKey: ["order-increases", "list", filters],
     queryFn: async () => {

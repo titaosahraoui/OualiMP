@@ -1,11 +1,11 @@
 import uuid
+from collections.abc import Callable
 from decimal import Decimal
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from oualimp.clock import now_utc
-from oualimp.modules import pricing
 from oualimp.modules.accounts import EntryKind, post_entry
 from oualimp.modules.audit import record_event
 from oualimp.modules.concrete.errors import ConcreteError
@@ -18,10 +18,31 @@ from oualimp.modules.concrete.models import (
     Withdrawal,
     WithdrawalStatus,
 )
-from oualimp.modules.concrete.orders import _run_close_hooks, lock_order, stored_prices
+from oualimp.modules.concrete.orders import _run_close_hooks, apply_quote, lock_order, requote
 from oualimp.modules.concrete.withdrawals import refresh_status, withdrawn_m3
 from oualimp.modules.identity import CurrentUser, Role, ensure_plant_access
-from oualimp.money import MAX_AMOUNT, to_str
+from oualimp.money import MAX_AMOUNT, MAX_QUANTITY, to_str
+
+
+IncreaseCancelHook = Callable[[Session, Order, CurrentUser], None]
+_INCREASE_CANCEL_HOOKS: list[IncreaseCancelHook] = []
+
+
+def register_increase_cancel_hook(fn: IncreaseCancelHook) -> None:
+    """Called when a pending increase is cancelled (cashdesk voids the Override granted for it)."""
+    if fn not in _INCREASE_CANCEL_HOOKS:
+        _INCREASE_CANCEL_HOOKS.append(fn)
+
+
+def _reprice_down(order: Order, quantity_m3: Decimal) -> Decimal:
+    """Reprice a sale to a smaller quantity; returns the value released (to credit back).
+    Pricing is linear in quantity, so a smaller quantity never costs more: refuse rather than
+    raise the Order's total without a matching charge."""
+    q = requote(order, quantity_m3)
+    if q.total_ttc > order.total_ttc:
+        raise ConcreteError("reprice_increased_total")
+    previous = apply_quote(order, q)
+    return previous - q.total_ttc
 
 
 def pending_increase(db: Session, order_id: uuid.UUID) -> OrderIncrease | None:
@@ -43,17 +64,11 @@ def request_increase(
     if pending_increase(db, order.id) is not None:
         raise ConcreteError("increase_pending")
     new_quantity_m3 = order.quantity_m3 + quantity_m3
+    if new_quantity_m3 > MAX_QUANTITY:
+        raise ConcreteError("quantity_too_large")
     amount_ttc = None
     if order.kind == OrderKind.SALE:
-        prices = stored_prices(order)
-        q = pricing.quote(
-            prices,
-            km=order.km,
-            collected=order.collected,
-            with_pump=order.with_pump,
-            quantity_m3=new_quantity_m3,
-            discount_pct=order.discount_pct,
-        )
+        q = requote(order, new_quantity_m3)
         if q.total_ttc > MAX_AMOUNT:
             raise ConcreteError("total_too_large")
         amount_ttc = q.total_ttc - order.total_ttc
@@ -92,27 +107,15 @@ def cancel_increase(db: Session, increase_id: uuid.UUID, actor: CurrentUser) -> 
     inc.decided_by_name = actor.full_name
     inc.decided_at = now_utc()
     db.flush()
+    for hook in _INCREASE_CANCEL_HOOKS:
+        hook(db, order, actor)
     return inc
 
 
 def apply_increase(db: Session, order: Order, increase: OrderIncrease, actor: CurrentUser) -> None:
     order.quantity_m3 = increase.new_quantity_m3
     if order.kind == OrderKind.SALE:
-        prices = stored_prices(order)
-        q = pricing.quote(
-            prices,
-            km=order.km,
-            collected=order.collected,
-            with_pump=order.with_pump,
-            quantity_m3=increase.new_quantity_m3,
-            discount_pct=order.discount_pct,
-        )
-        order.unit_price_ht = q.unit_price_ht
-        order.pump_travel_ht = q.pump_travel_ht
-        order.total_ht = q.total_ht
-        order.vat_rate = q.vat_rate
-        order.vat = q.vat
-        order.total_ttc = q.total_ttc
+        apply_quote(order, requote(order, increase.new_quantity_m3))
     increase.status = IncreaseStatus.CONFIRMED
     increase.decided_by = actor.id
     increase.decided_by_name = actor.full_name
@@ -159,7 +162,7 @@ def list_increases(
     db: Session,
     actor: CurrentUser,
     *,
-    status: str | None = None,
+    status: IncreaseStatus | None = None,
     kind: OrderKind | None = None,
     oldest_first: bool = True,
     limit: int = 50,
@@ -201,26 +204,11 @@ def reduce_quantity(
         raise ConcreteError("quantity_not_reduced")
 
     previous_quantity = order.quantity_m3
-    order.quantity_m3 = new_quantity_m3
     credit = Decimal("0.00")
     if order.kind == OrderKind.SALE:
-        prices = stored_prices(order)
-        q = pricing.quote(
-            prices,
-            km=order.km,
-            collected=order.collected,
-            with_pump=order.with_pump,
-            quantity_m3=new_quantity_m3,
-            discount_pct=order.discount_pct,
-        )
-        previous_total = order.total_ttc
-        order.unit_price_ht = q.unit_price_ht
-        order.pump_travel_ht = q.pump_travel_ht
-        order.total_ht = q.total_ht
-        order.vat_rate = q.vat_rate
-        order.vat = q.vat
-        order.total_ttc = q.total_ttc
-        credit = previous_total - order.total_ttc
+        credit = _reprice_down(order, new_quantity_m3)
+    order.quantity_m3 = new_quantity_m3
+    if order.kind == OrderKind.SALE:
         if credit > 0 and order.customer_id is not None:
             post_entry(
                 db,
@@ -277,29 +265,18 @@ def close_early(
     withdrawn = withdrawn_m3(db, order)
     credit = Decimal("0.00")
     if withdrawn == Decimal("0.00"):
+        # Nothing delivered: the whole value goes back and the Order is worth nothing. The ordered
+        # quantity stays (quantity_m3 > 0); withdrawn_m3 = 0 says what was delivered.
         if order.kind == OrderKind.SALE:
             credit = order.total_ttc
+            order.pump_travel_ht = Decimal("0.00")
+            order.total_ht = Decimal("0.00")
+            order.vat = Decimal("0.00")
+            order.total_ttc = Decimal("0.00")
     else:
-        new_quantity_m3 = withdrawn
         if order.kind == OrderKind.SALE:
-            prices = stored_prices(order)
-            q = pricing.quote(
-                prices,
-                km=order.km,
-                collected=order.collected,
-                with_pump=order.with_pump,
-                quantity_m3=new_quantity_m3,
-                discount_pct=order.discount_pct,
-            )
-            previous_total = order.total_ttc
-            order.unit_price_ht = q.unit_price_ht
-            order.pump_travel_ht = q.pump_travel_ht
-            order.total_ht = q.total_ht
-            order.vat_rate = q.vat_rate
-            order.vat = q.vat
-            order.total_ttc = q.total_ttc
-            credit = previous_total - order.total_ttc
-        order.quantity_m3 = new_quantity_m3
+            credit = _reprice_down(order, withdrawn)
+        order.quantity_m3 = withdrawn
 
     order.status = OrderStatus.CLOSED_EARLY
     order.closed_at = now_utc()

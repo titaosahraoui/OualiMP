@@ -287,6 +287,37 @@ def stored_prices(order: Order) -> Prices:
     )
 
 
+def requote(order: Order, quantity_m3: Decimal, *, discount_pct: Decimal | None = None) -> pricing.Quote:
+    """A sale's price for `quantity_m3` from the prices stored on the Order (never the current Price List)."""
+    return pricing.quote(
+        stored_prices(order),
+        km=order.km,
+        collected=order.collected,
+        with_pump=order.with_pump,
+        quantity_m3=quantity_m3,
+        discount_pct=order.discount_pct if discount_pct is None else discount_pct,
+    )
+
+
+def value_of(order: Order, quantity_m3: Decimal) -> Decimal:
+    """What `quantity_m3` of this sale costs (0 for no quantity)."""
+    if quantity_m3 <= 0:
+        return Decimal("0.00")
+    return requote(order, quantity_m3).total_ttc
+
+
+def apply_quote(order: Order, q: pricing.Quote) -> Decimal:
+    """Copy a quote's figures onto the Order; returns the previous total_ttc."""
+    previous = order.total_ttc
+    order.unit_price_ht = q.unit_price_ht
+    order.pump_travel_ht = q.pump_travel_ht
+    order.total_ht = q.total_ht
+    order.vat_rate = q.vat_rate
+    order.vat = q.vat
+    order.total_ttc = q.total_ttc
+    return previous
+
+
 def change_discount(db: Session, order_id: uuid.UUID, *, discount_pct: Decimal, actor: CurrentUser) -> Order:
     """Manager action on a sale awaiting confirmation. Totals are recomputed from the prices
     stored on the Order, never from the current Price List."""
@@ -298,24 +329,11 @@ def change_discount(db: Session, order_id: uuid.UUID, *, discount_pct: Decimal, 
     ceiling = _check_ceiling(db, discount_pct, actor)
     if discount_pct == order.discount_pct:
         return order
-    prices = stored_prices(order)
-    q = pricing.quote(
-        prices,
-        km=order.km,
-        collected=order.collected,
-        with_pump=order.with_pump,
-        quantity_m3=order.quantity_m3,
-        discount_pct=discount_pct,
-    )
+    q = requote(order, order.quantity_m3, discount_pct=discount_pct)
     _check_quote(q)
     previous = order.discount_pct
     order.discount_pct = discount_pct
-    order.unit_price_ht = q.unit_price_ht
-    order.pump_travel_ht = q.pump_travel_ht
-    order.total_ht = q.total_ht
-    order.vat_rate = q.vat_rate
-    order.vat = q.vat
-    order.total_ttc = q.total_ttc
+    apply_quote(order, q)
     db.flush()
     record_event(
         db,

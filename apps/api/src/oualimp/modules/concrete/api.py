@@ -85,6 +85,8 @@ STATUS = {
     "not_internal": 422,
     "not_sale": 422,
     "total_too_large": 422,
+    "quantity_too_large": 422,
+    "reprice_increased_total": 409,
 }
 
 DESK = Depends(require_roles(Role.COMMERCIAL_AGENT, Role.CASHIER, Role.MANAGER))
@@ -310,15 +312,7 @@ def list_orders(
     )
     if not rows:
         return []
-    stmt = (
-        select(Withdrawal.order_id, func.coalesce(func.sum(Withdrawal.quantity_m3), Decimal("0.00")))
-        .where(
-            Withdrawal.order_id.in_([o.id for o in rows]),
-            Withdrawal.status != WithdrawalStatus.CANCELLED,
-        )
-        .group_by(Withdrawal.order_id)
-    )
-    withdrawn_map = dict(db.execute(stmt).all())
+    withdrawn_map = withdrawal_service.withdrawn_m3_many(db, [o.id for o in rows])
     stmt_inc = select(OrderIncrease).where(
         OrderIncrease.order_id.in_([o.id for o in rows]),
         OrderIncrease.status == IncreaseStatus.PENDING,
@@ -565,7 +559,7 @@ def approve_increase(
 
 @order_increases_router.get("", responses={403: {}, 422: {}})
 def list_increases(
-    status: str | None = Query("pending"),
+    status: IncreaseStatus | None = Query(IncreaseStatus.PENDING),
     kind: OrderKind | None = None,
     order: Literal["asc", "desc"] = "asc",
     limit: int = Query(50, ge=1, le=200),
