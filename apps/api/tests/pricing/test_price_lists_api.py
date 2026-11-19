@@ -86,14 +86,23 @@ def test_inactive_items_omitted_from_current(admin_client, agent_client, freezer
     assert agent_client.get(cur).json()["admixtures"] == []
 
 
-def test_cannot_backdate_or_duplicate(admin_client, plant, b25, freezer, db):
+def test_cannot_backdate(admin_client, plant, b25, freezer):
     freezer.move_to("2026-11-18 10:00:00")
     r = admin_client.post(url(plant), json=body("2026-11-17", b25))
     assert (r.status_code, r.json()) == (422, {"detail": "valid_from_in_past"})
-    assert admin_client.post(url(plant), json=body("2026-11-18", b25)).status_code == 201
-    r = admin_client.post(url(plant), json=body("2026-11-18", b25))
-    assert (r.status_code, r.json()) == (409, {"detail": "price_list_exists"})
-    assert len(db.scalars(select(PriceList)).all()) == 1
+
+
+def test_same_day_correction_wins(admin_client, agent_client, plant, b25, freezer, db):
+    freezer.move_to("2026-11-18 10:00:00")
+    assert admin_client.post(url(plant), json=body("2026-11-18", b25, "900.00")).status_code == 201
+    assert admin_client.post(url(plant), json=body("2026-11-18", b25, "9000.00")).status_code == 201
+    assert len(db.scalars(select(PriceList)).all()) == 2
+    cur = agent_client.get(f"/api/plants/{plant.id}/price-list/current").json()
+    assert cur["products"][0]["amount"] == "9000.00"
+    listed = admin_client.get(url(plant)).json()
+    assert [x["id"] for x in listed][0] == cur["id"]
+    r = admin_client.post(url(plant), json=body("2026-11-17", b25))
+    assert (r.status_code, r.json()) == (422, {"detail": "valid_from_in_past"})
 
 
 def test_refused_list_writes_nothing(admin_client, plant, b25, db, freezer):

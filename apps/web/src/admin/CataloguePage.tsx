@@ -106,7 +106,7 @@ function ProductForm({ onClose }: { onClose: () => void }) {
               {messageOf(save.error)}
             </Alert>
           )}
-          <TextInput label={t("catalogue.code")} value={code} maxLength={20} onChange={(e) => setCode(e.currentTarget.value)} data-autofocus />
+          <TextInput label={t("catalogue.code")} value={code} maxLength={10} onChange={(e) => setCode(e.currentTarget.value)} data-autofocus />
           <TextInput label={t("catalogue.designation")} value={name} maxLength={120} onChange={(e) => setName(e.currentTarget.value)} />
           <Group justify="flex-end">
             <Button variant="default" onClick={onClose}>

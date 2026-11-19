@@ -185,3 +185,28 @@ it("the old total disappears once the form is no longer valid", async () => {
   await waitFor(() => expect(screen.queryByText(money("142612.58"))).toBeNull());
   expect(screen.queryByText(money("119842.50"))).toBeNull();
 }, 40000);
+
+it("the previous quote is dimmed from the moment the form changes, before the new quote arrives", async () => {
+  let release: () => void = () => {};
+  let hold = false;
+  const gate = new Promise<void>((r) => (release = r));
+  mockApi({
+    quote: () => HttpResponse.json(QUOTE),
+  });
+  server.use(
+    http.post("*/api/orders/quote", async () => {
+      if (hold) await gate;
+      return HttpResponse.json(QUOTE);
+    }),
+  );
+  const { user } = renderApp("/orders/new");
+  await fillSale(user);
+  const total = await screen.findByText(money("142612.58"));
+  const dimmed = () => total.closest('[style*="opacity"]') as HTMLElement;
+  await waitFor(() => expect(dimmed().style.opacity).toBe("1"));
+  hold = true;
+  await user.click(screen.getByLabelText("Pompe"));
+  await waitFor(() => expect(dimmed().style.opacity).toBe("0.5"));
+  release();
+  await waitFor(() => expect(dimmed().style.opacity).toBe("1"));
+}, 40000);

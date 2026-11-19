@@ -169,7 +169,7 @@ export function OrderForm() {
           />
         )}
         {kind === "sale" ? (
-          <QuoteCard quote={body !== null ? (quote.data ?? null) : null} loading={body !== null && (quote.isFetching || quote.isPlaceholderData)} />
+          <QuoteCard quote={body !== null ? (quote.data ?? null) : null} loading={body !== null && (quote.isSettling || quote.isFetching || quote.isPlaceholderData)} />
         ) : (
           <Text size="sm" c="dimmed">
             {t("orders.internalNoPrice")}

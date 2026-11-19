@@ -205,9 +205,11 @@ def list_orders(
     plant_id: uuid.UUID | None = None,
     customer_id: uuid.UUID | None = None,
     q: str | None = None,
+    kind: OrderKind | None = None,
+    oldest_first: bool = False,
     limit: int = 50,
 ) -> list[Order]:
-    """Orders of the actor's Plants (every Plant for an Admin), newest first."""
+    """Orders of the actor's Plants (every Plant for an Admin), newest first unless `oldest_first`."""
     stmt = select(Order)
     if actor.role is not Role.ADMIN:
         stmt = stmt.where(Order.plant_id.in_(actor.plant_ids))
@@ -216,11 +218,14 @@ def list_orders(
         stmt = stmt.where(Order.plant_id == plant_id)
     if status is not None:
         stmt = stmt.where(Order.status == status)
+    if kind is not None:
+        stmt = stmt.where(Order.kind == kind)
     if customer_id is not None:
         stmt = stmt.where(Order.customer_id == customer_id)
     if q is not None and q.strip():
         stmt = stmt.where(Order.number.startswith(q.strip().upper(), autoescape=True))
-    return list(db.scalars(stmt.order_by(Order.created_at.desc(), Order.number.desc()).limit(limit)))
+    order = (Order.created_at.asc(), Order.number.asc()) if oldest_first else (Order.created_at.desc(), Order.number.desc())
+    return list(db.scalars(stmt.order_by(*order).limit(limit)))
 
 
 def cancel_order(db: Session, order_id: uuid.UUID, *, reason: str, actor: CurrentUser) -> Order:
@@ -259,7 +264,7 @@ def change_discount(db: Session, order_id: uuid.UUID, *, discount_pct: Decimal, 
     stored on the Order, never from the current Price List."""
     order = lock_order(db, order_id, actor)
     if order.kind is not OrderKind.SALE:
-        raise ConcreteError("not_a_sale")
+        raise ConcreteError("not_sale")
     if order.status is not OrderStatus.AWAITING_CONFIRMATION:
         raise ConcreteError("order_not_awaiting_confirmation")
     ceiling = _check_ceiling(db, discount_pct, actor)

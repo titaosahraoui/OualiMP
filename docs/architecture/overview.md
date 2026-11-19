@@ -110,7 +110,7 @@ deposit(id, number RC-YYYY-NNNNNN, customer_id, method, amount, reference, bank,
 cash_closing(id, cashier_id, cashier_name, day, expected_cash, counted_cash, difference, note, at)   unique(cashier_id, day)
 
 product(id, code e.g. B25, name)  admixture(id, name, dosage)
-price_list(id, plant_id, valid_from, created_by) ─< price_item(kind, ref_id, amount)   (immutable; one per Plant per day)
+price_list(id, plant_id, valid_from, created_by) ─< price_item(kind, ref_id, amount)   (immutable; several per Plant per day allowed, the newest created that day wins)
       kinds: product_m3 | admixture_m3 | transport_km | pump_m3 | pump_km
 
 concrete_order(id, number CMD-<PLANT>-YYYY-NNNNNN, plant_id, customer_id | internal_recipient, kind[sale|internal],

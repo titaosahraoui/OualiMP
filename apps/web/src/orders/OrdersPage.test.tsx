@@ -50,3 +50,24 @@ it("search by number and status filter are sent to the API", async () => {
   await user.click(await screen.findByRole("option", { name: "Ouverte" }));
   await waitFor(() => expect(seen.some((p) => p.get("status") === "open")).toBe(true));
 });
+
+it("warns when the list is cut at the page size", async () => {
+  const many = Array.from({ length: 50 }, (_, i) => ({ ...ORDER, id: `o${i}`, number: `CMD-P1-2026-${String(i + 1).padStart(6, "0")}` }));
+  const limits: (string | null)[] = [];
+  server.use(
+    http.get("*/api/orders", ({ request }) => {
+      limits.push(new URL(request.url).searchParams.get("limit"));
+      return HttpResponse.json(many);
+    }),
+  );
+  renderApp("/orders");
+  expect(await screen.findByText("Seules les 50 premières commandes sont affichées — recherchez par numéro.")).toBeInTheDocument();
+  expect(limits[0]).toBe("50");
+});
+
+it("shows no warning below the page size", async () => {
+  server.use(http.get("*/api/orders", () => HttpResponse.json([ORDER])));
+  renderApp("/orders");
+  await screen.findByRole("link", { name: "CMD-P1-2026-000001" });
+  expect(screen.queryByText(/premières commandes/)).toBeNull();
+});

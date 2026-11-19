@@ -4,17 +4,15 @@ import { Link } from "react-router-dom";
 
 import { ApiError, errorMessage } from "../api/errors";
 import { formatDateTime, formatDzd } from "../format";
-import { useOrders } from "../orders/queries";
+import { ORDERS_MAX, useOrders } from "../orders/queries";
 
-const FILTERS = { status: "awaiting_confirmation" } as const;
+const FILTERS = { status: "awaiting_confirmation", kind: "sale", order: "asc", limit: ORDERS_MAX } as const;
 
-/** Sale Orders waiting for the Cashier, oldest first (the API has no kind filter, so Internal Orders are dropped here). */
+/** Sale Orders waiting for the Cashier, oldest first (the API filters Internal Orders out and sorts). */
 export function ConfirmationsPage() {
   const { t } = useTranslation();
   const orders = useOrders(FILTERS);
-  const sales = (orders.data ?? [])
-    .filter((o) => o.kind === "sale")
-    .sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const sales = orders.data ?? [];
 
   return (
     <Stack>
@@ -25,6 +23,7 @@ export function ConfirmationsPage() {
         </Alert>
       )}
       {orders.isSuccess && sales.length === 0 && <Text c="dimmed">{t("payment.empty")}</Text>}
+      {sales.length >= ORDERS_MAX && <Text c="dimmed">{t("orders.truncated", { count: ORDERS_MAX })}</Text>}
       {sales.length > 0 && (
         <Table.ScrollContainer minWidth={600}>
           <Table striped>

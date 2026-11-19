@@ -3,7 +3,7 @@ from datetime import date
 from decimal import Decimal
 from enum import StrEnum
 
-from sqlalchemy import CheckConstraint, Date, ForeignKey, Numeric, String, UniqueConstraint
+from sqlalchemy import CheckConstraint, Date, ForeignKey, Index, Numeric, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from oualimp.db import Base, Timestamps, UUIDPk
@@ -38,7 +38,7 @@ class PriceList(UUIDPk, Timestamps, Base):
     """Immutable, dated set of prices of one Plant (append-only in the database)."""
 
     __tablename__ = "price_list"
-    __table_args__ = (UniqueConstraint("plant_id", "valid_from", name="price_list_plant_day_key"),)
+    __table_args__ = (Index("price_list_plant_day_idx", "plant_id", "valid_from", "created_at"),)
 
     plant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("plant.id"))
     valid_from: Mapped[date] = mapped_column(Date)

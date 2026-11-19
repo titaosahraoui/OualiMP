@@ -6,7 +6,7 @@ import { Link } from "react-router-dom";
 
 import { ApiError, errorMessage } from "../api/errors";
 import { formatDateTime, formatDzd } from "../format";
-import { useMyPlants, useOrders, type OrderStatus } from "./queries";
+import { ORDERS_PAGE, useMyPlants, useOrders, type OrderStatus } from "./queries";
 import { StatusBadge } from "./StatusBadge";
 
 const STATUSES: OrderStatus[] = ["awaiting_confirmation", "open", "in_progress", "completed", "closed_early"];
@@ -18,7 +18,7 @@ export function OrdersPage() {
   const [plantId, setPlantId] = useState<string | null>(null);
   const [text, setText] = useState("");
   const [q] = useDebouncedValue(text.trim(), 250);
-  const orders = useOrders({ status, plant_id: plantId, q });
+  const orders = useOrders({ status, plant_id: plantId, q, limit: ORDERS_PAGE });
 
   return (
     <Stack>
@@ -48,6 +48,9 @@ export function OrdersPage() {
         </Alert>
       )}
       {orders.isSuccess && orders.data.length === 0 && <Text c="dimmed">{t("orders.empty")}</Text>}
+      {orders.data && orders.data.length >= ORDERS_PAGE && (
+        <Text c="dimmed">{t("orders.truncated", { count: ORDERS_PAGE })}</Text>
+      )}
       {orders.data && orders.data.length > 0 && (
         <Table.ScrollContainer minWidth={800}>
           <Table striped>

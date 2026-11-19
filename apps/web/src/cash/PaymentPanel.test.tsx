@@ -79,6 +79,7 @@ it("within limit: confirm asks, posts once, shows Ouverte", async () => {
   await user.click(screen.getByRole("button", { name: "Confirmer le paiement" }));
   expect(counters.posts).toBe(0);
   const dialog = await screen.findByRole("dialog");
+  await waitFor(() => expect(within(dialog).getByRole("button", { name: "Confirmer le paiement" })).toBeEnabled());
   await user.click(within(dialog).getByRole("button", { name: "Confirmer le paiement" }));
   expect(await screen.findByText("Paiement confirmé")).toBeInTheDocument();
   expect(counters.posts).toBe(1);
@@ -124,9 +125,10 @@ it("409 credit_limit_exceeded refetches the preview and shows the error", async 
   const { user } = renderApp("/orders/o1");
   await user.click(await screen.findByRole("button", { name: "Confirmer le paiement" }));
   const dialog = await screen.findByRole("dialog");
+  await waitFor(() => expect(within(dialog).getByRole("button", { name: "Confirmer le paiement" })).toBeEnabled());
   await user.click(within(dialog).getByRole("button", { name: "Confirmer le paiement" }));
   expect(await screen.findByText(/Le crédit disponible du client est insuffisant/)).toBeInTheDocument();
-  await waitFor(() => expect(counters.previews).toBe(2));
+  await waitFor(() => expect(counters.previews).toBe(3)); // initial + the refetch on opening the modal + the one after the 409
 });
 
 it("after a successful confirmation the preview is not refetched (it would 409) and no error flashes", async () => {
@@ -149,10 +151,11 @@ it("after a successful confirmation the preview is not refetched (it would 409) 
   const { user } = renderApp("/orders/o1");
   await user.click(await screen.findByRole("button", { name: "Confirmer le paiement" }));
   const dialog = await screen.findByRole("dialog");
+  await waitFor(() => expect(within(dialog).getByRole("button", { name: "Confirmer le paiement" })).toBeEnabled());
   await user.click(within(dialog).getByRole("button", { name: "Confirmer le paiement" }));
   expect(await screen.findByText("Paiement confirmé")).toBeInTheDocument();
   expect(await screen.findByText("Ouverte")).toBeInTheDocument();
-  expect(counters.previews).toBe(1);
+  expect(counters.previews).toBe(2); // initial + the refetch on opening the modal; none after confirming
   expect(screen.queryByText(/n'est plus en attente/)).toBeNull();
 });
 
@@ -163,4 +166,24 @@ it("manager does not see the payment panel and no preview is fetched", async () 
   expect(await screen.findByText("CMD-P1-2026-000001")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Confirmer le paiement" })).toBeNull();
   expect(counters.previews).toBe(0);
+});
+
+it("the confirm modal shows a freshly fetched total, not the cached one", async () => {
+  mockMe(cashier);
+  const counters = mockOrderAndPreview(PREVIEW);
+  let calls = 0;
+  server.use(
+    http.get("*/api/orders/o1/payment", () => {
+      calls += 1;
+      return HttpResponse.json(calls === 1 ? PREVIEW : { ...PREVIEW, total_ttc: "100000.00" });
+    }),
+  );
+  const { user } = renderApp("/orders/o1");
+  expect(await screen.findByText("Solde actuel")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Confirmer le paiement" }));
+  const dialog = await screen.findByRole("dialog");
+  expect(await within(dialog).findByText(/100\s000,00/)).toBeInTheDocument();
+  await waitFor(() => expect(within(dialog).getByRole("button", { name: "Confirmer le paiement" })).toBeEnabled());
+  expect(calls).toBe(2);
+  expect(counters.posts).toBe(0);
 });

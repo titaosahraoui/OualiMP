@@ -332,3 +332,37 @@ def test_manager_creates_order(manager_client, db, customer):
     plant, b25, _ = priced_plant(db)
     r = manager_client.post("/api/orders", json=order_body(plant, b25, customer))
     assert (r.status_code, r.json()["created_by_name"]) == (201, "Manager")
+
+
+def test_list_kind_filter_and_oldest_first(agent_client, cashier_client, db, customer):
+    plant, b25, _ = priced_plant(db)
+    a = agent_client.post("/api/orders", json=order_body(plant, b25, customer)).json()
+    i = agent_client.post(
+        "/api/orders", json=order_body(plant, b25, None, kind="internal", internal_recipient="Sarl Ouali")
+    ).json()
+    b = agent_client.post("/api/orders", json=order_body(plant, b25, customer)).json()
+    sales = cashier_client.get("/api/orders?kind=sale&order=asc").json()
+    assert [o["id"] for o in sales] == [a["id"], b["id"]]
+    assert [o["id"] for o in cashier_client.get("/api/orders?kind=internal").json()] == [i["id"]]
+    assert [o["id"] for o in cashier_client.get("/api/orders?order=asc&limit=2").json()] == [a["id"], i["id"]]
+    assert [o["id"] for o in cashier_client.get("/api/orders").json()] == [b["id"], i["id"], a["id"]]
+    assert cashier_client.get("/api/orders?order=sideways").status_code == 422
+
+
+def test_same_day_price_list_correction_is_used_by_quotes(admin_client, agent_client, db, customer, freezer):
+    freezer.move_to("2026-11-18T09:00:00Z")
+    plant, b25, adm = priced_plant(db)
+    body = order_body(plant, b25, customer)
+    before = agent_client.post("/api/orders/quote", json=body).json()["unit_price_ht"]
+    fix = {
+        "valid_from": "2026-11-18",
+        "transport_km": "50.00",
+        "pump_m3": "1500.00",
+        "pump_km": "100.00",
+        "products": [{"product_id": str(b25.id), "amount": "9999.00"}],
+        "admixtures": [],
+    }
+    assert admin_client.post(f"/api/plants/{plant.id}/price-lists", json=fix).status_code == 201
+    assert agent_client.post("/api/orders/quote", json=body).json()["unit_price_ht"] != before
+    o = agent_client.post("/api/orders", json=body).json()
+    assert o["prices"]["product_m3"] == "9999.00"

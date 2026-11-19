@@ -77,7 +77,7 @@ def test_discount_only_while_awaiting_confirmation_and_for_sales(manager_client,
         "/api/orders", json=order_body(plant, b25, None, kind="internal", internal_recipient="Sarl Ouali")
     ).json()
     r = manager_client.put(f"/api/orders/{internal['id']}/discount", json={"discount_pct": "1.00"})
-    assert (r.status_code, r.json()) == (422, {"detail": "not_a_sale"})
+    assert (r.status_code, r.json()) == (422, {"detail": "not_sale"})
     r = manager_client.put("/api/orders/00000000-0000-0000-0000-000000000000/discount", json={"discount_pct": "1.00"})
     assert (r.status_code, r.json()) == (404, {"detail": "order_not_found"})
 

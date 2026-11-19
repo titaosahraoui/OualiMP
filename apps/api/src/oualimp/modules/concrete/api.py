@@ -1,4 +1,5 @@
 import uuid
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
@@ -6,7 +7,7 @@ from sqlalchemy.orm import Session
 from oualimp.db import get_db
 from oualimp.modules.concrete import orders as service
 from oualimp.modules.concrete.errors import ConcreteError
-from oualimp.modules.concrete.models import Order, OrderStatus
+from oualimp.modules.concrete.models import Order, OrderKind, OrderStatus
 from oualimp.modules.concrete.schemas import (
     CancelIn,
     DiscountIn,
@@ -122,11 +123,15 @@ def list_orders(
     plant_id: uuid.UUID | None = None,
     customer_id: uuid.UUID | None = None,
     q: str | None = Query(None, max_length=24),
+    kind: OrderKind | None = None,
+    order: Literal["asc", "desc"] = "desc",
     limit: int = Query(50, ge=1, le=200),
     db: Session = Depends(get_db),
     me: CurrentUser = DESK,
 ) -> list[OrderOut]:
-    rows = service.list_orders(db, me, status=status, plant_id=plant_id, customer_id=customer_id, q=q, limit=limit)
+    rows = service.list_orders(db, me, status=status, plant_id=plant_id, customer_id=customer_id, q=q,
+        kind=kind, oldest_first=order == "asc", limit=limit,
+    )
     return [order_out(o) for o in rows]
 
 

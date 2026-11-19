@@ -104,8 +104,7 @@
     "override_exists": "Une dérogation non utilisée existe déjà pour cette commande",
     "plant_forbidden": "Vous n'avez pas accès à ce site",
     "plant_inactive": "Ce site est désactivé",
-    "price_list_exists": "Un tarif existe déjà pour ce site à cette date",
-    "product_code_invalid": "Code produit invalide : lettres majuscules et chiffres uniquement",
+    "product_code_invalid": "Code produit invalide : 1 à 10 caractères (A–Z, 0–9, tiret)",
     "product_code_taken": "Ce code de produit existe déjà",
     "product_inactive": "Ce produit est désactivé",
     "product_not_found": "Produit introuvable",
@@ -224,6 +223,7 @@
     "internal": "Interne"
   },
   "orders": {
+    "truncated": "Seules les {{count}} premières commandes sont affichées — recherchez par numéro.",
     "title": "Commandes",
     "newTitle": "Nouvelle commande",
     "number": "N°",

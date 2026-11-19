@@ -4,8 +4,7 @@ import uuid
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from oualimp.clock import algiers_day, now_utc
@@ -17,18 +16,22 @@ from oualimp.modules.pricing.quote import Prices
 from oualimp.money import to_str
 
 
+# Several lists may share a valid_from (a same-day correction): the newest created wins.
+NEWEST_FIRST = (PriceList.valid_from.desc(), PriceList.created_at.desc(), PriceList.id.desc())
+
+
 def current_list(db: Session, plant_id: uuid.UUID, on: date) -> PriceList | None:
     stmt = (
         select(PriceList)
         .where(PriceList.plant_id == plant_id, PriceList.valid_from <= on)
-        .order_by(PriceList.valid_from.desc())
+        .order_by(*NEWEST_FIRST)
         .limit(1)
     )
     return db.scalar(stmt)
 
 
 def list_price_lists(db: Session, plant_id: uuid.UUID) -> list[PriceList]:
-    stmt = select(PriceList).where(PriceList.plant_id == plant_id).order_by(PriceList.valid_from.desc())
+    stmt = select(PriceList).where(PriceList.plant_id == plant_id).order_by(*NEWEST_FIRST)
     return list(db.scalars(stmt))
 
 
@@ -90,21 +93,16 @@ def create_price_list(
         raise PricingError("valid_from_in_past")
     product_codes = {pid: get_product(db, pid).code for pid in products}
     admixture_names = {aid: get_admixture(db, aid).name for aid in admixtures}
-    if db.scalar(select(PriceList.id).where(PriceList.plant_id == plant_id, PriceList.valid_from == valid_from)):
-        raise PricingError("price_list_exists")
 
     price_list = PriceList(
         plant_id=plant_id,
         valid_from=valid_from,
         created_by=actor.id,
         created_by_name=actor.full_name,
+        created_at=func.clock_timestamp(),  # distinct per insert even within one transaction: orders same-day lists
     )
-    try:
-        with db.begin_nested():  # a concurrent create of the same day lands on the unique key
-            db.add(price_list)
-            db.flush()
-    except IntegrityError:
-        raise PricingError("price_list_exists") from None
+    db.add(price_list)
+    db.flush()
     rows = [
         (PriceKind.TRANSPORT_KM, None, transport_km),
         (PriceKind.PUMP_M3, None, pump_m3),

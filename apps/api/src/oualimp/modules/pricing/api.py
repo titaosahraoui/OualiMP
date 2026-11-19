@@ -29,7 +29,6 @@ STATUS = {
     "admixture_not_found": 404,
     "product_code_taken": 409,
     "admixture_name_taken": 409,
-    "price_list_exists": 409,
 }
 
 DESK = Depends(require_roles(Role.COMMERCIAL_AGENT, Role.CASHIER, Role.MANAGER))

@@ -21,29 +21,36 @@ const order = (id: string, n: string, created_at: string, kind = "sale") => ({
   created_at,
 });
 
-it("confirmations list shows only awaiting sale orders, oldest first", async () => {
+it("confirmations list asks the API for awaiting sale orders, oldest first", async () => {
   mockMe(CASHIER);
-  const statuses: (string | null)[] = [];
+  const seen: URLSearchParams[] = [];
   server.use(
     http.get("*/api/orders", ({ request }) => {
-      statuses.push(new URL(request.url).searchParams.get("status"));
+      seen.push(new URL(request.url).searchParams);
       return HttpResponse.json([
-        order("o2", "CMD-P1-2026-000002", "2026-01-06T09:00:00Z"),
-        order("o3", "CMD-P1-2026-000003", "2026-01-06T10:00:00Z", "internal"),
         order("o1", "CMD-P1-2026-000001", "2026-01-05T09:00:00Z"),
+        order("o2", "CMD-P1-2026-000002", "2026-01-06T09:00:00Z"),
       ]);
     }),
   );
   renderApp("/cash/orders");
   const first = await screen.findByRole("link", { name: "CMD-P1-2026-000001" });
   expect(first).toHaveAttribute("href", "/orders/o1");
-  expect(statuses[0]).toBe("awaiting_confirmation");
-  expect(screen.queryByRole("link", { name: "CMD-P1-2026-000003" })).toBeNull();
+  expect(Object.fromEntries(seen[0])).toEqual({ status: "awaiting_confirmation", kind: "sale", order: "asc", limit: "200" });
   const rows = screen.getAllByRole("row").slice(1);
   expect(rows).toHaveLength(2);
   expect(within(rows[0]).getByText("CMD-P1-2026-000001")).toBeInTheDocument();
   expect(within(rows[0]).getByText(money("142612.58"))).toBeInTheDocument();
   expect(within(rows[1]).getByText("CMD-P1-2026-000002")).toBeInTheDocument();
+  expect(screen.queryByText(/premières commandes/)).toBeNull();
+});
+
+it("warns when the list is cut at the limit", async () => {
+  mockMe(CASHIER);
+  const many = Array.from({ length: 200 }, (_, i) => order(`o${i}`, `CMD-P1-2026-${String(i + 1).padStart(6, "0")}`, "2026-01-05T09:00:00Z"));
+  server.use(http.get("*/api/orders", () => HttpResponse.json(many)));
+  renderApp("/cash/orders");
+  expect(await screen.findByText("Seules les 200 premières commandes sont affichées — recherchez par numéro.")).toBeInTheDocument();
 });
 
 it("shows an empty message", async () => {

@@ -39,7 +39,18 @@ export function useMyPlants(): { plants: PlantOption[]; loading: boolean } {
   return { plants: user?.plants ?? [], loading: false };
 }
 
-export type OrderFilters = { status?: OrderStatus | null; plant_id?: string | null; q?: string };
+export type OrderFilters = {
+  status?: OrderStatus | null;
+  plant_id?: string | null;
+  q?: string;
+  kind?: OrderKind;
+  order?: "asc" | "desc";
+  limit?: number;
+};
+
+/** Page size of the order lists (the API caps `limit` at 200). */
+export const ORDERS_PAGE = 50;
+export const ORDERS_MAX = 200;
 
 export function useOrders(filters: OrderFilters) {
   return useQuery({
@@ -52,6 +63,9 @@ export function useOrders(filters: OrderFilters) {
             status: filters.status || undefined,
             plant_id: filters.plant_id || undefined,
             q: filters.q || undefined,
+            kind: filters.kind,
+            order: filters.order,
+            limit: filters.limit,
           },
         },
       });
@@ -94,7 +108,7 @@ export function useCurrentPriceList(plantId: string | null) {
 export function useQuote(body: OrderBody | null) {
   const [debounced] = useDebouncedValue(body, 300);
   const settled = body !== null && JSON.stringify(body) === JSON.stringify(debounced);
-  return useQuery({
+  const query = useQuery({
     queryKey: [...ORDERS_KEY, "quote", debounced],
     enabled: settled,
     placeholderData: keepPreviousData,
@@ -105,6 +119,8 @@ export function useQuote(body: OrderBody | null) {
       return data;
     },
   });
+  // Until the debounce catches up, the cached quote belongs to an older body: callers treat it as loading.
+  return { ...query, isSettling: body !== null && !settled };
 }
 
 function useAfterChange() {

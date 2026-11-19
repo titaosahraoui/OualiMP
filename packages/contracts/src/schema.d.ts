@@ -2628,6 +2628,8 @@ export interface operations {
                 plant_id?: string | null;
                 customer_id?: string | null;
                 q?: string | null;
+                kind?: components["schemas"]["OrderKind"] | null;
+                order?: "asc" | "desc";
                 limit?: number;
             };
             header?: never;

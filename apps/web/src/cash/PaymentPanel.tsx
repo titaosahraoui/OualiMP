@@ -71,7 +71,10 @@ export function PaymentPanel({ order, confirm }: { order: Order; confirm: Confir
                 </Alert>
               )}
               <Group justify="flex-end">
-                <Button disabled={!allowed} onClick={() => setAsking(true)}>
+                <Button disabled={!allowed} onClick={() => {
+                    setAsking(true);
+                    void preview.refetch(); // the Manager may have changed the discount since the preview was cached
+                  }}>
                   {t("payment.confirm")}
                 </Button>
               </Group>
@@ -99,6 +102,7 @@ export function PaymentPanel({ order, confirm }: { order: Order; confirm: Confir
               </Button>
               <Button
                 loading={confirm.isPending}
+                disabled={preview.isFetching}
                 onClick={() => confirm.mutate(undefined, { onSuccess: () => setAsking(false), onError: () => setAsking(false) })}
               >
                 {t("payment.confirm")}
