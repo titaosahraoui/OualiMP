@@ -184,6 +184,30 @@ export function usePaymentPreview(id: string, enabled: boolean) {
   });
 }
 
+export type ConfirmPayment = ReturnType<typeof useConfirmPayment>;
+
+/** Payment Confirmation. On a failure (e.g. the balance changed) the preview is refetched. */
+export function useConfirmPayment(id: string) {
+  const queryClient = useQueryClient();
+  const after = useAfterChange();
+  const previewKey = [...ORDERS_KEY, id, "payment"];
+  return useMutation({
+    mutationFn: async () => {
+      const { data, error } = await api.POST("/api/orders/{order_id}/confirm-payment", {
+        params: { path: { order_id: id } },
+      });
+      if (!data) throw new ApiError(errorCode(error));
+      return data;
+    },
+    onSuccess: async () => {
+      // The Order is no longer payable: the preview would 409, so drop it instead of refetching.
+      queryClient.removeQueries({ queryKey: previewKey });
+      await after();
+    },
+    onError: () => queryClient.invalidateQueries({ queryKey: previewKey }),
+  });
+}
+
 export function useGrantOverride(id: string) {
   const after = useAfterChange();
   return useMutation({

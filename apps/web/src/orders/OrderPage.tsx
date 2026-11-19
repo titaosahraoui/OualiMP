@@ -5,12 +5,14 @@ import { Link, useParams } from "react-router-dom";
 
 import { ApiError, errorMessage } from "../api/errors";
 import { useAuth } from "../auth/AuthProvider";
+import { PaymentPanel } from "../cash/PaymentPanel";
 import { formatDateTime, formatDzd, formatPct } from "../format";
 import { parseDiscount } from "./parse";
 import {
   useApproveOrder,
   useCancelOrder,
   useChangeDiscount,
+  useConfirmPayment,
   useGrantOverride,
   useOrder,
   usePaymentPreview,
@@ -176,6 +178,7 @@ export function OrderPage() {
   const { user } = useAuth();
   const orderQuery = useOrder(id);
   const approve = useApproveOrder(id);
+  const confirm = useConfirmPayment(id);
   const [dialog, setDialog] = useState<Dialog>(null);
 
   if (orderQuery.isError) {
@@ -281,7 +284,12 @@ export function OrderPage() {
           <QuoteCard quote={quote} />
         </>
       )}
-      {/* Task 8: the cashier's PaymentPanel goes here. */}
+      {confirm.isSuccess && (
+        <Alert color="green" role="status">
+          {t("payment.confirmed")}
+        </Alert>
+      )}
+      {awaiting && isSale && (role === "cashier" || role === "admin") && <PaymentPanel order={order} confirm={confirm} />}
       {dialog === "cancel" && <CancelModal order={order} onClose={() => setDialog(null)} />}
       {dialog === "discount" && <DiscountModal order={order} onClose={() => setDialog(null)} />}
       {dialog === "override" && <OverrideModal order={order} onClose={() => setDialog(null)} />}

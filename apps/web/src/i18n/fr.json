@@ -24,6 +24,7 @@
     "orders": "Commandes",
     "newOrder": "Nouvelle commande",
     "cashDesk": "Caisse",
+    "confirmations": "Commandes à confirmer",
     "depositsToday": "Versements du jour",
     "deposits": "Versements",
     "cashClosing": "Clôture de caisse",
@@ -286,6 +287,22 @@
     "creditLimit": "Crédit autorisé",
     "overrideExists": "Une dérogation est déjà accordée",
     "notFound": "Commande introuvable"
+  },
+  "payment": {
+    "title": "Confirmation du paiement",
+    "confirmationsTitle": "Commandes à confirmer",
+    "empty": "Aucune commande à confirmer",
+    "totalTtc": "Total TTC",
+    "balance": "Solde actuel",
+    "creditLimit": "Limite de crédit",
+    "balanceAfter": "Solde après",
+    "override": "Dérogation accordée par {{name}} : {{reason}}",
+    "overLimit": "Limite de crédit dépassée : un versement ou une dérogation du manager est nécessaire",
+    "newDeposit": "Nouveau versement",
+    "confirm": "Confirmer le paiement",
+    "confirmTitle": "Confirmer le paiement de {{number}}",
+    "confirmQuestion": "Débiter {{amount}} du compte de {{customer}} ?",
+    "confirmed": "Paiement confirmé"
   },
   "common": {
     "save": "Enregistrer",

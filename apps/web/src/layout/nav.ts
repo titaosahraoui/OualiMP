@@ -8,6 +8,7 @@ const ORDERS: NavItem = { to: "/orders", label: "nav.orders" };
 const NEW_ORDER: NavItem = { to: "/orders/new", label: "nav.newOrder" };
 const CASH_DESK: NavItem[] = [
   { to: "/cash/deposits/new", label: "nav.cashDesk" },
+  { to: "/cash/orders", label: "nav.confirmations" },
   { to: "/cash/deposits", label: "nav.depositsToday" },
   CLIENTS,
   { to: "/cash/closing", label: "nav.cashClosing" },

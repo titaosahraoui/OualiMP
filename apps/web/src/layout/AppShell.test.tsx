@@ -99,7 +99,7 @@ it("a cashier sees the cash desk menu, not the admin menu", async () => {
   mockMe(CASHIER);
   renderApp("/");
   expect(await screen.findByRole("link", { name: "Caisse" })).toBeInTheDocument();
-  for (const label of ["Versements du jour", "Clients", "Clôture de caisse"]) {
+  for (const label of ["Commandes à confirmer", "Versements du jour", "Clients", "Clôture de caisse"]) {
     expect(screen.getByRole("link", { name: label })).toBeInTheDocument();
   }
   expect(screen.queryByRole("link", { name: "Utilisateurs" })).toBeNull();

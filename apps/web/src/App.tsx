@@ -15,6 +15,7 @@ import { PlantsPage } from "./admin/PlantsPage";
 import { UsersPage } from "./admin/UsersPage";
 import { ClosingPage } from "./cash/ClosingPage";
 import { ClosingsPage } from "./cash/ClosingsPage";
+import { ConfirmationsPage } from "./cash/ConfirmationsPage";
 import { DepositPage } from "./cash/DepositPage";
 import { DepositsPage } from "./cash/DepositsPage";
 import { ReceiptPage } from "./cash/ReceiptPage";
@@ -91,6 +92,7 @@ export function App() {
                   <Route path="deposits" element={<DepositsPage />} />
                   <Route path="receipts/:id" element={<ReceiptPage />} />
                   <Route path="closings" element={<ClosingsPage />} />
+                  <Route path="orders" element={<ConfirmationsPage />} />
                   <Route
                     element={
                       <RequireAuth roles={["cashier", "admin"]}>
