@@ -22,6 +22,9 @@ importers:
       '@oualimp/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@tabler/icons-react':
+        specifier: 3.31.0
+        version: 3.31.0(react@18.3.1)
       '@tanstack/react-query':
         specifier: ^5.107.2
         version: 5.107.2(@types/react@18.3.31)(react@18.3.1)
@@ -622,6 +625,14 @@ packages:
     resolution: {integrity: sha512-gVfBrzSqeYl0/QRJegeK9njmGxojS3oiU9cAHNY0wU22AjS44dGzt4WnnuYsTCNO8P40H4Ulykg8cxq2zWWo9Q==}
     cpu: [x64]
     os: [win32]
+
+  '@tabler/icons-react@3.31.0':
+    resolution: {integrity: sha512-2rrCM5y/VnaVKnORpDdAua9SEGuJKVqPtWxeQ/vUVsgaUx30LDgBZph7/lterXxDY1IKR6NO//HDhWiifXTi3w==}
+    peerDependencies:
+      react: '>= 16'
+
+  '@tabler/icons@3.31.0':
+    resolution: {integrity: sha512-dblAdeKY3+GA1U+Q9eziZ0ooVlZMHsE8dqP0RkwvRtEsAULoKOYaCUOcJ4oW1DjWegdxk++UAt2SlQVnmeHv+g==}
 
   '@tanstack/query-core@5.107.2':
     resolution: {integrity: sha512-npIQ9T9CpaEHgwCeqmazMtiBePlaSxfzt5qee2C8KLJnA9Kmiri0Rxls9bCdd0GXu9xCvdWA16t4GWP/bcOXbw==}
@@ -2130,6 +2141,13 @@ snapshots:
 
   '@rollup/rollup-win32-x64-msvc@4.68.5':
     optional: true
+
+  '@tabler/icons-react@3.31.0(react@18.3.1)':
+    dependencies:
+      '@tabler/icons': 3.31.0
+      react: 18.3.1
+
+  '@tabler/icons@3.31.0': {}
 
   '@tanstack/query-core@5.107.2': {}
 

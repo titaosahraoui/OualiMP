@@ -1,0 +1,11 @@
+/* The sidebar is a shade off the page so the content area reads as the workspace. */
+.shell-navbar {
+  background: var(--mantine-color-gray-0);
+}
+[data-mantine-color-scheme="dark"] .shell-navbar {
+  background: var(--mantine-color-dark-8);
+}
+
+.shell-user {
+  border-top: 1px solid var(--mantine-color-default-border);
+}

@@ -52,7 +52,7 @@ it("shows each role's ceilings in French, amounts in DZD", async () => {
 it("the Admin row is read-only and unlimited", async () => {
   ceilingsApi();
   renderApp("/admin/ceilings");
-  await screen.findByText("Administrateur");
+  await screen.findByRole("row", { name: /^Administrateur / });
   expect(within(row("Administrateur")).getAllByText("Illimité")).toHaveLength(2);
   expect(within(row("Administrateur")).queryByRole("button", { name: "Modifier" })).toBeNull();
 });

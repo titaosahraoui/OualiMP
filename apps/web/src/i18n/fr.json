@@ -17,7 +17,9 @@
     "logout": "Se déconnecter",
     "refresh": "Actualiser",
     "welcome": "Bienvenue, {{name}}",
-    "menu": "Menu"
+    "menu": "Menu",
+    "darkMode": "Mode sombre",
+    "lightMode": "Mode clair"
   },
   "nav": {
     "dashboard": "Tableau de bord",
@@ -37,6 +39,12 @@
     "ceilings": "Plafonds",
     "gate": "Sortie",
     "audit": "Journal"
+  },
+  "navSection": {
+    "sales": "Ventes",
+    "cash": "Trésorerie",
+    "plant": "Usine",
+    "admin": "Administration"
   },
   "pages": {
     "comingSoon": "Bientôt disponible"

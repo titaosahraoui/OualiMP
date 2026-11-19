@@ -1,4 +1,4 @@
-import { Badge, Stack, Text } from "@mantine/core";
+import { Badge, Card, Group, Stack, Text, Title } from "@mantine/core";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Navigate } from "react-router-dom";
@@ -33,12 +33,27 @@ export function HomePage() {
   const status = health.isPending ? "checking" : health.isSuccess ? "online" : "unreachable";
   const color = { checking: "gray", online: "green", unreachable: "red" }[status];
 
+  const today = new Intl.DateTimeFormat("fr-FR", {
+    timeZone: "Africa/Algiers",
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(new Date());
+
   return (
-    <Stack gap="md" align="flex-start">
-      <Text size="xl">{t("shell.welcome", { name: user?.full_name ?? "" })}</Text>
-      <Badge color={color} size="lg" variant="light">
-        {t(`health.${status}`)}
-      </Badge>
-    </Stack>
+    <Card maw={640}>
+      <Stack gap="xs">
+        <Title order={2}>{t("shell.welcome", { name: user?.full_name ?? "" })}</Title>
+        <Text c="dimmed" tt="capitalize">
+          {user ? `${t(`roles.${user.role}`)} · ${today}` : today}
+        </Text>
+        <Group mt="sm">
+          <Badge color={color} size="lg" variant="dot">
+            {t(`health.${status}`)}
+          </Badge>
+        </Group>
+      </Stack>
+    </Card>
   );
 }

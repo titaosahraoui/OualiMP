@@ -29,6 +29,7 @@ import { GatePage } from "./gate/GatePage";
 import { DashboardPage } from "./dashboard/DashboardPage";
 import { HomePage } from "./home/HomePage";
 import { AppShell } from "./layout/AppShell";
+import { theme } from "./theme";
 import { OrderForm } from "./orders/OrderForm";
 import { OrderPage } from "./orders/OrderPage";
 import { OrdersPage } from "./orders/OrdersPage";
@@ -42,7 +43,7 @@ function ComingSoon() {
 export function App() {
   const [queryClient] = useState(() => new QueryClient());
   return (
-    <MantineProvider defaultColorScheme="auto">
+    <MantineProvider theme={theme} defaultColorScheme="auto">
       <QueryClientProvider client={queryClient}>
         <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
           <AuthProvider>
