@@ -7,8 +7,10 @@ import csv
 import io
 import re
 import unicodedata
+import uuid
 from dataclasses import dataclass
 from decimal import Decimal
+from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -17,7 +19,7 @@ from oualimp.modules.accounts import EntryKind, post_entry
 from oualimp.modules.audit import record_event
 from oualimp.modules.customers.models import Customer, CustomerKind
 from oualimp.modules.customers.schemas import CustomerIn
-from oualimp.modules.customers.service import CustomerError, create_customer
+from oualimp.modules.customers.service import CustomerError, created_event, insert_customer
 from oualimp.modules.identity import CurrentUser
 from oualimp.money import CENTS, to_str
 
@@ -182,9 +184,37 @@ def parse_customer_csv(raw: bytes) -> ParsedFile:
     return ParsedFile([] if errors else rows, errors)
 
 
-def import_customers(db: Session, rows: list[ImportRow], actor: CurrentUser) -> ImportReport:
+def import_customers(
+    db: Session, rows: list[ImportRow], actor: CurrentUser, *, dry_run: bool = False
+) -> ImportReport:
     """Create each new Customer with its Credit Limit and Opening Balance. Rows whose legacy number
-    already exists are skipped, so a rerun posts nothing twice. Invalid rows are reported, not raised."""
+    already exists are skipped, so a rerun posts nothing twice. Invalid rows are reported, not raised.
+
+    `dry_run` reports the same thing, then undoes its writes itself (a savepoint), so nothing is left
+    to commit. It audits nothing: writing an audit event takes the audit-chain lock until the
+    transaction ends, which would block every audited action in the application meanwhile."""
+    if not dry_run:
+        return _import(db, rows, actor, audited=True)
+    trial = db.begin_nested()
+    try:
+        return _import(db, rows, actor, audited=False)
+    finally:
+        trial.rollback()
+
+
+def _import(db: Session, rows: list[ImportRow], actor: CurrentUser, *, audited: bool) -> ImportReport:
+    def audit(action: str, entity_id: uuid.UUID | None, data: dict[str, Any]) -> None:
+        if audited:
+            record_event(
+                db,
+                actor_id=actor.id,
+                actor_name=actor.username,
+                action=action,
+                entity_type="customer",
+                entity_id=entity_id,
+                data=data,
+            )
+
     created = 0
     skipped: list[str] = []
     errors: list[RowError] = []
@@ -204,7 +234,8 @@ def import_customers(db: Session, rows: list[ImportRow], actor: CurrentUser) -> 
                     nif=row.nif,
                     rc=row.rc,
                 )
-                customer = create_customer(db, data, actor)
+                customer = insert_customer(db, data)
+                audit("customer.created", customer.id, created_event(customer))
                 customer.legacy_number = row.legacy_number
                 customer.credit_limit = row.credit_limit
                 db.flush()
@@ -218,14 +249,10 @@ def import_customers(db: Session, rows: list[ImportRow], actor: CurrentUser) -> 
                         label=f"ANC-{row.legacy_number}",
                         note="Import",
                     )
-                record_event(
-                    db,
-                    actor_id=actor.id,
-                    actor_name=actor.username,
-                    action="customer.imported",
-                    entity_type="customer",
-                    entity_id=customer.id,
-                    data={
+                audit(
+                    "customer.imported",
+                    customer.id,
+                    {
                         "numero": row.legacy_number,
                         "credit_limit": to_str(row.credit_limit),
                         "opening_balance": to_str(row.opening_balance),
@@ -239,13 +266,9 @@ def import_customers(db: Session, rows: list[ImportRow], actor: CurrentUser) -> 
             continue
         created += 1
         opening_total += row.opening_balance
-    record_event(
-        db,
-        actor_id=actor.id,
-        actor_name=actor.username,
-        action="customers.imported",
-        entity_type="customer",
-        entity_id=None,
-        data={"created": created, "skipped": len(skipped), "opening_total": to_str(opening_total)},
+    audit(
+        "customers.imported",
+        None,
+        {"created": created, "skipped": len(skipped), "opening_total": to_str(opening_total)},
     )
     return ImportReport(created=created, skipped=skipped, opening_total=opening_total, errors=errors)

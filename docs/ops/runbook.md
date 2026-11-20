@@ -44,7 +44,7 @@ Do these in order, the week before the first real day:
   $DC exec api oualimp import-customers /tmp/clients.csv --by <admin username>
   ```
 
-  It prints `N to create, opening total …` and writes nothing. Errors are listed as `line N: <code>`. The common ones:
+  It prints `N to create, opening total …` and writes nothing, not even to the audit trail, so it doesn't hold up anyone using the application: run it as often as needed, during working hours too. Errors are listed as `line N: <code>`. The common ones:
   - `phone_invalid`: 9–15 digits.
   - `nif_invalid`: 15–20 digits.
   - `nif_taken`: the same NIF twice.
@@ -56,7 +56,7 @@ Do these in order, the week before the first real day:
   Line numbers are the file's own lines, as a text editor shows them (a cell typed with Alt+Enter spans several).
 
   Fix the CSV and run the dry run again until it reports no errors.
-- [ ] **Import for real:** the same command with `--commit`. Running it again is harmless: Customers already imported are listed as `skipped` and nothing is posted twice.
+- [ ] **Import for real:** the same command with `--commit`, outside working hours: until it finishes, every action that writes to the audit trail (Overrides, Credit Limit changes, Adjustments, cancellations, new Customers, …) waits for it. Running it again is harmless: Customers already imported are listed as `skipped` and nothing is posted twice.
 - [ ] **Spot-check three Customers** in the web app against the old system: one in credit, one in debt, one at zero. Search by their old number ("N° ancien").
 - [ ] **Paper booklets:** print, per Plant, pre-numbered Delivery Note booklets `BLP-<plant code>-000001`, `-000002`, … (six digits, no year). Give them to the commercial agents and keep them for outages (section 7).
 - [ ] **Backups:** cron installed, one manual `backup.sh` run, one manual `restore-check.sh` run, and both succeeded (section 5).

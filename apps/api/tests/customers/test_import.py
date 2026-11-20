@@ -2,10 +2,11 @@ from decimal import Decimal
 
 import pytest
 from conftest import client_as, make_user
-from sqlalchemy import select
+from sqlalchemy import func, select, text
 
 from oualimp.modules.accounts import AccountEntry, EntryKind, balance
 from oualimp.modules.audit import AuditEvent
+from oualimp.modules.audit.service import _CHAIN_LOCK
 from oualimp.modules.customers import (
     Customer,
     CustomerKind,
@@ -179,6 +180,43 @@ def test_import_audits(db, admin_user):
     assert len(summary) == 1
     assert summary[0].data == {"created": 3, "skipped": 0, "opening_total": "10000.00"}
     assert summary[0].actor_name == "importer"
+
+
+def holds_audit_chain_lock(db) -> bool:
+    """Whether this session's transaction holds the advisory lock every audit write takes."""
+    return db.scalar(
+        text(
+            "select count(*) > 0 from pg_locks where locktype = 'advisory' and pid = pg_backend_pid()"
+            " and ((classid::bigint << 32) | objid::bigint) = :k"
+        ),
+        {"k": _CHAIN_LOCK},
+    )
+
+
+def test_dry_run_reports_like_the_real_import_without_auditing_or_taking_the_chain_lock(db, admin_user):
+    rows = parse_customer_csv(CSV.replace("0550 12 34 56", "12").encode()).rows  # one invalid row too
+    events_before = db.scalar(select(func.count()).select_from(AuditEvent))
+
+    trial = import_customers(db, rows, admin_user, dry_run=True)
+
+    assert (trial.created, trial.skipped, trial.opening_total) == (2, [], Decimal("-2500.00"))
+    assert trial.errors == [RowError(2, "phone_invalid")]
+    assert not holds_audit_chain_lock(db)
+    assert db.scalar(select(func.count()).select_from(AuditEvent)) == events_before
+    # It undid its own writes: there is nothing left for a careless caller to commit.
+    assert db.scalars(select(Customer)).all() == []
+    assert db.scalars(select(AccountEntry)).all() == []
+
+    real = import_customers(db, rows, admin_user)
+    assert real == trial
+    assert holds_audit_chain_lock(db)  # the check above can tell
+
+
+def test_dry_run_sees_customers_already_imported(db, admin_user):
+    import_customers(db, _rows(), admin_user)
+    trial = import_customers(db, _rows(), admin_user, dry_run=True)
+    assert (trial.created, trial.skipped) == (0, ["C001", "C002", "C003"])
+    assert len(db.scalars(select(Customer)).all()) == 3
 
 
 def test_search_matches_legacy_number(db, admin_user):

@@ -77,7 +77,7 @@ def _import_customers(db: Session, path: str, by: str, commit: bool) -> int:
     errors = parsed.errors
     report = None
     if not errors:
-        report = import_customers(db, parsed.rows, actor)
+        report = import_customers(db, parsed.rows, actor, dry_run=not commit)
         errors = report.errors
     for err in errors:
         print(f"line {err.line}: {err.code} {err.detail}".rstrip(), file=sys.stderr)
