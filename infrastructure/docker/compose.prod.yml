@@ -31,6 +31,8 @@ services:
       OUALIMP_MIGRATION_DB_PASSWORD: ${POSTGRES_PASSWORD}
       OUALIMP_COOKIE_SECURE: "true"
       OUALIMP_COMPANY_NAME: ${OUALIMP_COMPANY_NAME:-OualiMP}
+    # Healthy = ready to serve: /api/health also checks the database as oualimp_app
+    # (/api/health/live only checks that the process answers).
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
       interval: 5s

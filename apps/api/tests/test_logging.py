@@ -100,7 +100,7 @@ def test_an_unhandled_error_is_logged_with_its_traceback(json_logs):
 
 
 def test_successful_health_checks_are_not_logged(json_logs):
-    TestClient(create_app()).get("/api/health")
+    TestClient(create_app()).get("/api/health/live")
     assert requests_logged(json_logs()) == []
 
 

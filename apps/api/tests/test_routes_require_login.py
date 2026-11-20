@@ -1,4 +1,4 @@
-"""Every route except health, login and logout answers 401 without a session cookie."""
+"""Every route except the health checks, login and logout answers 401 without a session cookie."""
 
 import re
 
@@ -8,7 +8,7 @@ from conftest import make_test_client
 from oualimp.main import create_app
 
 ZERO = "00000000-0000-0000-0000-000000000000"
-PUBLIC = {("GET", "/api/health"), ("POST", "/api/auth/login"), ("POST", "/api/auth/logout")}
+PUBLIC = {("GET", "/api/health"), ("GET", "/api/health/live"), ("POST", "/api/auth/login"), ("POST", "/api/auth/logout")}
 
 
 def protected_routes():

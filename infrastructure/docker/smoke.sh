@@ -1,5 +1,6 @@
 #!/bin/sh
-# Smoke test for the production stack: HTTPS health of the API and the web app being served.
+# Smoke test for the production stack, over HTTPS: the API process answers (/api/health/live), the API
+# reaches its database (/api/health), and the web app is served.
 # Usage: sh infrastructure/docker/smoke.sh [base_url]   (default https://localhost)
 set -u
 BASE="${1:-https://localhost}"
@@ -14,7 +15,8 @@ check() { # check <label> <path> <expected substring>
   fi
 }
 
-check "api health" "/api/health" '"status":"ok"'
+check "api live" "/api/health/live" '"status":"ok"'
+check "api health (database)" "/api/health" '"status":"ok"'
 check "web app served" "/" '<div id="root">'
 check "client routes fall back to index.html" "/some/client/route" '<div id="root">'
 

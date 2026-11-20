@@ -5440,6 +5440,7 @@
     },
     "/api/health": {
       "get": {
+        "description": "Ready to serve: the database answers, as the role the application connects with.",
         "operationId": "health_api_health_get",
         "responses": {
           "200": {
@@ -5455,9 +5456,35 @@
               }
             },
             "description": "Successful Response"
+          },
+          "503": {
+            "description": "database_unavailable"
           }
         },
         "summary": "Health"
+      }
+    },
+    "/api/health/live": {
+      "get": {
+        "description": "The process answers (no database access).",
+        "operationId": "health_live_api_health_live_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Health Live Api Health Live Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health Live"
       }
     },
     "/api/order-increases": {

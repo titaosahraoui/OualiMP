@@ -508,6 +508,7 @@ dev = [
     { name = "httpx2" },
     { name = "pytest" },
     { name = "pytest-freezer" },
+    { name = "pyyaml" },
     { name = "ruff" },
 ]
 
@@ -528,6 +529,7 @@ dev = [
     { name = "httpx2", specifier = ">=2.16.2" },
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "pytest-freezer", specifier = ">=0.4.9" },
+    { name = "pyyaml", specifier = ">=6.0.3" },
     { name = "ruff", specifier = ">=0.17.6" },
 ]
 

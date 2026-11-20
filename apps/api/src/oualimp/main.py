@@ -1,8 +1,14 @@
-from fastapi import APIRouter, Depends, FastAPI, Request
+import logging
+
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
 from oualimp.config import Settings, get_settings
+from oualimp.db import get_db
 from oualimp.logs import RequestContextMiddleware, configure_logging
 
 from oualimp.modules.accounts import router as accounts_router
@@ -14,6 +20,8 @@ from oualimp.modules.dashboard import router as dashboard_router
 from oualimp.modules.gate import router as gate_router
 from oualimp.modules.identity import Role, admin_router, auth_router, require_roles
 from oualimp.modules.pricing import router as pricing_router
+
+logger = logging.getLogger("oualimp.health")
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -29,8 +37,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     api = APIRouter(prefix="/api")
 
-    @api.get("/health")
-    def health() -> dict[str, str]:
+    @api.get("/health/live")
+    def health_live() -> dict[str, str]:
+        """The process answers (no database access)."""
+        return {"status": "ok"}
+
+    @api.get("/health", responses={503: {"description": "database_unavailable"}})
+    def health(db: Session = Depends(get_db)) -> dict[str, str]:
+        """Ready to serve: the database answers, as the role the application connects with."""
+        try:
+            db.execute(text("select 1"))
+        except SQLAlchemyError:
+            logger.exception("database_unavailable")
+            raise HTTPException(503, "database_unavailable") from None
         return {"status": "ok"}
 
     api.include_router(auth_router)

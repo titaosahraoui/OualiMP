@@ -43,7 +43,7 @@ The stack is PostgreSQL + API + Caddy (TLS, serves the web build, proxies `/api`
 ```bash
 cp infrastructure/docker/.env.example infrastructure/docker/.env   # set OUALIMP_DOMAIN, POSTGRES_PASSWORD and APP_DB_PASSWORD
 docker compose -f infrastructure/docker/compose.prod.yml --env-file infrastructure/docker/.env up -d --build --wait
-sh infrastructure/docker/smoke.sh https://<your-domain>   # checks API health and the web app over HTTPS
+sh infrastructure/docker/smoke.sh https://<your-domain>   # checks the API (process and database) and the web app over HTTPS
 ```
 
 `.env` variables: `OUALIMP_DOMAIN` (public domain), `POSTGRES_PASSWORD` (database owner, used only for migrations and `set-app-db-password`), `APP_DB_PASSWORD` (password of the `oualimp_app` role the API runs as), `OUALIMP_COMPANY_NAME` (optional; printed on Receipts, default `OualiMP`), `BACKUP_DIR` and `BACKUP_REMOTE` (backups, see the runbook). On every start the API container runs `alembic upgrade head` then `oualimp set-app-db-password`, which sets the role's login password from `APP_DB_PASSWORD`; changing the value and restarting the stack rotates it.
