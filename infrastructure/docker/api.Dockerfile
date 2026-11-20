@@ -12,8 +12,8 @@ COPY apps/api/ ./
 RUN uv sync --frozen --no-dev
 
 ENV PATH="/app/.venv/bin:$PATH"
-COPY infrastructure/docker/api-entrypoint.sh /usr/local/bin/api-entrypoint.sh
-RUN chmod +x /usr/local/bin/api-entrypoint.sh
+COPY infrastructure/docker/api-entrypoint.sh infrastructure/docker/api-migrate.sh /usr/local/bin/
+RUN chmod +x /usr/local/bin/api-entrypoint.sh /usr/local/bin/api-migrate.sh
 
 RUN useradd --system --uid 10001 app && chown -R app /app
 USER app

@@ -42,7 +42,7 @@ A **modular monolith** on **one VPS** ([ADR 0001](../adr/0001-modular-monolith.m
 | Frontend | React + TypeScript (Vite), Mantine, TanStack Query, React Router, i18next (French) |
 | Contracts | OpenAPI exported by FastAPI → `packages/contracts` (openapi-typescript + openapi-fetch) |
 | Database | PostgreSQL 16 |
-| Runtime | Docker Compose: `db`, `api`, `caddy` |
+| Runtime | Docker Compose: `db`, `migrate` (one-shot, as the schema owner), `api`, `caddy` |
 | Auth | Personal accounts, server-side sessions in Postgres, HttpOnly cookie, 30 min idle timeout |
 
 ## 3. Repository layout
@@ -179,8 +179,10 @@ Agent: create Order ──▶ Cashier: Deposit? + Payment Confirmation ──▶
 - **Lock order** (to avoid deadlocks, always acquired in this order): Cashier (`lock_cashier`) → Order row (`lock_order`) → Withdrawal row → Customer account (`lock_account`) → document number counter (`next_number`) → audit. Never lock an Order after an account.
 - **Audit:** Overrides, Credit Limit changes, discounts beyond ceiling, Adjustments, cancellations, user/role changes.
 - **Errors:** API returns `{"detail": "<snake_case_code>"}`; French text lives only in the web i18n files.
+- **Logging:** standard-library `logging`, one JSON object per line on stdout (`oualimp/logs.py`; level `OUALIMP_LOG_LEVEL`, default `INFO`). Every request gets an ID — the incoming `X-Request-ID` if it is short and safe, otherwise a new one — echoed in the response and attached to every line logged while it runs. One `request` line per request (method, path, status, duration; successful `/api/health*` checks are not logged); an unhandled error logs `unhandled_error` with its traceback and answers 500 `internal_error`. Bodies, query strings, headers and cookies are never logged, so passwords and session cookies stay out of the logs.
 - **Time:** stored UTC (`timestamptz`), displayed in `Africa/Algiers`. Money: `numeric(14,2)` DZD.
-- **Database roles:** migrations run as the schema owner (`oualimp`); the application connects as the non-owner role `oualimp_app`, which cannot alter tables, disable triggers or truncate, and has no UPDATE/DELETE on append-only tables ([ADR 0003](../adr/0003-audit-trail-tamper-evidence.md)).
+- **Database roles:** migrations run as the schema owner (`oualimp`), in the one-shot `migrate` service, the only container besides `db` given the owner password; the application connects as the non-owner role `oualimp_app`, which cannot alter tables, disable triggers or truncate, and has no UPDATE/DELETE on append-only tables ([ADR 0003](../adr/0003-audit-trail-tamper-evidence.md)).
+- **Health:** `GET /api/health/live` answers as long as the process runs; `GET /api/health` also runs `select 1` on the request's database session (as `oualimp_app` in production) and answers 503 `database_unavailable` when it fails. The compose healthcheck uses `/api/health` (healthy = ready to serve); `smoke.sh` checks both.
 - **Security:** HTTPS only, argon2 password hashing, SameSite=Strict cookie, login lock after 5 failures for 15 min.
 - **Backups:** `infrastructure/ops/backup.sh` (cron, nightly) records the audit head then runs `pg_dump -Fc`, keeps 30 days locally and copies off the VPS with rclone (`BACKUP_REMOTE`, 30 days); `restore-check.sh` (monthly) restores into a throw-away database and checks that the recorded audit event is there. See the [runbook](../ops/runbook.md).
 - **Connectivity:** Plants use internet + 4G backup router; outage fallback is pre-printed paper BLs entered afterwards.

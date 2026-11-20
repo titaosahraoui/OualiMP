@@ -29,21 +29,26 @@ Tests:
 pnpm test:api            # API tests against the oualimp_test database
 pnpm --filter web test   # web tests
 pnpm gen:contracts       # regenerate TypeScript API types after changing the API
+cd apps/api && uv run ruff check .   # lint the API
 ```
+
+CI (`.github/workflows/ci.yml`, on every push to `main` and every pull request) runs the same checks: ruff and the API tests against a PostgreSQL 16 service, the web tests and type check, and `pnpm gen:contracts` must leave `packages/contracts` unchanged.
 
 The dev database listens on **55432** so it does not clash with locally installed PostgreSQL servers (5432–5434).
 
 ## Production (single VPS)
 
-The stack is PostgreSQL + API + Caddy (TLS, serves the web build, proxies `/api`). Migrations run automatically when the API starts, as the database owner; the API itself connects as the non-owner role `oualimp_app` (password `APP_DB_PASSWORD`), which cannot alter tables, disable triggers or truncate (ADR 0003).
+The stack is PostgreSQL + API + Caddy (TLS, serves the web build, proxies `/api`). On every `up`, a one-shot `migrate` service applies the migrations as the database owner and exits before the API starts; the API itself connects as the non-owner role `oualimp_app` (password `APP_DB_PASSWORD`), which cannot alter tables, disable triggers or truncate (ADR 0003).
 
 ```bash
 cp infrastructure/docker/.env.example infrastructure/docker/.env   # set OUALIMP_DOMAIN, POSTGRES_PASSWORD and APP_DB_PASSWORD
 docker compose -f infrastructure/docker/compose.prod.yml --env-file infrastructure/docker/.env up -d --build --wait
-sh infrastructure/docker/smoke.sh https://<your-domain>   # checks API health and the web app over HTTPS
+sh infrastructure/docker/smoke.sh https://<your-domain>   # checks the API (process and database) and the web app over HTTPS
 ```
 
-`.env` variables: `OUALIMP_DOMAIN` (public domain), `POSTGRES_PASSWORD` (database owner, used only for migrations and `set-app-db-password`), `APP_DB_PASSWORD` (password of the `oualimp_app` role the API runs as), `OUALIMP_COMPANY_NAME` (optional; printed on Receipts, default `OualiMP`), `BACKUP_DIR` and `BACKUP_REMOTE` (backups, see the runbook). On every start the API container runs `alembic upgrade head` then `oualimp set-app-db-password`, which sets the role's login password from `APP_DB_PASSWORD`; changing the value and restarting the stack rotates it.
+`.env` variables: `OUALIMP_DOMAIN` (public domain), `POSTGRES_PASSWORD` (database owner, given only to the database and the `migrate` service), `APP_DB_PASSWORD` (password of the `oualimp_app` role the API runs as), `OUALIMP_COMPANY_NAME` (optional; printed on Receipts, default `OualiMP`), `OUALIMP_LOG_LEVEL` (optional, default `INFO`), `BACKUP_DIR` and `BACKUP_REMOTE` (backups, see the runbook). On every `up` the `migrate` service runs `alembic upgrade head` then `oualimp set-app-db-password`, which sets the role's login password from `APP_DB_PASSWORD`, and exits; `api` starts only after it succeeds (`docker compose ... logs migrate` if it does not). Changing the value and running `up` again rotates it. The `api` container never receives `POSTGRES_PASSWORD` (ADR 0003).
+
+The API logs JSON lines to stdout (`docker compose ... logs api`, one `request` line per request with its `request_id`, which the response echoes in `X-Request-ID`; unhandled errors are logged as `unhandled_error` with the traceback). Set `OUALIMP_LOG_LEVEL` (default `INFO`) to change the level.
 
 Operator commands (inside the API container): `docker compose -f infrastructure/docker/compose.prod.yml --env-file infrastructure/docker/.env exec api oualimp create-admin --username U --full-name N` and `... exec api oualimp audit-verify`. `sh infrastructure/docker/walk-plan2.sh` walks customers, credit limits, deposits and cash closing over HTTP on a fresh stack (see its header).
 

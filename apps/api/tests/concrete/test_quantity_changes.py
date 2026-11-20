@@ -1,8 +1,6 @@
 from decimal import Decimal
 
-import pytest
 from concrete.helpers import confirmed_order, make_order, priced_plant
-from oualimp.modules.concrete import OrderKind, OrderStatus
 
 
 def test_increase_charges_the_quote_difference(agent_client, cashier_client, db, customer, freezer):
@@ -75,7 +73,7 @@ def test_completed_order_reopens_after_increase(agent_client, cashier_client, db
 
     # Increase by 1.00 m³
     inc = agent_client.post(f"/api/orders/{o['id']}/increases", json={"quantity_m3": "1.00"}).json()
-    cashier_client.post(f"/api/deposits", json={"customer_id": str(customer.id), "method": "cash", "amount": "11662.00"})
+    cashier_client.post("/api/deposits", json={"customer_id": str(customer.id), "method": "cash", "amount": "11662.00"})
     cashier_client.post(f"/api/order-increases/{inc['id']}/confirm-payment")
 
     # Order status is back to in_progress with remaining 1.00 m³

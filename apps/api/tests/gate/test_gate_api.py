@@ -1,9 +1,5 @@
-from datetime import date
-from decimal import Decimal
 
-import pytest
 from concrete.helpers import confirmed_order, client_for_plant, priced_plant
-from conftest import make_user
 from oualimp.modules.identity import Role
 
 
