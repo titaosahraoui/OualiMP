@@ -4,10 +4,11 @@
 COMPOSE_FILE="${COMPOSE_FILE:-infrastructure/docker/compose.prod.yml}"
 ENV_FILE="${ENV_FILE:-infrastructure/docker/.env}"
 
-# env_value KEY: KEY's value in $ENV_FILE (last assignment wins), empty if absent.
+# env_value KEY: KEY's value in $ENV_FILE (last assignment wins), empty if absent. One pair of
+# surrounding quotes is removed, as Compose does: KEY="a b" and KEY='a b' both give a b.
 env_value() {
   [ -f "$ENV_FILE" ] || return 0
-  sed -n "s/^$1=//p" "$ENV_FILE" | tail -1 | tr -d '\r'
+  sed -n "s/^$1=//p" "$ENV_FILE" | tail -1 | tr -d '\r' | sed -e 's/^"\(.*\)"$/\1/' -e t -e "s/^'\(.*\)'$/\1/"
 }
 
 BACKUP_DIR="${BACKUP_DIR-$(env_value BACKUP_DIR)}"

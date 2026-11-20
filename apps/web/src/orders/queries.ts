@@ -8,6 +8,9 @@ import { ApiError, errorCode } from "../api/errors";
 import { useAuth } from "../auth/AuthProvider";
 import { CUSTOMERS_KEY } from "../customers/queries";
 
+// Orders. Their Withdrawals and Adjustments are in `withdrawalQueries`, quantity increases in
+// `increaseQueries`, the printable Delivery Note in `../withdrawals/queries`.
+
 export type Order = components["schemas"]["OrderOut"];
 export type OrderIn = components["schemas"]["OrderIn"];
 /** `discount_pct` has a server default, so an Internal Order omits it (the generated type marks it required). */
@@ -17,15 +20,7 @@ export type OrderKind = components["schemas"]["OrderKind"];
 export type Quote = components["schemas"]["QuoteOut"];
 export type PriceList = components["schemas"]["PriceListOut"];
 export type PaymentPreview = components["schemas"]["PaymentPreviewOut"];
-export type Withdrawal = components["schemas"]["WithdrawalOut"];
-export type WithdrawalStatus = components["schemas"]["WithdrawalStatus"];
-export type DeliveryNote = components["schemas"]["DeliveryNoteOut"];
-export type WithdrawalIn = components["schemas"]["WithdrawalIn"];
-export type OrderIncrease = components["schemas"]["OrderIncreaseOut"];
 export type PendingIncrease = components["schemas"]["PendingIncreaseOut"];
-export type IncreaseIn = components["schemas"]["IncreaseIn"];
-export type Adjustment = components["schemas"]["AdjustmentOut"];
-export type AdjustmentIn = components["schemas"]["AdjustmentIn"];
 export type MyCeiling = components["schemas"]["MyCeilingOut"];
 
 export const ORDERS_KEY = ["orders"] as const;
@@ -250,88 +245,6 @@ export function useGrantOverride(id: string) {
   });
 }
 
-export function useWithdrawals(orderId: string) {
-  return useQuery({
-    queryKey: [...ORDERS_KEY, orderId, "withdrawals"],
-    queryFn: async () => {
-      const { data, error } = await api.GET("/api/orders/{order_id}/withdrawals", {
-        params: { path: { order_id: orderId } },
-      });
-      if (!data) throw new ApiError(errorCode(error));
-      return data;
-    },
-  });
-}
-
-export function useCreateWithdrawal(orderId: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (body: WithdrawalIn) => {
-      const { data, error } = await api.POST("/api/orders/{order_id}/withdrawals", {
-        params: { path: { order_id: orderId } },
-        body,
-      });
-      if (!data) throw new ApiError(errorCode(error));
-      return data;
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: [...ORDERS_KEY, orderId] });
-      qc.invalidateQueries({ queryKey: [...ORDERS_KEY, orderId, "withdrawals"] });
-    },
-  });
-}
-
-export type PaperWithdrawalIn = components["schemas"]["PaperWithdrawalIn"];
-
-export function useCreatePaperWithdrawal(orderId: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (body: PaperWithdrawalIn) => {
-      const { data, error } = await api.POST("/api/orders/{order_id}/paper-withdrawals", {
-        params: { path: { order_id: orderId } },
-        body,
-      });
-      if (!data) throw new ApiError(errorCode(error));
-      return data;
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: [...ORDERS_KEY, orderId] });
-      qc.invalidateQueries({ queryKey: [...ORDERS_KEY, orderId, "withdrawals"] });
-    },
-  });
-}
-
-export function useCancelWithdrawal(orderId: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async ({ withdrawalId, reason }: { withdrawalId: string; reason: string }) => {
-      const { data, error } = await api.POST("/api/withdrawals/{id}/cancel", {
-        params: { path: { id: withdrawalId } },
-        body: { reason },
-      });
-      if (!data) throw new ApiError(errorCode(error));
-      return data;
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: [...ORDERS_KEY, orderId] });
-      qc.invalidateQueries({ queryKey: [...ORDERS_KEY, orderId, "withdrawals"] });
-    },
-  });
-}
-
-export function useDeliveryNote(withdrawalId: string) {
-  return useQuery({
-    queryKey: ["withdrawals", withdrawalId, "note"],
-    queryFn: async () => {
-      const { data, error } = await api.GET("/api/withdrawals/{id}/note", {
-        params: { path: { id: withdrawalId } },
-      });
-      if (!data) throw new ApiError(errorCode(error));
-      return data;
-    },
-  });
-}
-
 export function useMyCeiling() {
   return useQuery({
     queryKey: ["auth", "me", "ceiling"],
@@ -340,124 +253,6 @@ export function useMyCeiling() {
       if (!data) throw new ApiError(errorCode(error));
       return data;
     },
-  });
-}
-
-export function useRequestIncrease(orderId: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (body: IncreaseIn) => {
-      const { data, error } = await api.POST("/api/orders/{order_id}/increases", {
-        params: { path: { order_id: orderId } },
-        body,
-      });
-      if (!data) throw new ApiError(errorCode(error));
-      return data;
-    },
-    onSuccess: async () => {
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: [...ORDERS_KEY, orderId] }),
-        qc.invalidateQueries({ queryKey: ORDERS_KEY }),
-        qc.invalidateQueries({ queryKey: ["order-increases"] }),
-        qc.invalidateQueries({ queryKey: CUSTOMERS_KEY }),
-      ]);
-    },
-  });
-}
-
-export function useCancelIncrease(orderId: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (increaseId: string) => {
-      const { data, error } = await api.POST("/api/order-increases/{id}/cancel", {
-        params: { path: { id: increaseId } },
-      });
-      if (!data) throw new ApiError(errorCode(error));
-      return data;
-    },
-    onSuccess: async () => {
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: [...ORDERS_KEY, orderId] }),
-        qc.invalidateQueries({ queryKey: ORDERS_KEY }),
-        qc.invalidateQueries({ queryKey: ["order-increases"] }),
-      ]);
-    },
-  });
-}
-
-export function useApproveIncrease(orderId: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (increaseId: string) => {
-      const { data, error } = await api.POST("/api/order-increases/{id}/approve", {
-        params: { path: { id: increaseId } },
-      });
-      if (!data) throw new ApiError(errorCode(error));
-      return data;
-    },
-    onSuccess: async () => {
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: [...ORDERS_KEY, orderId] }),
-        qc.invalidateQueries({ queryKey: ORDERS_KEY }),
-        qc.invalidateQueries({ queryKey: ["order-increases"] }),
-      ]);
-    },
-  });
-}
-
-export function useOrderIncreases(filters?: { status?: "pending" | "confirmed" | "cancelled"; order?: "asc" | "desc"; limit?: number }) {
-  return useQuery({
-    queryKey: ["order-increases", "list", filters],
-    queryFn: async () => {
-      const { data, error } = await api.GET("/api/order-increases", {
-        params: {
-          query: {
-            status: filters?.status,
-            order: filters?.order,
-            limit: filters?.limit,
-          },
-        },
-      });
-      if (!data) throw new ApiError(errorCode(error));
-      return data;
-    },
-  });
-}
-
-export function useIncreasePaymentPreview(increaseId: string, enabled: boolean) {
-  return useQuery({
-    queryKey: ["order-increases", increaseId, "payment"],
-    enabled,
-    retry: false,
-    queryFn: async () => {
-      const { data, error } = await api.GET("/api/order-increases/{id}/payment", {
-        params: { path: { id: increaseId } },
-      });
-      if (!data) throw new ApiError(errorCode(error));
-      return data;
-    },
-  });
-}
-
-export function useConfirmIncrease(increaseId: string) {
-  const qc = useQueryClient();
-  const previewKey = ["order-increases", increaseId, "payment"];
-  return useMutation({
-    mutationFn: async () => {
-      const { data, error } = await api.POST("/api/order-increases/{id}/confirm-payment", {
-        params: { path: { id: increaseId } },
-      });
-      if (!data) throw new ApiError(errorCode(error));
-      return data;
-    },
-    onSuccess: async () => {
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ["order-increases"] }),
-        qc.invalidateQueries({ queryKey: ORDERS_KEY }),
-        qc.invalidateQueries({ queryKey: CUSTOMERS_KEY }),
-      ]);
-    },
-    onError: () => qc.invalidateQueries({ queryKey: previewKey }),
   });
 }
 
@@ -497,41 +292,6 @@ export function useCloseEarlyOrder(orderId: string) {
       await Promise.all([
         qc.invalidateQueries({ queryKey: [...ORDERS_KEY, orderId] }),
         qc.invalidateQueries({ queryKey: ORDERS_KEY }),
-        qc.invalidateQueries({ queryKey: CUSTOMERS_KEY }),
-      ]);
-    },
-  });
-}
-
-export function useOrderAdjustments(orderId: string) {
-  return useQuery({
-    queryKey: [...ORDERS_KEY, orderId, "adjustments"],
-    queryFn: async () => {
-      const { data, error } = await api.GET("/api/orders/{order_id}/adjustments", {
-        params: { path: { order_id: orderId } },
-      });
-      if (!data) throw new ApiError(errorCode(error));
-      return data;
-    },
-  });
-}
-
-export function useCreateAdjustment(orderId: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async ({ withdrawalId, body }: { withdrawalId: string; body: AdjustmentIn }) => {
-      const { data, error } = await api.POST("/api/withdrawals/{id}/adjustments", {
-        params: { path: { id: withdrawalId } },
-        body,
-      });
-      if (!data) throw new ApiError(errorCode(error));
-      return data;
-    },
-    onSuccess: async () => {
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: [...ORDERS_KEY, orderId] }),
-        qc.invalidateQueries({ queryKey: [...ORDERS_KEY, orderId, "withdrawals"] }),
-        qc.invalidateQueries({ queryKey: [...ORDERS_KEY, orderId, "adjustments"] }),
         qc.invalidateQueries({ queryKey: CUSTOMERS_KEY }),
       ]);
     },

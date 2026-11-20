@@ -5,7 +5,8 @@ import { Link, useNavigate } from "react-router-dom";
 import { ApiError, errorMessage } from "../api/errors";
 import { formatDateTime, formatDzd } from "../format";
 import { StatCard } from "../layout/StatCard";
-import { ORDERS_MAX, useOrderIncreases, useOrders } from "../orders/queries";
+import { useOrderIncreases } from "../orders/increaseQueries";
+import { ORDERS_MAX, useOrders } from "../orders/queries";
 import { sumDecimals } from "./cents";
 
 const FILTERS = { status: "awaiting_confirmation", kind: "sale", order: "asc", limit: ORDERS_MAX } as const;

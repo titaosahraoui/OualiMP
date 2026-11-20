@@ -2,14 +2,16 @@ from decimal import Decimal
 
 import pytest
 from conftest import client_as, make_user
-from sqlalchemy import select
+from sqlalchemy import func, select, text
 
 from oualimp.modules.accounts import AccountEntry, EntryKind, balance
 from oualimp.modules.audit import AuditEvent
+from oualimp.modules.audit.service import _CHAIN_LOCK
 from oualimp.modules.customers import (
     Customer,
     CustomerKind,
     ImportRow,
+    ParsedFile,
     RowError,
     import_customers,
     parse_customer_csv,
@@ -91,6 +93,55 @@ def test_parse_unrecognised_amount_headers_are_missing_columns():
     assert p.rows == []
 
 
+def test_parse_errors_name_the_physical_line_after_a_multi_line_cell():
+    # Excel writes a cell typed with Alt+Enter as a quoted field spanning lines.
+    raw = 'numero;nom;solde;dette;dette max\nC1;"Ali\nBen";0;0;0\nC2;Bob;abc;0;0\n'.encode()
+    p = parse_customer_csv(raw)
+    assert p.errors == [RowError(4, "amount_invalid", "solde")]
+
+
+def test_parse_rows_keep_their_physical_line():
+    raw = 'numero;nom;solde;dette;dette max\r\nC1;"Ali\r\nBen";0;0;0\r\n\r\nC2;Bob;0;0;0\r\n'.encode()
+    p = parse_customer_csv(raw)
+    assert p.errors == []
+    assert [(r.line, r.name) for r in p.rows] == [(2, "Ali\r\nBen"), (5, "Bob")]
+
+
+@pytest.mark.parametrize("byte", [b"\x81", b"\x8d", b"\x8f", b"\x90", b"\x9d"])
+def test_parse_bytes_undefined_in_cp1252_are_an_encoding_error(byte):
+    p = parse_customer_csv(b"numero;nom;solde;dette;dette max\nC1;Al" + byte + b";0;0;0\n")
+    assert p == ParsedFile([], [RowError(0, "encoding_invalid")])
+
+
+def test_parse_numero_longer_than_the_column_names_the_line():
+    raw = f"numero;nom;solde;dette;dette max\nC1;Ali;0;0;0\n{'9' * 21};Bob;0;0;0\n{'8' * 20};Eve;0;0;0\n".encode()
+    p = parse_customer_csv(raw)
+    assert p.errors == [RowError(3, "numero_invalid", "9" * 21)]
+
+
+@pytest.mark.parametrize("field, column", [("solde", 0), ("dette", 1), ("dette_max", 2)])
+def test_parse_amount_too_large_for_the_column_names_the_line(field, column):
+    amounts = ["0", "0", "0"]
+    amounts[column] = "1 000 000 000 000"
+    raw = f"numero;nom;solde;dette;dette max\nC1;Ali;{';'.join(amounts)}\n".encode()
+    p = parse_customer_csv(raw)
+    assert p.errors == [RowError(2, "amount_invalid", field)]
+
+
+def test_parse_two_headers_for_one_field_are_refused():
+    p = parse_customer_csv("numero;Nom;Nom/Prénom;solde;dette;dette max\nC1;Ali;Bob;0;0;0\n".encode())
+    assert p == ParsedFile([], [RowError(1, "column_duplicate", "nom")])
+
+
+def test_import_of_the_largest_values_the_columns_hold(db, admin_user):
+    biggest = "999 999 999 999,99"
+    raw = f"numero;nom;solde;dette;dette max\n{'9' * 20};Ali;{biggest};0;{biggest}\n".encode()
+    p = parse_customer_csv(raw)
+    assert p.errors == []
+    report = import_customers(db, p.rows, admin_user)
+    assert (report.created, report.errors, report.opening_total) == (1, [], Decimal("999999999999.99"))
+
+
 def test_import_creates_customers_and_opening_balances(db, admin_user):
     report = import_customers(db, _rows(), admin_user)
     assert (report.created, report.skipped, report.errors, report.opening_total) == (3, [], [], Decimal("10000.00"))
@@ -129,6 +180,43 @@ def test_import_audits(db, admin_user):
     assert len(summary) == 1
     assert summary[0].data == {"created": 3, "skipped": 0, "opening_total": "10000.00"}
     assert summary[0].actor_name == "importer"
+
+
+def holds_audit_chain_lock(db) -> bool:
+    """Whether this session's transaction holds the advisory lock every audit write takes."""
+    return db.scalar(
+        text(
+            "select count(*) > 0 from pg_locks where locktype = 'advisory' and pid = pg_backend_pid()"
+            " and ((classid::bigint << 32) | objid::bigint) = :k"
+        ),
+        {"k": _CHAIN_LOCK},
+    )
+
+
+def test_dry_run_reports_like_the_real_import_without_auditing_or_taking_the_chain_lock(db, admin_user):
+    rows = parse_customer_csv(CSV.replace("0550 12 34 56", "12").encode()).rows  # one invalid row too
+    events_before = db.scalar(select(func.count()).select_from(AuditEvent))
+
+    trial = import_customers(db, rows, admin_user, dry_run=True)
+
+    assert (trial.created, trial.skipped, trial.opening_total) == (2, [], Decimal("-2500.00"))
+    assert trial.errors == [RowError(2, "phone_invalid")]
+    assert not holds_audit_chain_lock(db)
+    assert db.scalar(select(func.count()).select_from(AuditEvent)) == events_before
+    # It undid its own writes: there is nothing left for a careless caller to commit.
+    assert db.scalars(select(Customer)).all() == []
+    assert db.scalars(select(AccountEntry)).all() == []
+
+    real = import_customers(db, rows, admin_user)
+    assert real == trial
+    assert holds_audit_chain_lock(db)  # the check above can tell
+
+
+def test_dry_run_sees_customers_already_imported(db, admin_user):
+    import_customers(db, _rows(), admin_user)
+    trial = import_customers(db, _rows(), admin_user, dry_run=True)
+    assert (trial.created, trial.skipped) == (0, ["C001", "C002", "C003"])
+    assert len(db.scalars(select(Customer)).all()) == 3
 
 
 def test_search_matches_legacy_number(db, admin_user):

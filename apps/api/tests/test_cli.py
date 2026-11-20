@@ -137,3 +137,25 @@ def test_import_unreadable_file(db, tmp_path, capsys):
     _importer(db)
     assert run(db, "import-customers", str(tmp_path / "missing.csv"), "--by", "importer") == 2
     assert "error: cannot read" in capsys.readouterr().err
+
+
+def test_import_undefined_cp1252_byte_is_reported_not_a_traceback(db, tmp_path, capsys):
+    _importer(db)
+    path = tmp_path / "clients.csv"
+    path.write_bytes(IMPORT_CSV.encode("cp1252").replace(b"Amine", b"Am\x81ne"))
+    assert run(db, "import-customers", str(path), "--by", "importer") == 1
+    assert "line 0: encoding_invalid" in capsys.readouterr().err
+    assert _customers(db) == []
+
+
+def test_import_dry_run_writes_no_audit_event(db, tmp_path, capsys, monkeypatch):
+    """No audit write, so the dry run never holds the audit-chain lock that blocks the application."""
+    import oualimp.modules.customers.importing as importing
+
+    def no_audit(*args, **kwargs):
+        raise AssertionError("a dry run must not write audit events")
+
+    monkeypatch.setattr(importing, "record_event", no_audit)
+    _importer(db)
+    assert run(db, "import-customers", _csv(tmp_path), "--by", "importer") == 0
+    assert "3 to create" in capsys.readouterr().out

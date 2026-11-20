@@ -9,7 +9,8 @@ from contextlib import AbstractContextManager
 
 from psycopg import sql
 from sqlalchemy import create_engine, pool
-from sqlalchemy.orm import Session
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.orm import Session, sessionmaker
 
 from oualimp.config import get_settings
 
@@ -76,7 +77,7 @@ def _import_customers(db: Session, path: str, by: str, commit: bool) -> int:
     errors = parsed.errors
     report = None
     if not errors:
-        report = import_customers(db, parsed.rows, actor)
+        report = import_customers(db, parsed.rows, actor, dry_run=not commit)
         errors = report.errors
     for err in errors:
         print(f"line {err.line}: {err.code} {err.detail}".rstrip(), file=sys.stderr)
@@ -97,6 +98,20 @@ def _import_customers(db: Session, path: str, by: str, commit: bool) -> int:
     return 0
 
 
+def _audit_verify(factory: Callable[[], AbstractContextManager[Session]]) -> int:
+    with factory() as db:
+        broken = verify_chain(db)
+        if broken is not None:
+            print(f"error: audit trail altered at event {broken}", file=sys.stderr)
+            return 1
+        print(f"{count_events(db)} events, chain intact")
+        if (h := head(db)) is not None:
+            # Record this outside the database (e.g. with each backup) and compare later:
+            # it is what reveals newest events being removed or the tail being rewritten.
+            print(f"head: #{h[0]} {h[1]}")
+    return 0
+
+
 def main(
     argv: list[str] | None = None,
     session_factory: Callable[[], AbstractContextManager[Session]] | None = None,
@@ -107,7 +122,12 @@ def main(
     create.add_argument("--username", required=True)
     create.add_argument("--full-name", required=True)
     create.add_argument("--password", help="omit to be prompted (recommended: keeps it out of shell history)")
-    commands.add_parser("audit-verify", help="check that the audit trail has not been altered")
+    verify = commands.add_parser("audit-verify", help="check that the audit trail has not been altered")
+    verify.add_argument(
+        "--database-url",
+        help="check this database instead of the application's (e.g. a restored copy); "
+        "a password left out of the URL is read from PGPASSWORD",
+    )
     commands.add_parser("set-app-db-password", help="set the login password of the application database role")
     imp = commands.add_parser("import-customers", help="import Customers and Opening Balances from a CSV file")
     imp.add_argument("file", help="CSV saved by Excel (';' or ',' separated)")
@@ -123,17 +143,16 @@ def main(
             return _import_customers(db, args.file, args.by, args.commit)
 
     if args.command == "audit-verify":
-        with factory() as db:
-            broken = verify_chain(db)
-            if broken is not None:
-                print(f"error: audit trail altered at event {broken}", file=sys.stderr)
-                return 1
-            print(f"{count_events(db)} events, chain intact")
-            if (h := head(db)) is not None:
-                # Record this outside the database (e.g. with each backup) and compare later:
-                # it is what reveals newest events being removed or the tail being rewritten.
-                print(f"head: #{h[0]} {h[1]}")
-        return 0
+        if args.database_url is None:
+            return _audit_verify(factory)
+        engine = create_engine(args.database_url, poolclass=pool.NullPool)
+        try:
+            return _audit_verify(sessionmaker(bind=engine))
+        except OperationalError as e:
+            print(f"error: cannot read the database: {str(e.orig).strip().splitlines()[0]}", file=sys.stderr)
+            return 1
+        finally:
+            engine.dispose()
 
     password = args.password if args.password is not None else _read_password()
     if password is None:

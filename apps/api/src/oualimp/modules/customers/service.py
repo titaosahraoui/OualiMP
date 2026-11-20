@@ -117,6 +117,18 @@ def _flush_unique_nif(db: Session, customer: Customer) -> None:
 
 
 def create_customer(db: Session, data: CustomerIn, actor: CurrentUser) -> Customer:
+    customer = insert_customer(db, data)
+    _audit(db, actor, "customer.created", customer, created_event(customer))
+    return customer
+
+
+def created_event(customer: Customer) -> dict[str, Any]:
+    return {"display_name": customer.display_name, "kind": customer.kind.value}
+
+
+def insert_customer(db: Session, data: CustomerIn) -> Customer:
+    """Validate and insert a Customer, without auditing it (`create_customer` audits; the import's dry
+    run must not, so that it never takes the audit-chain lock)."""
     _check_kind_rule(data.kind, data.name, data.company_name)
     phone = _normalise_phone(data.phone)
     nif = _normalise_nif(data.nif)
@@ -133,7 +145,6 @@ def create_customer(db: Session, data: CustomerIn, actor: CurrentUser) -> Custom
     )
     _flush_unique_nif(db, customer)
     db.refresh(customer)
-    _audit(db, actor, "customer.created", customer, {"display_name": customer.display_name, "kind": customer.kind.value})
     return customer
 
 

@@ -92,7 +92,7 @@ status=0; sh infrastructure/ops/backup.sh || status=$?
 ls "$BACKUP_DIR"/oualimp-*.dump > /dev/null || fail "no dump written"
 ok "backup (local only, exit 2 as expected)"
 sh infrastructure/ops/restore-check.sh | tee "$T/restore"
-grep -q "restore check ok" "$T/restore" && grep -q "customer: 3 rows" "$T/restore" || fail "restore check"
+grep -q "restore check ok" "$T/restore" && grep -q "chain intact" "$T/restore" && grep -q "customer: 3 rows" "$T/restore" || fail "restore check"
 ok "restore check"
 
 $COMPOSE exec -T api oualimp audit-verify | tee "$T/verify"

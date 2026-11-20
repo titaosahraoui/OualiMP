@@ -5,7 +5,8 @@ import { useTranslation } from "react-i18next";
 import { ApiError, errorMessage } from "../api/errors";
 import { looksLikeGroupedThousands } from "../format";
 import { parseQuantity } from "./parse";
-import { useCreatePaperWithdrawal, type Order } from "./queries";
+import type { Order } from "./queries";
+import { useCreatePaperWithdrawal } from "./withdrawalQueries";
 
 // Africa/Algiers is UTC+1 all year (no daylight saving), so the time written on the paper is sent with +01:00.
 const ALGIERS_OFFSET = "+01:00";

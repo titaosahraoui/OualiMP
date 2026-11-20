@@ -6,14 +6,8 @@ import { ApiError, errorMessage } from "../api/errors";
 import { useAuth } from "../auth/AuthProvider";
 import { formatDzd, looksLikeGroupedThousands } from "../format";
 import { parseQuantity } from "./parse";
-import {
-  useApproveIncrease,
-  useCancelIncrease,
-  useCloseEarlyOrder,
-  useReduceOrder,
-  useRequestIncrease,
-  type Order,
-} from "./queries";
+import { useApproveIncrease, useCancelIncrease, useRequestIncrease } from "./increaseQueries";
+import { useCloseEarlyOrder, useReduceOrder, type Order } from "./queries";
 
 function IncreaseModal({ order, onClose }: { order: Order; onClose: () => void }) {
   const { t } = useTranslation();
