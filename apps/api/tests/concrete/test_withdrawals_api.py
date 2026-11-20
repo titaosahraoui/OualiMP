@@ -2,9 +2,6 @@ import threading
 import uuid
 from decimal import Decimal
 
-import pytest
-from conftest import make_user
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from concrete.helpers import (

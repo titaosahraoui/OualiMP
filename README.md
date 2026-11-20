@@ -29,7 +29,10 @@ Tests:
 pnpm test:api            # API tests against the oualimp_test database
 pnpm --filter web test   # web tests
 pnpm gen:contracts       # regenerate TypeScript API types after changing the API
+cd apps/api && uv run ruff check .   # lint the API
 ```
+
+CI (`.github/workflows/ci.yml`, on every push to `main` and every pull request) runs the same checks: ruff and the API tests against a PostgreSQL 16 service, the web tests and type check, and `pnpm gen:contracts` must leave `packages/contracts` unchanged.
 
 The dev database listens on **55432** so it does not clash with locally installed PostgreSQL servers (5432–5434).
 

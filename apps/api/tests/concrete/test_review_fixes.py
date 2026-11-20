@@ -2,7 +2,7 @@
 
 from decimal import Decimal
 
-from concrete.helpers import confirmed_order, make_order
+from concrete.helpers import confirmed_order
 
 
 def _deliver(agent_client, guard_client, order_id: str, qty: str) -> dict:

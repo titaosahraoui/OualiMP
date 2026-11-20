@@ -1,9 +1,5 @@
-import uuid
-from decimal import Decimal
 
-import pytest
-from concrete.helpers import confirmed_order, make_order
-from oualimp.modules.identity import Role
+from concrete.helpers import confirmed_order
 
 
 def test_adjustment_returns_quantity_and_credits(agent_client, cashier_client, guard_client, manager_client, db, customer, freezer):

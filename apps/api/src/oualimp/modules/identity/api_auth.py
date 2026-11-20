@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from oualimp.db import get_db
 from oualimp.modules.identity.ceilings import get_role_ceiling
 from oualimp.modules.identity.deps import CurrentUser, get_current_user, get_settings_from_app
-from oualimp.modules.identity.models import Role, User
+from oualimp.modules.identity.models import User
 from oualimp.modules.identity.schemas import LoginIn, MeOut, MyCeilingOut, PlantOut
 from oualimp.modules.identity.service import authenticate
 from oualimp.modules.identity.sessions import ABSOLUTE_LIFETIME, COOKIE_NAME, open_session, revoke_session

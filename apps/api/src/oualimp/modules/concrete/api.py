@@ -3,7 +3,7 @@ from decimal import Decimal
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from oualimp.db import get_db
@@ -20,7 +20,6 @@ from oualimp.modules.concrete.models import (
     OrderKind,
     OrderStatus,
     Withdrawal,
-    WithdrawalStatus,
 )
 from oualimp.modules.concrete.schemas import (
     AdjustmentIn,

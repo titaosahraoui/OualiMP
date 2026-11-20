@@ -1,6 +1,4 @@
-from decimal import Decimal
 
-import pytest
 from concrete.helpers import confirmed_order
 
 
