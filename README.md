@@ -38,7 +38,7 @@ The dev database listens on **55432** so it does not clash with locally installe
 
 ## Production (single VPS)
 
-The stack is PostgreSQL + API + Caddy (TLS, serves the web build, proxies `/api`). Migrations run automatically when the API starts, as the database owner; the API itself connects as the non-owner role `oualimp_app` (password `APP_DB_PASSWORD`), which cannot alter tables, disable triggers or truncate (ADR 0003).
+The stack is PostgreSQL + API + Caddy (TLS, serves the web build, proxies `/api`). On every `up`, a one-shot `migrate` service applies the migrations as the database owner and exits before the API starts; the API itself connects as the non-owner role `oualimp_app` (password `APP_DB_PASSWORD`), which cannot alter tables, disable triggers or truncate (ADR 0003).
 
 ```bash
 cp infrastructure/docker/.env.example infrastructure/docker/.env   # set OUALIMP_DOMAIN, POSTGRES_PASSWORD and APP_DB_PASSWORD
@@ -46,7 +46,7 @@ docker compose -f infrastructure/docker/compose.prod.yml --env-file infrastructu
 sh infrastructure/docker/smoke.sh https://<your-domain>   # checks the API (process and database) and the web app over HTTPS
 ```
 
-`.env` variables: `OUALIMP_DOMAIN` (public domain), `POSTGRES_PASSWORD` (database owner, used only for migrations and `set-app-db-password`), `APP_DB_PASSWORD` (password of the `oualimp_app` role the API runs as), `OUALIMP_COMPANY_NAME` (optional; printed on Receipts, default `OualiMP`), `BACKUP_DIR` and `BACKUP_REMOTE` (backups, see the runbook). On every start the API container runs `alembic upgrade head` then `oualimp set-app-db-password`, which sets the role's login password from `APP_DB_PASSWORD`; changing the value and restarting the stack rotates it.
+`.env` variables: `OUALIMP_DOMAIN` (public domain), `POSTGRES_PASSWORD` (database owner, given only to the database and the `migrate` service), `APP_DB_PASSWORD` (password of the `oualimp_app` role the API runs as), `OUALIMP_COMPANY_NAME` (optional; printed on Receipts, default `OualiMP`), `OUALIMP_LOG_LEVEL` (optional, default `INFO`), `BACKUP_DIR` and `BACKUP_REMOTE` (backups, see the runbook). On every `up` the `migrate` service runs `alembic upgrade head` then `oualimp set-app-db-password`, which sets the role's login password from `APP_DB_PASSWORD`, and exits; `api` starts only after it succeeds (`docker compose ... logs migrate` if it does not). Changing the value and running `up` again rotates it. The `api` container never receives `POSTGRES_PASSWORD` (ADR 0003).
 
 The API logs JSON lines to stdout (`docker compose ... logs api`, one `request` line per request with its `request_id`, which the response echoes in `X-Request-ID`; unhandled errors are logged as `unhandled_error` with the traceback). Set `OUALIMP_LOG_LEVEL` (default `INFO`) to change the level.
 

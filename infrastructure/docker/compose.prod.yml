@@ -2,6 +2,10 @@
 #   docker compose -f infrastructure/docker/compose.prod.yml --env-file infrastructure/docker/.env up -d --build
 name: oualimp
 
+x-api-build: &api-build
+  context: ../..
+  dockerfile: infrastructure/docker/api.Dockerfile
+
 services:
   db:
     image: postgres:16
@@ -18,19 +22,32 @@ services:
       timeout: 3s
       retries: 20
 
+  # One-shot, on every `up`: as the database owner, run `alembic upgrade head` then
+  # `oualimp set-app-db-password`, then exit. The only service given the owner password.
+  migrate:
+    build: *api-build
+    entrypoint: ["api-migrate.sh"]
+    restart: "no"
+    environment:
+      OUALIMP_DB_HOST: db
+      OUALIMP_DB_USER: oualimp_app
+      OUALIMP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}
+      OUALIMP_MIGRATION_DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # The application connects as oualimp_app only: no owner password here (ADR 0003).
   api:
-    build:
-      context: ../..
-      dockerfile: infrastructure/docker/api.Dockerfile
+    build: *api-build
     restart: unless-stopped
     environment:
       OUALIMP_DB_HOST: db
       OUALIMP_DB_USER: oualimp_app
       OUALIMP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}
-      # Migrations run as the database owner; the application itself never does.
-      OUALIMP_MIGRATION_DB_PASSWORD: ${POSTGRES_PASSWORD}
       OUALIMP_COOKIE_SECURE: "true"
       OUALIMP_COMPANY_NAME: ${OUALIMP_COMPANY_NAME:-OualiMP}
+      OUALIMP_LOG_LEVEL: ${OUALIMP_LOG_LEVEL:-INFO}
     # Healthy = ready to serve: /api/health also checks the database as oualimp_app
     # (/api/health/live only checks that the process answers).
     healthcheck:
@@ -42,6 +59,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
 
   caddy:
     build:

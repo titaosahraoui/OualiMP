@@ -26,7 +26,7 @@ DC="docker compose -f infrastructure/docker/compose.prod.yml --env-file infrastr
    - `OUALIMP_COMPANY_NAME`: printed on Receipts and Delivery Notes.
    - `BACKUP_DIR` (default `/var/backups/oualimp`) and `BACKUP_REMOTE`, e.g. `offsite:oualimp-backups`.
 3. `chmod 600 infrastructure/docker/.env`
-4. `$DC up -d --build --wait` builds and starts the stack. Migrations run when the API starts.
+4. `$DC up -d --build --wait` builds and starts the stack. The one-shot `migrate` service applies the migrations as the database owner and exits (`$DC ps -a` shows it `Exited (0)`); the API starts after it.
 5. `sh infrastructure/docker/smoke.sh https://<domain>` must print four `ok:` lines (API process, API reaching the database, web app, client routes).
 6. Create the first Admin: `$DC exec api oualimp create-admin --username <name> --full-name "<Full Name>"`. It prompts for the password.
 7. Install the backup jobs (section 5) and run one backup by hand.
@@ -62,7 +62,7 @@ Do these in order, the week before the first real day:
 
 1. `sh infrastructure/ops/backup.sh`. Don't continue unless it prints `backup written`.
 2. `git pull`
-3. `$DC up -d --build --wait`. Migrations run when the API starts. If the API stays unhealthy, read `$DC logs api`: `/api/health` answers 503 `database_unavailable` (logged with its cause) while the API cannot reach the database, whereas `/api/health/live` only checks that the process answers.
+3. `$DC up -d --build --wait`. The `migrate` service runs the new migrations before the API starts; if it fails, the API is not started and `$DC logs migrate` says why. If the API stays unhealthy, read `$DC logs api`: `/api/health` answers 503 `database_unavailable` (logged with its cause) while the API cannot reach the database, whereas `/api/health/live` only checks that the process answers.
 4. `sh infrastructure/docker/smoke.sh https://<domain>`
 5. If the new version is broken, `git checkout <previous tag or commit>` and repeat step 3. If a migration already ran and the old version refuses the database, restore the backup from step 1 (section 6).
 
@@ -103,7 +103,7 @@ Use this when the database is lost or corrupted. Data entered after the backup i
    $DC exec -T db pg_restore -U oualimp --exit-on-error -d oualimp < /path/to/oualimp-<time>.dump
    ```
 
-4. `$DC up -d --wait`. The API runs any newer migrations and resets the `oualimp_app` password.
+4. `$DC up -d --wait`. The `migrate` service runs any newer migrations and resets the `oualimp_app` password, then the API starts.
 5. `$DC exec api oualimp audit-verify` must say `chain intact`. Its head should be at or after the one in the dump's `.audit` file.
 6. `sh infrastructure/docker/smoke.sh https://<domain>`, then log in and check a few recent Orders and balances.
 
