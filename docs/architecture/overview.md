@@ -84,6 +84,7 @@ Each module lives in `apps/api/src/oualimp/modules/<name>/`. **Rule:** a module 
 | `concrete` | Orders, Internal Orders, Withdrawals, Delivery Notes, Adjustments | gate, cashdesk |
 | `gate` | Exit scan → Withdrawal *Exited* | — |
 | `dashboard` | Read-only aggregates for the Admin dashboard (`GET /api/dashboard`) | — |
+| `fleet` | Lessors, Vehicles, Drivers, Out of Service | concrete, dashboard |
 
 Roles: `commercial_agent`, `cashier`, `gate_guard`, `manager`, `admin`. One role per user; non-admins are limited to their assigned Plants.
 
@@ -126,6 +127,12 @@ order_increase(id, order_id, quantity_m3, new_quantity_m3, amount_ttc,
       confirmed_by_id, confirmed_by_name, confirmed_at)
 adjustment(id, order_id, withdrawal_id?, quantity_returned_m3, credit_amount, reason,
       manager_id, manager_name, created_at)
+lessor(id, name unique case-insensitively, phone, active)
+vehicle(id, kind[mixer_truck|pump], ownership[owned|rented], lessor_id?, plate, plate_key unique, label, capacity_m3?,
+      home_plant_id, active, out_of_service_since?, out_of_service_reason?)
+      rented ⇔ lessor_id set; mixer_truck ⇔ capacity_m3 set; plate_key = plate without spaces - . /, upper case
+driver(id, full_name, phone, home_plant_id, lessor_id? (null = employee), active)
+withdrawal.vehicle_id?, withdrawal.driver_id?, concrete_order.pump_vehicle_id?  (links; the text columns stay as snapshots)
 override(id, order_id, customer_id, approved_by, reason, balance_at_grant, created_at, used_at, debt_after)
       at most one unused per Order; consumed by the Order's next Payment Confirmation
 ```

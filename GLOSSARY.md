@@ -136,3 +136,24 @@ _Avoid_: Camion malaxeur, toupie
 **Pump**:
 Boom pump used to place concrete on site; charged per cubic metre plus a one-time travel charge per Order.
 _Avoid_: Pompe girafe
+
+**Vehicle**:
+A Mixer Truck or Pump the company sends out, owned or rented, identified by its registration plate.
+_Avoid_: Engin, camion (alone)
+
+**Ownership**:
+_owned_ (company vehicle) or _rented_ (from a Lessor). A Customer's own vehicle is never a Vehicle.
+
+**Lessor**:
+A company the Vehicles or Drivers are rented from.
+_Avoid_: Loueur, sous-traitant
+
+**Driver**:
+A person who drives a Vehicle; an employee, or provided by a Lessor with a rented truck. Not an app user; drivers do not log in.
+_Avoid_: Chauffeur
+
+**Home Plant**:
+The Plant a Vehicle or Driver normally works from. Used for lists and figures, not as a restriction.
+
+**Out of Service**:
+A Vehicle that cannot be picked until put back in service (breakdown, maintenance, accident).
