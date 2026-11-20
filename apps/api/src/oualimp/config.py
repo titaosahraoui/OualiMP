@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     session_idle_minutes: int = 30
     cookie_secure: bool = False
     company_name: str = "OualiMP"  # printed on Receipts
+    log_level: str = "INFO"
 
     # Production passes the connection as parts so any password character is safe
     # (pasting a password into a URL breaks on '@', '%', '/', ...).

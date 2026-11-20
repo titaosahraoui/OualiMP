@@ -1,9 +1,9 @@
-from fastapi import APIRouter, FastAPI, Request
+from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from oualimp.config import Settings, get_settings
-from fastapi import Depends
+from oualimp.logs import RequestContextMiddleware, configure_logging
 
 from oualimp.modules.accounts import router as accounts_router
 from oualimp.modules.audit import audit_router
@@ -19,6 +19,8 @@ from oualimp.modules.pricing import router as pricing_router
 def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="OualiMP API", version="0.1.0")
     app.state.settings = settings or get_settings()
+    configure_logging(app.state.settings.log_level)
+    app.add_middleware(RequestContextMiddleware)
 
     # Errors are always {"detail": "<snake_case_code>"}; French text lives in the web app.
     @app.exception_handler(RequestValidationError)

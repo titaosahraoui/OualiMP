@@ -48,6 +48,8 @@ sh infrastructure/docker/smoke.sh https://<your-domain>   # checks API health an
 
 `.env` variables: `OUALIMP_DOMAIN` (public domain), `POSTGRES_PASSWORD` (database owner, used only for migrations and `set-app-db-password`), `APP_DB_PASSWORD` (password of the `oualimp_app` role the API runs as), `OUALIMP_COMPANY_NAME` (optional; printed on Receipts, default `OualiMP`), `BACKUP_DIR` and `BACKUP_REMOTE` (backups, see the runbook). On every start the API container runs `alembic upgrade head` then `oualimp set-app-db-password`, which sets the role's login password from `APP_DB_PASSWORD`; changing the value and restarting the stack rotates it.
 
+The API logs JSON lines to stdout (`docker compose ... logs api`, one `request` line per request with its `request_id`, which the response echoes in `X-Request-ID`; unhandled errors are logged as `unhandled_error` with the traceback). Set `OUALIMP_LOG_LEVEL` (default `INFO`) to change the level.
+
 Operator commands (inside the API container): `docker compose -f infrastructure/docker/compose.prod.yml --env-file infrastructure/docker/.env exec api oualimp create-admin --username U --full-name N` and `... exec api oualimp audit-verify`. `sh infrastructure/docker/walk-plan2.sh` walks customers, credit limits, deposits and cash closing over HTTP on a fresh stack (see its header).
 
 `sh infrastructure/docker/walk-plan3.sh` walks pricing, order taking, the discount ceiling, credit check, Override and Payment Confirmation (see its header; throwaway stack only).
