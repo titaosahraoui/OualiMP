@@ -6,7 +6,7 @@ from decimal import Decimal
 
 import pytest
 from conftest import login, make_test_client, make_user
-from sqlalchemy import select, text
+from sqlalchemy import create_engine, select, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
@@ -79,6 +79,56 @@ def test_cli_audit_verify_prints_head_to_record_elsewhere(db, capsys):
     out = capsys.readouterr().out
     assert "2 events, chain intact" in out
     assert f"head: #{head.seq} {head.hash}" in out
+
+
+@pytest.fixture
+def other_database(engine):
+    """A second, committed database holding only an audit trail (as a restored backup copy would)."""
+    url = engine.url.set(database="oualimp_audit_copy_test")
+    admin = engine.execution_options(isolation_level="AUTOCOMMIT")
+    with admin.connect() as conn:
+        conn.execute(text(f'drop database if exists "{url.database}"'))
+        conn.execute(text(f'create database "{url.database}"'))
+    copy = create_engine(url)
+    AuditEvent.__table__.create(copy)
+    try:
+        yield copy
+    finally:
+        copy.dispose()
+        with admin.connect() as conn:
+            conn.execute(text(f'drop database if exists "{url.database}" with (force)'))
+
+
+def test_cli_audit_verify_checks_the_database_given_by_url(db, other_database, capsys):
+    record(db, 1)  # in the application's database: must not be what gets checked
+    with Session(other_database) as s:
+        record(s, 3)
+        s.commit()
+        copy_head = s.scalars(select(AuditEvent).order_by(AuditEvent.seq.desc())).first()
+    url = other_database.url.render_as_string(hide_password=False)
+    assert cli(["audit-verify", "--database-url", url], session_factory=lambda: nullcontext(db)) == 0
+    out = capsys.readouterr().out
+    assert "3 events, chain intact" in out
+    assert f"head: #{copy_head.seq} {copy_head.hash}" in out
+
+    with other_database.begin() as conn:
+        conn.execute(text("update audit_event set data = '{\"code\": \"P9\"}' where seq = :s"), {"s": copy_head.seq})
+    assert cli(["audit-verify", "--database-url", url]) == 1
+    assert f"audit trail altered at event {copy_head.seq}" in capsys.readouterr().err
+
+
+def test_cli_audit_verify_reads_a_password_left_out_of_the_url_from_pgpassword(other_database, monkeypatch, capsys):
+    # restore-check.sh passes the password this way, so no password character needs URL-escaping.
+    monkeypatch.setenv("PGPASSWORD", other_database.url.password or "")
+    url = other_database.url.set(password=None).render_as_string(hide_password=False)
+    assert cli(["audit-verify", "--database-url", url]) == 0
+    assert "0 events, chain intact" in capsys.readouterr().out
+
+
+def test_cli_audit_verify_unreachable_database_url_fails_cleanly(engine, capsys):
+    url = engine.url.set(database="oualimp_no_such_database_test").render_as_string(hide_password=False)
+    assert cli(["audit-verify", "--database-url", url]) == 1
+    assert "error: cannot read the database" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("bad", [{"amount": 1.5}, {"amount": Decimal("12.50")}, {"n": [1e16]}])

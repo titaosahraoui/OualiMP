@@ -1,7 +1,8 @@
 #!/bin/sh
 # Monthly restore check: restores a backup into the throw-away database oualimp_restore_check, checks
-# that its audit head matches the one recorded with the backup, prints row counts, then drops it.
-# The production database is never touched. Run from the repository root, e.g. from cron:
+# that its audit head matches the one recorded with the backup, re-verifies the whole audit hash chain
+# (`oualimp audit-verify`, run in the API container), prints row counts, then drops it. The API must be
+# running. The production database is never touched. Run from the repository root, e.g. from cron:
 #   0 4 1 * * cd /opt/oualimp && sh infrastructure/ops/restore-check.sh
 # Usage: sh infrastructure/ops/restore-check.sh [path/to/oualimp-YYYYmmdd-HHMMSS.dump]   (default: newest)
 # Exit: 0 "restore check ok"; 1 anything else.
@@ -36,6 +37,16 @@ if [ -n "$recorded" ]; then
 else
   echo "note: the audit trail was empty when this backup was taken"
 fi
+
+# Re-verify the whole hash chain of the restored copy with `oualimp audit-verify`. It runs in the API
+# container, which holds only the application role's password, so that role is given read access to
+# the restored audit trail (and nothing else; the copy is dropped at exit).
+psql_db "$CHECK_DB" "grant select on audit_event to oualimp_app" > /dev/null \
+  || fail "could not grant read access to the restored audit trail"
+# shellcheck disable=SC2016  # expanded inside the container, from its environment
+dc exec -T api sh -c 'PGPASSWORD="$OUALIMP_DB_PASSWORD" exec oualimp audit-verify --database-url \
+  "postgresql+psycopg://$OUALIMP_DB_USER@$OUALIMP_DB_HOST:${OUALIMP_DB_PORT:-5432}/'"$CHECK_DB"'"' \
+  || fail "audit-verify failed on the restored copy: its audit trail is altered or could not be read"
 
 for table in customer account_entry concrete_order withdrawal audit_event; do
   n="$(psql_db "$CHECK_DB" "select count(*) from $table")" || fail "table $table is missing from the backup"

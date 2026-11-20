@@ -10,6 +10,7 @@ from oualimp.modules.customers import (
     Customer,
     CustomerKind,
     ImportRow,
+    ParsedFile,
     RowError,
     import_customers,
     parse_customer_csv,
@@ -89,6 +90,55 @@ def test_parse_unrecognised_amount_headers_are_missing_columns():
     p = parse_customer_csv("N°Client;Nom;Solde (DA);Dette (DA);Dette max\nC1;Ali;1000;0;0\n".encode())
     assert p.errors == [RowError(1, "column_missing", "solde"), RowError(1, "column_missing", "dette")]
     assert p.rows == []
+
+
+def test_parse_errors_name_the_physical_line_after_a_multi_line_cell():
+    # Excel writes a cell typed with Alt+Enter as a quoted field spanning lines.
+    raw = 'numero;nom;solde;dette;dette max\nC1;"Ali\nBen";0;0;0\nC2;Bob;abc;0;0\n'.encode()
+    p = parse_customer_csv(raw)
+    assert p.errors == [RowError(4, "amount_invalid", "solde")]
+
+
+def test_parse_rows_keep_their_physical_line():
+    raw = 'numero;nom;solde;dette;dette max\r\nC1;"Ali\r\nBen";0;0;0\r\n\r\nC2;Bob;0;0;0\r\n'.encode()
+    p = parse_customer_csv(raw)
+    assert p.errors == []
+    assert [(r.line, r.name) for r in p.rows] == [(2, "Ali\r\nBen"), (5, "Bob")]
+
+
+@pytest.mark.parametrize("byte", [b"\x81", b"\x8d", b"\x8f", b"\x90", b"\x9d"])
+def test_parse_bytes_undefined_in_cp1252_are_an_encoding_error(byte):
+    p = parse_customer_csv(b"numero;nom;solde;dette;dette max\nC1;Al" + byte + b";0;0;0\n")
+    assert p == ParsedFile([], [RowError(0, "encoding_invalid")])
+
+
+def test_parse_numero_longer_than_the_column_names_the_line():
+    raw = f"numero;nom;solde;dette;dette max\nC1;Ali;0;0;0\n{'9' * 21};Bob;0;0;0\n{'8' * 20};Eve;0;0;0\n".encode()
+    p = parse_customer_csv(raw)
+    assert p.errors == [RowError(3, "numero_invalid", "9" * 21)]
+
+
+@pytest.mark.parametrize("field, column", [("solde", 0), ("dette", 1), ("dette_max", 2)])
+def test_parse_amount_too_large_for_the_column_names_the_line(field, column):
+    amounts = ["0", "0", "0"]
+    amounts[column] = "1 000 000 000 000"
+    raw = f"numero;nom;solde;dette;dette max\nC1;Ali;{';'.join(amounts)}\n".encode()
+    p = parse_customer_csv(raw)
+    assert p.errors == [RowError(2, "amount_invalid", field)]
+
+
+def test_parse_two_headers_for_one_field_are_refused():
+    p = parse_customer_csv("numero;Nom;Nom/Prénom;solde;dette;dette max\nC1;Ali;Bob;0;0;0\n".encode())
+    assert p == ParsedFile([], [RowError(1, "column_duplicate", "nom")])
+
+
+def test_import_of_the_largest_values_the_columns_hold(db, admin_user):
+    biggest = "999 999 999 999,99"
+    raw = f"numero;nom;solde;dette;dette max\n{'9' * 20};Ali;{biggest};0;{biggest}\n".encode()
+    p = parse_customer_csv(raw)
+    assert p.errors == []
+    report = import_customers(db, p.rows, admin_user)
+    assert (report.created, report.errors, report.opening_total) == (1, [], Decimal("999999999999.99"))
 
 
 def test_import_creates_customers_and_opening_balances(db, admin_user):

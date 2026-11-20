@@ -150,7 +150,9 @@ def create_paper_withdrawal(
         with db.begin_nested():
             db.add(w)
             db.flush()
-    except IntegrityError:  # the unique number; unreachable while the order lock is held for this Plant
+    except IntegrityError:
+        # The unique number. Reachable: the order lock covers only this Order, so two Orders at the
+        # same Plant can race on one paper number between `find_by_number` and this insert.
         raise ConcreteError("paper_number_taken") from None
     refresh_status(db, order)
     record_event(

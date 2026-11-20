@@ -48,8 +48,12 @@ Do these in order, the week before the first real day:
   - `phone_invalid`: 9–15 digits.
   - `nif_invalid`: 15–20 digits.
   - `nif_taken`: the same NIF twice.
-  - `amount_invalid`: an amount that isn't a positive number, e.g. `-5` or `abc`.
-  - `numero_duplicate`, `numero_required`.
+  - `amount_invalid`: an amount that isn't a positive number, e.g. `-5` or `abc`, or that is 1 000 000 000 000 or more.
+  - `numero_duplicate`, `numero_required`; `numero_invalid`: an old number longer than 20 characters.
+  - `line 1: column_duplicate <field>`: two headers mean the same column, e.g. `Nom` and `Nom/Prénom`. Delete or rename one.
+  - `line 0: encoding_invalid`: the file is neither UTF-8 nor Windows (cp1252) text. Save it again from Excel as "CSV UTF-8".
+
+  Line numbers are the file's own lines, as a text editor shows them (a cell typed with Alt+Enter spans several).
 
   Fix the CSV and run the dry run again until it reports no errors.
 - [ ] **Import for real:** the same command with `--commit`. Running it again is harmless: Customers already imported are listed as `skipped` and nothing is posted twice.
@@ -73,7 +77,7 @@ What runs:
 | Job | When | What it does |
 |---|---|---|
 | `infrastructure/ops/backup.sh` | every night 01:30 | Records the audit head, dumps the database (`pg_dump -Fc`) to `$BACKUP_DIR/oualimp-<UTC time>.dump` next to its `.audit` file, deletes local files older than 30 days, then copies to `BACKUP_REMOTE` and deletes off-site files older than 30 days. |
-| `infrastructure/ops/restore-check.sh` | 1st of the month 04:00 | Restores the newest dump into a throw-away database `oualimp_restore_check`, checks that the recorded audit event is in it, prints row counts, then drops it. Production is never touched. |
+| `infrastructure/ops/restore-check.sh` | 1st of the month 04:00 | Restores the newest dump into a throw-away database `oualimp_restore_check`, checks that the recorded audit event is in it, re-verifies the whole audit hash chain with `oualimp audit-verify` (run in the `api` container, so the stack must be up), prints row counts, then drops it. Production is never touched. |
 
 Install them with `crontab -e` as a user allowed to run `docker`:
 
@@ -85,7 +89,7 @@ MAILTO=it@example.dz
 
 Exit statuses, which cron mails on output:
 - `backup.sh`: 0 = ok; 1 = the dump failed and nothing was written; **2 = the dump is fine but the off-site copy was skipped or failed**. Fix `BACKUP_REMOTE` or rclone. Until then the backups exist only on this server.
-- `restore-check.sh`: 0 = `restore check ok`; 1 = the backup can't be restored or its audit head doesn't match. Investigate at once: keep the file, and run `oualimp audit-verify`.
+- `restore-check.sh`: 0 = `restore check ok`; 1 = the backup can't be restored, its audit head doesn't match, or its hash chain is broken (`audit trail altered at event N`). Investigate at once: keep the file, and run `oualimp audit-verify`.
 
 Monthly, after the restore check, run `$DC exec api oualimp audit-verify`. It must say `chain intact`, and its `head: #N …` must be at or after the head in the newest `.audit` file. A head that went backwards means recent audit events were removed.
 

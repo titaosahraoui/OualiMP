@@ -137,3 +137,12 @@ def test_import_unreadable_file(db, tmp_path, capsys):
     _importer(db)
     assert run(db, "import-customers", str(tmp_path / "missing.csv"), "--by", "importer") == 2
     assert "error: cannot read" in capsys.readouterr().err
+
+
+def test_import_undefined_cp1252_byte_is_reported_not_a_traceback(db, tmp_path, capsys):
+    _importer(db)
+    path = tmp_path / "clients.csv"
+    path.write_bytes(IMPORT_CSV.encode("cp1252").replace(b"Amine", b"Am\x81ne"))
+    assert run(db, "import-customers", str(path), "--by", "importer") == 1
+    assert "line 0: encoding_invalid" in capsys.readouterr().err
+    assert _customers(db) == []
