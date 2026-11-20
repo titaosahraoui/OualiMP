@@ -5,14 +5,8 @@ import { Link } from "react-router-dom";
 
 import { ApiError, errorMessage } from "../api/errors";
 import { formatDzd } from "../format";
-import {
-  useConfirmIncrease,
-  useIncreasePaymentPreview,
-  usePaymentPreview,
-  type ConfirmPayment,
-  type Order,
-  type PendingIncrease,
-} from "../orders/queries";
+import { useConfirmIncrease, useIncreasePaymentPreview } from "../orders/increaseQueries";
+import { usePaymentPreview, type ConfirmPayment, type Order, type PendingIncrease } from "../orders/queries";
 
 function messageOf(error: unknown): string {
   return errorMessage(error instanceof ApiError ? error.code : "network");

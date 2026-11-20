@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { ApiError, errorMessage } from "../api/errors";
 import { looksLikeGroupedThousands, parseDecimalInput } from "../format";
 import { parseQuantity } from "./parse";
-import { useCreateAdjustment, type Withdrawal } from "./queries";
+import { useCreateAdjustment, type Withdrawal } from "./withdrawalQueries";
 
 const TWO_DECIMALS = /^\d+(\.\d{1,2})?$/;
 

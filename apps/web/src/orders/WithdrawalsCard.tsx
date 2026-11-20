@@ -8,15 +8,15 @@ import { useAuth } from "../auth/AuthProvider";
 import { formatDateTime, formatDzd } from "../format";
 import { AdjustmentModal } from "./AdjustmentModal";
 import { PaperWithdrawalModal } from "./PaperWithdrawalModal";
+import type { Order } from "./queries";
+import { WithdrawalForm } from "./WithdrawalForm";
 import {
   useCancelWithdrawal,
   useOrderAdjustments,
   useWithdrawals,
-  type Order,
   type Withdrawal,
   type WithdrawalStatus,
-} from "./queries";
-import { WithdrawalForm } from "./WithdrawalForm";
+} from "./withdrawalQueries";
 
 function statusColor(status: WithdrawalStatus): string {
   switch (status) {

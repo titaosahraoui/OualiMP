@@ -5,7 +5,8 @@ import { useTranslation } from "react-i18next";
 import { ApiError, errorMessage } from "../api/errors";
 import { looksLikeGroupedThousands } from "../format";
 import { parseQuantity } from "./parse";
-import { useCreateWithdrawal, type Order, type Withdrawal } from "./queries";
+import type { Order } from "./queries";
+import { useCreateWithdrawal, type Withdrawal } from "./withdrawalQueries";
 
 export function WithdrawalForm({
   order,

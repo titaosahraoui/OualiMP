@@ -4,7 +4,7 @@ import { useParams } from "react-router-dom";
 
 import { ApiError, errorMessage } from "../api/errors";
 import { formatDateTime } from "../format";
-import { useDeliveryNote } from "../orders/queries";
+import { useDeliveryNote } from "./queries";
 import { Barcode } from "./Barcode";
 import "./deliveryNote.css";
 

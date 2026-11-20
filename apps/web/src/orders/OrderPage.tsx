@@ -8,13 +8,13 @@ import { useAuth } from "../auth/AuthProvider";
 import { PaymentPanel } from "../cash/PaymentPanel";
 import { formatDateTime, formatDzd, formatPct } from "../format";
 import { parseDiscount } from "./parse";
+import { useIncreasePaymentPreview } from "./increaseQueries";
 import {
   useApproveOrder,
   useCancelOrder,
   useChangeDiscount,
   useConfirmPayment,
   useGrantOverride,
-  useIncreasePaymentPreview,
   useOrder,
   usePaymentPreview,
   type Order,
