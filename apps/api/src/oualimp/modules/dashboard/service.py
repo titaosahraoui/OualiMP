@@ -60,13 +60,17 @@ def _customer_name() -> ColumnElement[str]:
     return case((Customer.kind == CustomerKind.BUSINESS, Customer.company_name), else_=Customer.name)
 
 
-def dashboard_for(db: Session, start: date, end: date) -> DashboardOut:
+def period_bounds(start: date, end: date) -> tuple[datetime, datetime]:
+    """UTC bounds [lo, hi) of the Algiers days start..end (inclusive); DashboardError if the range is bad."""
     if end < start:
         raise DashboardError("range_invalid")
     if (end - start).days + 1 > MAX_DAYS:
         raise DashboardError("range_too_long")
-    lo = day_bounds_utc(start)[0]
-    hi = day_bounds_utc(end)[1]
+    return day_bounds_utc(start)[0], day_bounds_utc(end)[1]
+
+
+def dashboard_for(db: Session, start: date, end: date) -> DashboardOut:
+    lo, hi = period_bounds(start, end)
 
     # Delivered: exited Withdrawals by exit time (paper ones included; Adjustments not subtracted).
     exited = (Withdrawal.status == WithdrawalStatus.EXITED, Withdrawal.exited_at >= lo, Withdrawal.exited_at < hi)
@@ -162,7 +166,14 @@ def dashboard_for(db: Session, start: date, end: date) -> DashboardOut:
         m3, n = w_day.get(d, (ZERO, 0))
         total, cash = dep_day.get(d, (ZERO, ZERO))
         days.append(
-            DayRow(day=d, delivered_m3=m3, loads=n, sales_ttc=sales_day.get(d, ZERO), deposits_total=total, cash_collected=cash)
+            DayRow(
+                day=d,
+                delivered_m3=m3,
+                loads=n,
+                sales_ttc=sales_day.get(d, ZERO),
+                deposits_total=total,
+                cash_collected=cash,
+            )
         )
         d += timedelta(days=1)
 
@@ -245,7 +256,10 @@ def _debt(db: Session) -> tuple[Decimal, int, list[OverLimitRow], int]:
     total, count = db.execute(select(-_sum(balances.c.balance), func.count()).where(in_debt)).one()
     over_limit = (in_debt, -balances.c.balance > Customer.credit_limit)
     over_count = db.scalar(
-        select(func.count()).select_from(Customer).join(balances, balances.c.customer_id == Customer.id).where(*over_limit)
+        select(func.count())
+        .select_from(Customer)
+        .join(balances, balances.c.customer_id == Customer.id)
+        .where(*over_limit)
     )
     rows = db.execute(
         select(Customer.id, _customer_name(), -balances.c.balance, Customer.credit_limit)

@@ -1551,6 +1551,52 @@
         "title": "DiscountIn",
         "type": "object"
       },
+      "DriverFigure": {
+        "properties": {
+          "driver_id": {
+            "format": "uuid",
+            "title": "Driver Id",
+            "type": "string"
+          },
+          "est_km": {
+            "title": "Est Km",
+            "type": "string"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "lessor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lessor Name"
+          },
+          "loads": {
+            "title": "Loads",
+            "type": "integer"
+          },
+          "m3": {
+            "title": "M3",
+            "type": "string"
+          }
+        },
+        "required": [
+          "driver_id",
+          "full_name",
+          "lessor_name",
+          "loads",
+          "m3",
+          "est_km"
+        ],
+        "title": "DriverFigure",
+        "type": "object"
+      },
       "DriverIn": {
         "properties": {
           "full_name": {
@@ -1912,6 +1958,79 @@
         "title": "ExitOut",
         "type": "object"
       },
+      "FleetFiguresOut": {
+        "description": "Fleet figures over exited Withdrawals in the Algiers days from..to that name a Vehicle.\nEstimated km = 2 x the Order km per load. Lists are sorted by m3, largest first.",
+        "properties": {
+          "drivers": {
+            "items": {
+              "$ref": "#/components/schemas/DriverFigure"
+            },
+            "title": "Drivers",
+            "type": "array"
+          },
+          "lessors": {
+            "items": {
+              "$ref": "#/components/schemas/LessorFigure"
+            },
+            "title": "Lessors",
+            "type": "array"
+          },
+          "pumps": {
+            "items": {
+              "$ref": "#/components/schemas/PumpFigure"
+            },
+            "title": "Pumps",
+            "type": "array"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/FleetTotals"
+          },
+          "trucks": {
+            "items": {
+              "$ref": "#/components/schemas/VehicleFigure"
+            },
+            "title": "Trucks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "trucks",
+          "drivers",
+          "pumps",
+          "lessors",
+          "totals"
+        ],
+        "title": "FleetFiguresOut",
+        "type": "object"
+      },
+      "FleetTotals": {
+        "properties": {
+          "owned_loads": {
+            "title": "Owned Loads",
+            "type": "integer"
+          },
+          "owned_m3": {
+            "title": "Owned M3",
+            "type": "string"
+          },
+          "rented_loads": {
+            "title": "Rented Loads",
+            "type": "integer"
+          },
+          "rented_m3": {
+            "title": "Rented M3",
+            "type": "string"
+          }
+        },
+        "required": [
+          "owned_loads",
+          "rented_loads",
+          "owned_m3",
+          "rented_m3"
+        ],
+        "title": "FleetTotals",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1955,6 +2074,50 @@
         ],
         "title": "IncreaseStatus",
         "type": "string"
+      },
+      "LessorFigure": {
+        "properties": {
+          "lessor_id": {
+            "format": "uuid",
+            "title": "Lessor Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "pump_m3": {
+            "title": "Pump M3",
+            "type": "string"
+          },
+          "pump_orders": {
+            "title": "Pump Orders",
+            "type": "integer"
+          },
+          "truck_est_km": {
+            "title": "Truck Est Km",
+            "type": "string"
+          },
+          "truck_loads": {
+            "title": "Truck Loads",
+            "type": "integer"
+          },
+          "truck_m3": {
+            "title": "Truck M3",
+            "type": "string"
+          }
+        },
+        "required": [
+          "lessor_id",
+          "name",
+          "truck_loads",
+          "truck_m3",
+          "truck_est_km",
+          "pump_orders",
+          "pump_m3"
+        ],
+        "title": "LessorFigure",
+        "type": "object"
       },
       "LessorIn": {
         "properties": {
@@ -3661,6 +3824,56 @@
         "title": "ProductPriceOut",
         "type": "object"
       },
+      "PumpFigure": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "lessor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lessor Name"
+          },
+          "m3": {
+            "title": "M3",
+            "type": "string"
+          },
+          "orders": {
+            "title": "Orders",
+            "type": "integer"
+          },
+          "ownership": {
+            "$ref": "#/components/schemas/Ownership"
+          },
+          "plate": {
+            "title": "Plate",
+            "type": "string"
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "title": "Vehicle Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vehicle_id",
+          "label",
+          "plate",
+          "ownership",
+          "lessor_name",
+          "orders",
+          "m3"
+        ],
+        "title": "PumpFigure",
+        "type": "object"
+      },
       "QuoteOut": {
         "description": "All null for an Internal Order (it carries no price).",
         "properties": {
@@ -4163,6 +4376,66 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "VehicleFigure": {
+        "properties": {
+          "days_used": {
+            "title": "Days Used",
+            "type": "integer"
+          },
+          "est_km": {
+            "title": "Est Km",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "lessor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lessor Name"
+          },
+          "loads": {
+            "title": "Loads",
+            "type": "integer"
+          },
+          "m3": {
+            "title": "M3",
+            "type": "string"
+          },
+          "ownership": {
+            "$ref": "#/components/schemas/Ownership"
+          },
+          "plate": {
+            "title": "Plate",
+            "type": "string"
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "title": "Vehicle Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vehicle_id",
+          "label",
+          "plate",
+          "ownership",
+          "lessor_name",
+          "loads",
+          "m3",
+          "est_km",
+          "days_used"
+        ],
+        "title": "VehicleFigure",
         "type": "object"
       },
       "VehicleIn": {
@@ -5847,6 +6120,86 @@
           }
         },
         "summary": "Get Dashboard",
+        "tags": [
+          "dashboard"
+        ]
+      }
+    },
+    "/api/dashboard/fleet": {
+      "get": {
+        "operationId": "get_fleet_figures_api_dashboard_fleet_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "plant_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Plant Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FleetFiguresOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Get Fleet Figures",
         "tags": [
           "dashboard"
         ]

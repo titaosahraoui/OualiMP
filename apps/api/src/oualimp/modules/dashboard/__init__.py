@@ -1,7 +1,8 @@
-"""Dashboard: read-only aggregates for the Admin. Public interface of the module."""
+"""Dashboard: read-only aggregates for the Admin (fleet figures also for Managers). Public interface of the module."""
 
 from oualimp.modules.dashboard.api import router
-from oualimp.modules.dashboard.schemas import DashboardOut
+from oualimp.modules.dashboard.fleet import fleet_figures
+from oualimp.modules.dashboard.schemas import DashboardOut, FleetFiguresOut
 from oualimp.modules.dashboard.service import DashboardError, dashboard_for
 
-__all__ = ["DashboardError", "DashboardOut", "dashboard_for", "router"]
+__all__ = ["DashboardError", "DashboardOut", "FleetFiguresOut", "dashboard_for", "fleet_figures", "router"]

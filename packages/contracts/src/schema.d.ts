@@ -367,6 +367,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dashboard/fleet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Fleet Figures */
+        get: operations["get_fleet_figures_api_dashboard_fleet_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/deposits": {
         parameters: {
             query?: never;
@@ -1644,6 +1661,24 @@ export interface components {
             /** Discount Pct */
             discount_pct: number | string;
         };
+        /** DriverFigure */
+        DriverFigure: {
+            /**
+             * Driver Id
+             * Format: uuid
+             */
+            driver_id: string;
+            /** Est Km */
+            est_km: string;
+            /** Full Name */
+            full_name: string;
+            /** Lessor Name */
+            lessor_name: string | null;
+            /** Loads */
+            loads: number;
+            /** M3 */
+            m3: string;
+        };
         /** DriverIn */
         DriverIn: {
             /** Full Name */
@@ -1750,6 +1785,33 @@ export interface components {
             /** Truck */
             truck: string;
         };
+        /**
+         * FleetFiguresOut
+         * @description Fleet figures over exited Withdrawals in the Algiers days from..to that name a Vehicle.
+         *     Estimated km = 2 x the Order km per load. Lists are sorted by m3, largest first.
+         */
+        FleetFiguresOut: {
+            /** Drivers */
+            drivers: components["schemas"]["DriverFigure"][];
+            /** Lessors */
+            lessors: components["schemas"]["LessorFigure"][];
+            /** Pumps */
+            pumps: components["schemas"]["PumpFigure"][];
+            totals: components["schemas"]["FleetTotals"];
+            /** Trucks */
+            trucks: components["schemas"]["VehicleFigure"][];
+        };
+        /** FleetTotals */
+        FleetTotals: {
+            /** Owned Loads */
+            owned_loads: number;
+            /** Owned M3 */
+            owned_m3: string;
+            /** Rented Loads */
+            rented_loads: number;
+            /** Rented M3 */
+            rented_m3: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1765,6 +1827,26 @@ export interface components {
          * @enum {string}
          */
         IncreaseStatus: "pending" | "confirmed" | "cancelled";
+        /** LessorFigure */
+        LessorFigure: {
+            /**
+             * Lessor Id
+             * Format: uuid
+             */
+            lessor_id: string;
+            /** Name */
+            name: string;
+            /** Pump M3 */
+            pump_m3: string;
+            /** Pump Orders */
+            pump_orders: number;
+            /** Truck Est Km */
+            truck_est_km: string;
+            /** Truck Loads */
+            truck_loads: number;
+            /** Truck M3 */
+            truck_m3: string;
+        };
         /** LessorIn */
         LessorIn: {
             /** Name */
@@ -2376,6 +2458,25 @@ export interface components {
              */
             product_id: string;
         };
+        /** PumpFigure */
+        PumpFigure: {
+            /** Label */
+            label: string;
+            /** Lessor Name */
+            lessor_name: string | null;
+            /** M3 */
+            m3: string;
+            /** Orders */
+            orders: number;
+            ownership: components["schemas"]["Ownership"];
+            /** Plate */
+            plate: string;
+            /**
+             * Vehicle Id
+             * Format: uuid
+             */
+            vehicle_id: string;
+        };
         /**
          * QuoteOut
          * @description All null for an Internal Order (it carries no price).
@@ -2513,6 +2614,29 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** VehicleFigure */
+        VehicleFigure: {
+            /** Days Used */
+            days_used: number;
+            /** Est Km */
+            est_km: string;
+            /** Label */
+            label: string;
+            /** Lessor Name */
+            lessor_name: string | null;
+            /** Loads */
+            loads: number;
+            /** M3 */
+            m3: string;
+            ownership: components["schemas"]["Ownership"];
+            /** Plate */
+            plate: string;
+            /**
+             * Vehicle Id
+             * Format: uuid
+             */
+            vehicle_id: string;
         };
         /** VehicleIn */
         VehicleIn: {
@@ -3613,6 +3737,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DashboardOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_fleet_figures_api_dashboard_fleet_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+                plant_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FleetFiguresOut"];
                 };
             };
             /** @description Forbidden */
