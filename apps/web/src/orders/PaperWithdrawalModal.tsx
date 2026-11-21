@@ -2,12 +2,11 @@ import { Alert, Button, Group, Modal, Stack, Text, TextInput } from "@mantine/co
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
-import { FleetPicker } from "../fleet/FleetPicker";
-import type { Vehicle } from "../fleet/queries";
 import { ApiError, errorMessage } from "../api/errors";
 import { looksLikeGroupedThousands } from "../format";
 import { parseQuantity } from "./parse";
 import type { Order } from "./queries";
+import { useWho, WhoFields } from "./WhoFields";
 import { useCreatePaperWithdrawal } from "./withdrawalQueries";
 
 // Africa/Algiers is UTC+1 all year (no daylight saving), so the time written on the paper is sent with +01:00.
@@ -19,11 +18,7 @@ export function PaperWithdrawalModal({ order, onClose }: { order: Order; onClose
   const { t } = useTranslation();
   const [paperNumber, setPaperNumber] = useState("");
   const [rawQuantity, setRawQuantity] = useState("");
-  const [truck, setTruck] = useState("");
-  const [driver, setDriver] = useState("");
-  const [vehicle, setVehicle] = useState<Vehicle | null>(null);
-  const [driverId, setDriverId] = useState<string | null>(null);
-  const fromFleet = !order.collected;
+  const who = useWho(order);
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
 
@@ -45,9 +40,7 @@ export function PaperWithdrawalModal({ order, onClose }: { order: Order; onClose
     number.length > 0 &&
     parsedQty !== null &&
     !exceedsRemaining &&
-    (fromFleet
-      ? vehicle !== null && driverId !== null
-      : truck.trim().length >= 2 && truck.trim().length <= 20 && driver.trim().length >= 2 && driver.trim().length <= 80) &&
+    who.valid &&
     /^\d{4}-\d{2}-\d{2}$/.test(date) &&
     /^\d{2}:\d{2}$/.test(time) &&
     !create.isPending;
@@ -59,9 +52,7 @@ export function PaperWithdrawalModal({ order, onClose }: { order: Order; onClose
       {
         paper_number: number,
         quantity_m3: parsedQty,
-        ...(fromFleet
-          ? { vehicle_id: vehicle?.id, driver_id: driverId }
-          : { truck: truck.trim(), driver: driver.trim() }),
+        ...who.payload,
         exited_at: `${date}T${time}:00${ALGIERS_OFFSET}`,
       },
       { onSuccess: onClose },
@@ -100,31 +91,7 @@ export function PaperWithdrawalModal({ order, onClose }: { order: Order; onClose
             error={qtyError}
             required
           />
-          {fromFleet ? (
-            <>
-              <FleetPicker
-                kind="mixer_truck"
-                paper
-                label={t("withdrawals.truck")}
-                plantId={order.plant.id}
-                value={vehicle?.id ?? null}
-                onChange={(_, v) => setVehicle(v)}
-              />
-              <FleetPicker
-                kind="driver"
-                paper
-                label={t("withdrawals.driver")}
-                plantId={order.plant.id}
-                value={driverId}
-                onChange={(id) => setDriverId(id)}
-              />
-            </>
-          ) : (
-            <>
-              <TextInput label={t("withdrawals.truck")} value={truck} onChange={(e) => setTruck(e.currentTarget.value)} required />
-              <TextInput label={t("withdrawals.driver")} value={driver} onChange={(e) => setDriver(e.currentTarget.value)} required />
-            </>
-          )}
+          <WhoFields order={order} who={who} quantity={parsedQty} paper />
           <Group grow>
             <TextInput
               type="date"

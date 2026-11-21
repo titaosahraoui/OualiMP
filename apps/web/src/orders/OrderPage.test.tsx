@@ -245,4 +245,14 @@ describe("Pump on the Order", () => {
     await screen.findByText(BASE.number);
     expect(screen.queryByLabelText("Pompe utilisée")).not.toBeInTheDocument();
   });
+
+  it("a Cashier sees the Pump as text, with no picker and no fleet request", async () => {
+    mockMe({ ...CASHIER, plants: [P1] });
+    mockOrder({ ...BASE, status: "open", pump_vehicle_id: PUMP.id, pump_label: "Pompe 1" });
+    const calls = fleetLists([PUMP], []);
+    renderApp("/orders/o1");
+    expect(await screen.findByText("Pompe 1")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Pompe utilisée" })).not.toBeInTheDocument();
+    expect(calls).toHaveLength(0);
+  });
 });

@@ -183,6 +183,11 @@ async function openForm(order = ORDER, me = AGENT) {
   return { user, bodies, calls };
 }
 
+async function user_waitForPickers() {
+  await screen.findByRole("textbox", { name: /Camion/ });
+  await screen.findByRole("textbox", { name: /Chauffeur/ });
+}
+
 describe("WithdrawalForm fleet pickers", () => {
   it("a Delivered Order picks a truck and a driver and sends their ids, not text", async () => {
     const { user, bodies, calls } = await openForm();
@@ -227,8 +232,21 @@ describe("WithdrawalForm fleet pickers", () => {
     expect(bodies[0]).toEqual({ quantity_m3: "5", truck: "12345-116-16", driver: "Mourad" });
   });
 
-  it("hides + Nouveau from an Agent and shows it to a Manager", async () => {
+  it("keyboard only: typing part of a plate then Enter picks the truck", async () => {
+    const { user, bodies } = await openForm();
+    await user.type(await screen.findByLabelText(/Quantité/), "5");
+    await user.type(screen.getByRole("textbox", { name: /Camion/ }), "22222");
+    await user.keyboard("{Enter}");
+    await user.type(screen.getByRole("textbox", { name: /Chauffeur/ }), "mour");
+    await user.keyboard("{Enter}");
+    await user.click(screen.getByRole("button", { name: "Créer le bon" }));
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).toEqual({ quantity_m3: "5", vehicle_id: "v-2", driver_id: "d-1" });
+  });
+
+  it("hides + Nouveau from an Agent", async () => {
     await openForm();
+    await user_waitForPickers();
     expect(screen.queryByText("+ Nouveau")).not.toBeInTheDocument();
   });
 
@@ -238,5 +256,7 @@ describe("WithdrawalForm fleet pickers", () => {
     expect(links).toHaveLength(2);
     await user.click(links[0]);
     expect(await screen.findByText("Nouveau véhicule")).toBeInTheDocument();
+    // the kind is locked to what the picker is picking, so the created record can be selected
+    expect(await screen.findByRole("textbox", { name: "Type" })).toBeDisabled();
   });
 });

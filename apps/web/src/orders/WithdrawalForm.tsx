@@ -2,12 +2,11 @@ import { Alert, Button, Group, Modal, Stack, TextInput } from "@mantine/core";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
-import { FleetPicker } from "../fleet/FleetPicker";
-import type { Vehicle } from "../fleet/queries";
 import { ApiError, errorMessage } from "../api/errors";
 import { looksLikeGroupedThousands } from "../format";
 import { parseQuantity } from "./parse";
 import type { Order } from "./queries";
+import { useWho, WhoFields } from "./WhoFields";
 import { useCreateWithdrawal, type Withdrawal } from "./withdrawalQueries";
 
 export function WithdrawalForm({
@@ -21,12 +20,7 @@ export function WithdrawalForm({
 }) {
   const { t } = useTranslation();
   const [rawQuantity, setRawQuantity] = useState("");
-  const [truck, setTruck] = useState("");
-  const [driver, setDriver] = useState("");
-  const [vehicle, setVehicle] = useState<Vehicle | null>(null);
-  const [driverId, setDriverId] = useState<string | null>(null);
-  // A Delivered Order's trucks and drivers come from the registered fleet; a Collected Order's are the customer's own.
-  const fromFleet = !order.collected;
+  const who = useWho(order);
 
   const create = useCreateWithdrawal(order.id);
 
@@ -45,13 +39,7 @@ export function WithdrawalForm({
     }
   }
 
-  const capacity = vehicle?.capacity_m3 ?? null;
-  const overCapacity = parsedQty !== null && capacity !== null && Number(parsedQty) > Number(capacity);
-
-  const whoValid = fromFleet
-    ? vehicle !== null && driverId !== null
-    : truck.trim().length >= 2 && truck.trim().length <= 20 && driver.trim().length >= 2 && driver.trim().length <= 80;
-  const canSubmit = parsedQty !== null && !exceedsRemaining && whoValid && !create.isPending;
+  const canSubmit = parsedQty !== null && !exceedsRemaining && who.valid && !create.isPending;
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -59,9 +47,7 @@ export function WithdrawalForm({
     create.mutate(
       {
         quantity_m3: parsedQty,
-        ...(fromFleet
-          ? { vehicle_id: vehicle?.id, driver_id: driverId }
-          : { truck: truck.trim(), driver: driver.trim() }),
+        ...who.payload,
       },
       {
         onSuccess: (w) => {
@@ -93,44 +79,7 @@ export function WithdrawalForm({
             required
             autoFocus
           />
-          {fromFleet ? (
-            <>
-              <FleetPicker
-                kind="mixer_truck"
-                label={t("withdrawals.truck")}
-                plantId={order.plant.id}
-                value={vehicle?.id ?? null}
-                onChange={(_, v) => setVehicle(v)}
-              />
-              {overCapacity && (
-                <Alert color="yellow" role="status">
-                  {t("fleet.picker.overCapacity", { capacity: Number(capacity) })}
-                </Alert>
-              )}
-              <FleetPicker
-                kind="driver"
-                label={t("withdrawals.driver")}
-                plantId={order.plant.id}
-                value={driverId}
-                onChange={(id) => setDriverId(id)}
-              />
-            </>
-          ) : (
-            <>
-              <TextInput
-                label={t("withdrawals.truck")}
-                value={truck}
-                onChange={(e) => setTruck(e.currentTarget.value)}
-                required
-              />
-              <TextInput
-                label={t("withdrawals.driver")}
-                value={driver}
-                onChange={(e) => setDriver(e.currentTarget.value)}
-                required
-              />
-            </>
-          )}
+          <WhoFields order={order} who={who} quantity={parsedQty} />
           <Group justify="flex-end" mt="md">
             <Button variant="default" onClick={onClose}>
               {t("common.cancel")}

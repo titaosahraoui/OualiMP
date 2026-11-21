@@ -183,7 +183,20 @@ const PUMP_CHANGEABLE = ["awaiting_confirmation", "open", "in_progress"];
 /** Which Pump goes out for an Order that has one. Changeable only until the Order is closed. */
 function PumpCard({ order }: { order: Order }) {
   const { t } = useTranslation();
+  const { user } = useAuth();
   const setPump = useSetPump(order.id);
+  // Only these roles can read the fleet and set the Pump; the others just see which one it is.
+  const canPick = user?.role === "commercial_agent" || user?.role === "manager" || user?.role === "admin";
+  if (!canPick) {
+    return (
+      <Card>
+        <Text size="sm" c="dimmed">
+          {t("fleet.picker.pumpUsed")}
+        </Text>
+        <Text>{order.pump_label ?? "—"}</Text>
+      </Card>
+    );
+  }
   return (
     <Card>
       <Stack gap="xs">

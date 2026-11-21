@@ -95,6 +95,7 @@ function VehicleFormBody({ onClose, onSaved, initial, defaultKind }: Omit<Props,
         <Select
           label={t("fleet.vehicles.kind")}
           allowDeselect={false}
+          disabled={defaultKind !== undefined && !initial}
           value={kind}
           data={[
             { value: "mixer_truck", label: t("fleet.vehicles.mixer_truck") },

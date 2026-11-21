@@ -64,7 +64,7 @@ function VehiclePicker(props: Common & { kind: "mixer_truck" | "pump"; onChange:
           opened={adding}
           defaultKind={props.kind}
           onClose={() => setAdding(false)}
-          onSaved={(v) => props.onChange(v.id, v)}
+          onSaved={(v) => v.kind === props.kind && props.onChange(v.id, v)}
         />
       )}
     </>
@@ -117,6 +117,7 @@ function PickerSelect({
       <Select
         label={label}
         searchable
+        selectFirstOptionOnChange
         clearable={clearable}
         disabled={disabled}
         error={error}

@@ -174,4 +174,17 @@ describe("PaperWithdrawalModal", () => {
       exited_at: "2026-01-05T15:30:00+01:00",
     });
   });
+
+  it("warns when the quantity is above the picked truck capacity", async () => {
+    setup(() => HttpResponse.json(CREATED, { status: 201 }));
+    server.use(http.get("*/api/orders/o1", () => HttpResponse.json({ ...ORDER, collected: false, remaining_m3: "20.00" })));
+    fleetLists([TRUCK], [DRIVER]);
+    const user = userEvent.setup();
+    renderApp("/orders/o1");
+    await user.click(await screen.findByRole("button", { name: "Saisir un BL papier" }));
+    await user.type(await screen.findByLabelText(/Quantité/), "9");
+    await user.click(screen.getByRole("textbox", { name: /Camion/ }));
+    await user.click(await screen.findByRole("option", { name: /Toupie 1/ }));
+    expect(await screen.findByText(/dépasse la capacité du camion/)).toBeInTheDocument();
+  });
 });
