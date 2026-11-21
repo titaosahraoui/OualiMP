@@ -106,3 +106,22 @@ def confirmed_order(client_agent, cashier_client, db: Session, customer, **kw) -
     r_conf = cashier_client.post(f"/api/orders/{o['id']}/confirm-payment")
     assert r_conf.status_code == 200, r_conf.text
     return client_agent.get(f"/api/orders/{o['id']}").json()
+
+
+def fleet_pair(db: Session, plant: Plant, *, plate: str = "12345-120-16", name: str = "Karim Benali"):
+    """A registered mixer truck (capacity 12.00 m3) and an active Driver, both homed at `plant`."""
+    from oualimp.modules.fleet import Driver, Ownership, Vehicle, VehicleKind, plate_key
+
+    vehicle = Vehicle(
+        kind=VehicleKind.MIXER_TRUCK,
+        ownership=Ownership.OWNED,
+        plate=plate,
+        plate_key=plate_key(plate),
+        label="Toupie",
+        capacity_m3=Decimal("12.00"),
+        home_plant_id=plant.id,
+    )
+    driver = Driver(full_name=name, home_plant_id=plant.id)
+    db.add_all([vehicle, driver])
+    db.flush()
+    return vehicle, driver

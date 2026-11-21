@@ -419,6 +419,147 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fleet/drivers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Drivers */
+        get: operations["list_drivers_api_fleet_drivers_get"];
+        put?: never;
+        /** Create Driver */
+        post: operations["create_driver_api_fleet_drivers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fleet/drivers/{driver_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Driver */
+        get: operations["get_driver_api_fleet_drivers__driver_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Driver */
+        patch: operations["update_driver_api_fleet_drivers__driver_id__patch"];
+        trace?: never;
+    };
+    "/api/fleet/lessors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Lessors */
+        get: operations["list_lessors_api_fleet_lessors_get"];
+        put?: never;
+        /** Create Lessor */
+        post: operations["create_lessor_api_fleet_lessors_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fleet/lessors/{lessor_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Lessor */
+        patch: operations["update_lessor_api_fleet_lessors__lessor_id__patch"];
+        trace?: never;
+    };
+    "/api/fleet/vehicles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Vehicles */
+        get: operations["list_vehicles_api_fleet_vehicles_get"];
+        put?: never;
+        /** Create Vehicle */
+        post: operations["create_vehicle_api_fleet_vehicles_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fleet/vehicles/{vehicle_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Vehicle */
+        get: operations["get_vehicle_api_fleet_vehicles__vehicle_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Vehicle */
+        patch: operations["update_vehicle_api_fleet_vehicles__vehicle_id__patch"];
+        trace?: never;
+    };
+    "/api/fleet/vehicles/{vehicle_id}/back-in-service": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Back In Service */
+        post: operations["back_in_service_api_fleet_vehicles__vehicle_id__back_in_service_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fleet/vehicles/{vehicle_id}/out-of-service": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Out Of Service */
+        post: operations["out_of_service_api_fleet_vehicles__vehicle_id__out_of_service_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/gate/exits": {
         parameters: {
             query?: never;
@@ -1486,6 +1627,58 @@ export interface components {
             /** Discount Pct */
             discount_pct: number | string;
         };
+        /** DriverIn */
+        DriverIn: {
+            /** Full Name */
+            full_name: string;
+            /**
+             * Home Plant Id
+             * Format: uuid
+             */
+            home_plant_id: string;
+            /** Lessor Id */
+            lessor_id?: string | null;
+            /** Phone */
+            phone?: string | null;
+        };
+        /** DriverOut */
+        DriverOut: {
+            /** Active */
+            active: boolean;
+            /** Full Name */
+            full_name: string;
+            /** Home Plant Code */
+            home_plant_code: string;
+            /**
+             * Home Plant Id
+             * Format: uuid
+             */
+            home_plant_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Lessor Id */
+            lessor_id: string | null;
+            /** Lessor Name */
+            lessor_name: string | null;
+            /** Phone */
+            phone: string | null;
+        };
+        /** DriverPatch */
+        DriverPatch: {
+            /** Active */
+            active?: boolean | null;
+            /** Full Name */
+            full_name?: string | null;
+            /** Home Plant Id */
+            home_plant_id?: string | null;
+            /** Lessor Id */
+            lessor_id?: string | null;
+            /** Phone */
+            phone?: string | null;
+        };
         /**
          * EntryKind
          * @enum {string}
@@ -1555,6 +1748,39 @@ export interface components {
          * @enum {string}
          */
         IncreaseStatus: "pending" | "confirmed" | "cancelled";
+        /** LessorIn */
+        LessorIn: {
+            /** Name */
+            name: string;
+            /** Phone */
+            phone?: string | null;
+        };
+        /** LessorOut */
+        LessorOut: {
+            /** Active */
+            active: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Phone */
+            phone: string | null;
+        };
+        /**
+         * LessorPatch
+         * @description Only the fields present in the request are changed (`model_fields_set`).
+         */
+        LessorPatch: {
+            /** Active */
+            active?: boolean | null;
+            /** Name */
+            name?: string | null;
+            /** Phone */
+            phone?: string | null;
+        };
         /** LoginIn */
         LoginIn: {
             /** Password */
@@ -1789,6 +2015,11 @@ export interface components {
          * @enum {string}
          */
         OrderStatus: "awaiting_confirmation" | "open" | "in_progress" | "completed" | "closed_early";
+        /** OutOfServiceIn */
+        OutOfServiceIn: {
+            /** Reason */
+            reason: string;
+        };
         /** OverLimitRow */
         OverLimitRow: {
             /** Credit Limit */
@@ -1858,12 +2089,19 @@ export interface components {
             used: boolean;
         };
         /**
+         * Ownership
+         * @enum {string}
+         */
+        Ownership: "owned" | "rented";
+        /**
          * PaperWithdrawalIn
          * @description A paper Delivery Note written during an outage, entered afterwards with the exit time on the paper.
          */
         PaperWithdrawalIn: {
             /** Driver */
-            driver: string;
+            driver?: string | null;
+            /** Driver Id */
+            driver_id?: string | null;
             /**
              * Exited At
              * Format: date-time
@@ -1874,7 +2112,9 @@ export interface components {
             /** Quantity M3 */
             quantity_m3: number | string;
             /** Truck */
-            truck: string;
+            truck?: string | null;
+            /** Vehicle Id */
+            vehicle_id?: string | null;
         };
         /** PasswordResetIn */
         PasswordResetIn: {
@@ -2246,14 +2486,96 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /** VehicleIn */
+        VehicleIn: {
+            /** Capacity M3 */
+            capacity_m3?: number | string | null;
+            /**
+             * Home Plant Id
+             * Format: uuid
+             */
+            home_plant_id: string;
+            kind: components["schemas"]["VehicleKind"];
+            /** Label */
+            label: string;
+            /** Lessor Id */
+            lessor_id?: string | null;
+            ownership: components["schemas"]["Ownership"];
+            /** Plate */
+            plate: string;
+        };
+        /**
+         * VehicleKind
+         * @enum {string}
+         */
+        VehicleKind: "mixer_truck" | "pump";
+        /** VehicleOut */
+        VehicleOut: {
+            /** Active */
+            active: boolean;
+            /** Capacity M3 */
+            capacity_m3: string | null;
+            /** Home Plant Code */
+            home_plant_code: string;
+            /**
+             * Home Plant Id
+             * Format: uuid
+             */
+            home_plant_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["VehicleKind"];
+            /** Label */
+            label: string;
+            /** Lessor Id */
+            lessor_id: string | null;
+            /** Lessor Name */
+            lessor_name: string | null;
+            /** Out Of Service */
+            out_of_service: boolean;
+            /** Out Of Service Reason */
+            out_of_service_reason: string | null;
+            /** Out Of Service Since */
+            out_of_service_since: string | null;
+            ownership: components["schemas"]["Ownership"];
+            /** Plate */
+            plate: string;
+        };
+        /**
+         * VehiclePatch
+         * @description Only the fields present in the request are changed; `lessor_id` and `capacity_m3` may be set to null.
+         */
+        VehiclePatch: {
+            /** Active */
+            active?: boolean | null;
+            /** Capacity M3 */
+            capacity_m3?: number | string | null;
+            /** Home Plant Id */
+            home_plant_id?: string | null;
+            kind?: components["schemas"]["VehicleKind"] | null;
+            /** Label */
+            label?: string | null;
+            /** Lessor Id */
+            lessor_id?: string | null;
+            ownership?: components["schemas"]["Ownership"] | null;
+            /** Plate */
+            plate?: string | null;
+        };
         /** WithdrawalIn */
         WithdrawalIn: {
             /** Driver */
-            driver: string;
+            driver?: string | null;
+            /** Driver Id */
+            driver_id?: string | null;
             /** Quantity M3 */
             quantity_m3: number | string;
             /** Truck */
-            truck: string;
+            truck?: string | null;
+            /** Vehicle Id */
+            vehicle_id?: string | null;
         };
         /** WithdrawalOut */
         WithdrawalOut: {
@@ -2270,6 +2592,8 @@ export interface components {
             created_by_name: string;
             /** Driver */
             driver: string;
+            /** Driver Id */
+            driver_id: string | null;
             /** Exited At */
             exited_at: string | null;
             /** Exited By Name */
@@ -2295,6 +2619,8 @@ export interface components {
             status: components["schemas"]["WithdrawalStatus"];
             /** Truck */
             truck: string;
+            /** Vehicle Id */
+            vehicle_id: string | null;
         };
         /**
          * WithdrawalStatus
@@ -3455,6 +3781,556 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    list_drivers_api_fleet_drivers_get: {
+        parameters: {
+            query?: {
+                plant_id?: string | null;
+                active?: boolean | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_driver_api_fleet_drivers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DriverIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_driver_api_fleet_drivers__driver_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                driver_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_driver_api_fleet_drivers__driver_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                driver_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DriverPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_lessors_api_fleet_lessors_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LessorOut"][];
+                };
+            };
+        };
+    };
+    create_lessor_api_fleet_lessors_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LessorIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LessorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_lessor_api_fleet_lessors__lessor_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lessor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LessorPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LessorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_vehicles_api_fleet_vehicles_get: {
+        parameters: {
+            query?: {
+                kind?: components["schemas"]["VehicleKind"] | null;
+                plant_id?: string | null;
+                pickable?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_vehicle_api_fleet_vehicles_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VehicleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_vehicle_api_fleet_vehicles__vehicle_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_vehicle_api_fleet_vehicles__vehicle_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VehiclePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    back_in_service_api_fleet_vehicles__vehicle_id__back_in_service_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    out_of_service_api_fleet_vehicles__vehicle_id__out_of_service_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OutOfServiceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

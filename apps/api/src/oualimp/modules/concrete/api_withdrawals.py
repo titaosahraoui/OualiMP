@@ -19,6 +19,7 @@ from oualimp.modules.concrete.schemas import (
     WithdrawalIn,
     WithdrawalOut,
 )
+from oualimp.modules.fleet import FleetError
 from oualimp.modules.identity import CurrentUser
 
 orders_router = APIRouter(prefix="/orders", tags=["concrete"])
@@ -34,6 +35,8 @@ def withdrawal_out(w: Withdrawal) -> WithdrawalOut:
         quantity_m3=w.quantity_m3,
         truck=w.truck,
         driver=w.driver,
+        vehicle_id=w.vehicle_id,
+        driver_id=w.driver_id,
         status=w.status,
         created_by_name=w.created_by_name,
         created_at=w.created_at,
@@ -71,11 +74,13 @@ def create_withdrawal(
             db,
             order_id,
             quantity_m3=body.quantity_m3,
+            vehicle_id=body.vehicle_id,
+            driver_id=body.driver_id,
             truck=body.truck,
             driver=body.driver,
             actor=me,
         )
-    except ConcreteError as e:
+    except (ConcreteError, FleetError) as e:
         raise http_error(e) from None
     db.commit()
     return withdrawal_out(w)
@@ -94,12 +99,14 @@ def create_paper_withdrawal(
             order_id,
             paper_number=body.paper_number,
             quantity_m3=body.quantity_m3,
+            vehicle_id=body.vehicle_id,
+            driver_id=body.driver_id,
             truck=body.truck,
             driver=body.driver,
             exited_at=body.exited_at,
             actor=me,
         )
-    except ConcreteError as e:
+    except (ConcreteError, FleetError) as e:
         raise http_error(e) from None
     db.commit()
     return withdrawal_out(w)

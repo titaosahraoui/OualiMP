@@ -131,6 +131,8 @@ class Withdrawal(UUIDPk, Base):
     quantity_m3: Mapped[Decimal] = mapped_column(Numeric(8, 2))
     truck: Mapped[str] = mapped_column(String(20))
     driver: Mapped[str] = mapped_column(String(80))
+    vehicle_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("vehicle.id"))
+    driver_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("driver.id"))
     status: Mapped[WithdrawalStatus] = mapped_column(
         Enum(WithdrawalStatus, name="withdrawal_status", values_callable=_values)
     )
@@ -204,5 +206,3 @@ class Adjustment(UUIDPk, Base):
 
     order: Mapped[Order] = relationship(lazy="joined")
     withdrawal: Mapped[Withdrawal] = relationship(lazy="joined")
-
-

@@ -11,8 +11,10 @@ from oualimp.text import optional_text, required_text
 
 class WithdrawalIn(BaseModel):
     quantity_m3: Quantity
-    truck: required_text(2, 20)
-    driver: required_text(2, 80)
+    vehicle_id: uuid.UUID | None = None
+    driver_id: uuid.UUID | None = None
+    truck: optional_text(20) = None
+    driver: optional_text(80) = None
 
 
 class PaperWithdrawalIn(WithdrawalIn):
@@ -30,6 +32,8 @@ class WithdrawalOut(BaseModel):
     quantity_m3: Quantity
     truck: str
     driver: str
+    vehicle_id: uuid.UUID | None
+    driver_id: uuid.UUID | None
     status: WithdrawalStatus
     created_by_name: str
     created_at: datetime
@@ -79,7 +83,6 @@ class DeliveryNoteOut(BaseModel):
     collected: bool
     with_pump: bool
     created_by_name: str
-
 
 
 class OrderIn(BaseModel):
