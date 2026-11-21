@@ -29,6 +29,9 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 };
 
+// Mantine's Select scrolls the highlighted option into view, which jsdom lacks.
+Element.prototype.scrollIntoView ??= () => {};
+
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterEach(() => {
   cleanup();

@@ -70,6 +70,15 @@ Do these in order, the week before the first real day:
 4. `sh infrastructure/docker/smoke.sh https://<domain>`
 5. If the new version is broken, `git checkout <previous tag or commit>` and repeat step 3. If a migration already ran and the old version refuses the database, restore the backup from step 1 (section 6).
 
+### Upgrading to Plan 8 (fleet)
+
+From this version a Delivered Withdrawal must name a registered Vehicle and Driver. Right after migration 0019 runs, every Delivered Withdrawal is refused (`vehicle_required`) until the registry is filled, and the registry cannot be filled before the migration. Collected Orders (the Customer's own truck, typed freely) are not affected. Commercial Agents cannot add trucks or drivers, only Managers and the Admin can.
+
+1. Deploy outside working hours (steps 1 to 4 above).
+2. Before the first load of the day, a Manager (for their own Plants) or the Admin enters, in this order: the **Lessors** (Flotte → Loueurs), the **Vehicles** (Flotte → Véhicules: every Mixer Truck, and every Pump, with plate, label, capacity for trucks, Ownership and home Plant), then the **Drivers** (Flotte → Chauffeurs, with their employer: employee or a Lessor).
+3. Check: Flotte → Véhicules and Flotte → Chauffeurs list everything the Plants use; open a Delivered Order's new Withdrawal form and confirm the truck and driver pickers offer them.
+4. If a truck or driver is missing, the Agent sees "Aucun résultat" in the picker and cannot create the Delivery Note (Managers and Admin get a "+ Nouveau" link in the picker to add it on the spot). Ask a Manager to register it; paper Delivery Notes (section 7) follow the same rule when entered afterwards.
+
 ## 5. Backups
 
 What runs:

@@ -6,6 +6,7 @@ import { ApiError, errorMessage } from "../api/errors";
 import { looksLikeGroupedThousands } from "../format";
 import { parseQuantity } from "./parse";
 import type { Order } from "./queries";
+import { isOverCapacity, useWho, WhoFields } from "./WhoFields";
 import { useCreatePaperWithdrawal } from "./withdrawalQueries";
 
 // Africa/Algiers is UTC+1 all year (no daylight saving), so the time written on the paper is sent with +01:00.
@@ -17,8 +18,7 @@ export function PaperWithdrawalModal({ order, onClose }: { order: Order; onClose
   const { t } = useTranslation();
   const [paperNumber, setPaperNumber] = useState("");
   const [rawQuantity, setRawQuantity] = useState("");
-  const [truck, setTruck] = useState("");
-  const [driver, setDriver] = useState("");
+  const who = useWho(order);
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
 
@@ -40,10 +40,8 @@ export function PaperWithdrawalModal({ order, onClose }: { order: Order; onClose
     number.length > 0 &&
     parsedQty !== null &&
     !exceedsRemaining &&
-    truck.trim().length >= 2 &&
-    truck.trim().length <= 20 &&
-    driver.trim().length >= 2 &&
-    driver.trim().length <= 80 &&
+    who.valid &&
+    !isOverCapacity(who, parsedQty) &&
     /^\d{4}-\d{2}-\d{2}$/.test(date) &&
     /^\d{2}:\d{2}$/.test(time) &&
     !create.isPending;
@@ -55,8 +53,7 @@ export function PaperWithdrawalModal({ order, onClose }: { order: Order; onClose
       {
         paper_number: number,
         quantity_m3: parsedQty,
-        truck: truck.trim(),
-        driver: driver.trim(),
+        ...who.payload,
         exited_at: `${date}T${time}:00${ALGIERS_OFFSET}`,
       },
       { onSuccess: onClose },
@@ -95,8 +92,7 @@ export function PaperWithdrawalModal({ order, onClose }: { order: Order; onClose
             error={qtyError}
             required
           />
-          <TextInput label={t("withdrawals.truck")} value={truck} onChange={(e) => setTruck(e.currentTarget.value)} required />
-          <TextInput label={t("withdrawals.driver")} value={driver} onChange={(e) => setDriver(e.currentTarget.value)} required />
+          <WhoFields order={order} who={who} quantity={parsedQty} paper />
           <Group grow>
             <TextInput
               type="date"

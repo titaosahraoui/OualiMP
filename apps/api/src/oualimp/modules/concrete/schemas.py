@@ -11,8 +11,10 @@ from oualimp.text import optional_text, required_text
 
 class WithdrawalIn(BaseModel):
     quantity_m3: Quantity
-    truck: required_text(2, 20)
-    driver: required_text(2, 80)
+    vehicle_id: uuid.UUID | None = None
+    driver_id: uuid.UUID | None = None
+    truck: optional_text(20) = None
+    driver: optional_text(80) = None
 
 
 class PaperWithdrawalIn(WithdrawalIn):
@@ -30,6 +32,8 @@ class WithdrawalOut(BaseModel):
     quantity_m3: Quantity
     truck: str
     driver: str
+    vehicle_id: uuid.UUID | None
+    driver_id: uuid.UUID | None
     status: WithdrawalStatus
     created_by_name: str
     created_at: datetime
@@ -81,7 +85,6 @@ class DeliveryNoteOut(BaseModel):
     created_by_name: str
 
 
-
 class OrderIn(BaseModel):
     plant_id: uuid.UUID
     kind: OrderKind
@@ -92,6 +95,7 @@ class OrderIn(BaseModel):
     product_id: uuid.UUID
     admixture_id: uuid.UUID | None = None
     with_pump: bool
+    pump_vehicle_id: uuid.UUID | None = None  # the Pump sent (pump_not_allowed unless with_pump)
     collected: bool
     quantity_m3: Quantity
     discount_pct: Percent = Decimal("0.00")
@@ -131,6 +135,10 @@ class CancelIn(BaseModel):
 
 class DiscountIn(BaseModel):
     discount_pct: Percent
+
+
+class OrderPumpIn(BaseModel):
+    pump_vehicle_id: uuid.UUID | None
 
 
 class QuoteOut(BaseModel):
@@ -185,6 +193,8 @@ class OrderOut(BaseModel):
     product: OrderProductOut
     admixture: OrderAdmixtureOut | None
     with_pump: bool
+    pump_vehicle_id: uuid.UUID | None
+    pump_label: str | None
     collected: bool
     quantity_m3: Quantity
     withdrawn_m3: NonNegativeQuantity

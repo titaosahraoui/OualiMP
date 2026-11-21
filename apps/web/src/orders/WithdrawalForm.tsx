@@ -6,6 +6,7 @@ import { ApiError, errorMessage } from "../api/errors";
 import { looksLikeGroupedThousands } from "../format";
 import { parseQuantity } from "./parse";
 import type { Order } from "./queries";
+import { isOverCapacity, useWho, WhoFields } from "./WhoFields";
 import { useCreateWithdrawal, type Withdrawal } from "./withdrawalQueries";
 
 export function WithdrawalForm({
@@ -19,8 +20,7 @@ export function WithdrawalForm({
 }) {
   const { t } = useTranslation();
   const [rawQuantity, setRawQuantity] = useState("");
-  const [truck, setTruck] = useState("");
-  const [driver, setDriver] = useState("");
+  const who = useWho(order);
 
   const create = useCreateWithdrawal(order.id);
 
@@ -39,14 +39,7 @@ export function WithdrawalForm({
     }
   }
 
-  const canSubmit =
-    parsedQty !== null &&
-    !exceedsRemaining &&
-    truck.trim().length >= 2 &&
-    truck.trim().length <= 20 &&
-    driver.trim().length >= 2 &&
-    driver.trim().length <= 80 &&
-    !create.isPending;
+  const canSubmit = parsedQty !== null && !exceedsRemaining && who.valid && !isOverCapacity(who, parsedQty) && !create.isPending;
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -54,8 +47,7 @@ export function WithdrawalForm({
     create.mutate(
       {
         quantity_m3: parsedQty,
-        truck: truck.trim(),
-        driver: driver.trim(),
+        ...who.payload,
       },
       {
         onSuccess: (w) => {
@@ -87,18 +79,7 @@ export function WithdrawalForm({
             required
             autoFocus
           />
-          <TextInput
-            label={t("withdrawals.truck")}
-            value={truck}
-            onChange={(e) => setTruck(e.currentTarget.value)}
-            required
-          />
-          <TextInput
-            label={t("withdrawals.driver")}
-            value={driver}
-            onChange={(e) => setDriver(e.currentTarget.value)}
-            required
-          />
+          <WhoFields order={order} who={who} quantity={parsedQty} />
           <Group justify="flex-end" mt="md">
             <Button variant="default" onClick={onClose}>
               {t("common.cancel")}

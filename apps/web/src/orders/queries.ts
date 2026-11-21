@@ -165,6 +165,21 @@ export function useCancelOrder(id: string) {
   });
 }
 
+export function useSetPump(id: string) {
+  const after = useAfterChange();
+  return useMutation({
+    mutationFn: async (pump_vehicle_id: string | null) => {
+      const { data, error } = await api.PUT("/api/orders/{order_id}/pump", {
+        params: { path: { order_id: id } },
+        body: { pump_vehicle_id },
+      });
+      if (!data) throw new ApiError(errorCode(error));
+      return data;
+    },
+    onSuccess: after,
+  });
+}
+
 export function useChangeDiscount(id: string) {
   const after = useAfterChange();
   return useMutation({

@@ -23,6 +23,7 @@ from oualimp.modules.concrete.schemas import (
     OrderIn,
     OrderOut,
     OrderPlantOut,
+    OrderPumpIn,
     OrderPricesOut,
     OrderProductOut,
     PendingIncreaseOut,
@@ -30,6 +31,7 @@ from oualimp.modules.concrete.schemas import (
     ReduceIn,
 )
 from oualimp.modules.customers import CustomerError
+from oualimp.modules.fleet import FleetError
 from oualimp.modules.identity import CurrentUser
 from oualimp.modules.pricing import PricingError
 
@@ -79,6 +81,8 @@ def order_out(
         product=OrderProductOut(id=o.product.id, code=o.product.code, name=o.product.name),
         admixture=None if a is None else OrderAdmixtureOut(id=a.id, name=a.name, dosage=a.dosage),
         with_pump=o.with_pump,
+        pump_vehicle_id=o.pump_vehicle_id,
+        pump_label=None if o.pump is None else f"{o.pump.label} ({o.pump.plate})",
         collected=o.collected,
         quantity_m3=o.quantity_m3,
         withdrawn_m3=withdrawn,
@@ -123,7 +127,7 @@ def quote_order(body: OrderIn, db: Session = Depends(get_db), me: CurrentUser = 
 def create_order(body: OrderIn, db: Session = Depends(get_db), me: CurrentUser = TAKERS) -> OrderOut:
     try:
         order = service.create_order(db, body, me)
-    except (ConcreteError, CustomerError, PricingError) as e:
+    except (ConcreteError, CustomerError, FleetError, PricingError) as e:
         raise http_error(e) from None
     db.refresh(order)  # load the Plant, Customer, Product and Admixture for the response
     out = order_out(db, order)
@@ -218,6 +222,19 @@ def change_discount(
     return out
 
 
+@router.put("/{order_id}/pump", responses={403: {}, 404: {}, 409: {}, 422: {}})
+def set_pump(
+    order_id: uuid.UUID, body: OrderPumpIn, db: Session = Depends(get_db), me: CurrentUser = TAKERS
+) -> OrderOut:
+    try:
+        order = service.set_order_pump(db, order_id, body.pump_vehicle_id, me)
+    except (ConcreteError, FleetError) as e:
+        raise http_error(e) from None
+    out = order_out(db, order)
+    db.commit()
+    return out
+
+
 @router.post("/{order_id}/approve", responses={403: {}, 404: {}, 409: {}, 422: {}})
 def approve_internal(order_id: uuid.UUID, db: Session = Depends(get_db), me: CurrentUser = MANAGERS) -> OrderOut:
     try:
@@ -237,7 +254,9 @@ def reduce_quantity(
     me: CurrentUser = MANAGERS,
 ) -> OrderOut:
     try:
-        order = changes_service.reduce_quantity(db, order_id, new_quantity_m3=body.new_quantity_m3, reason=body.reason, actor=me)
+        order = changes_service.reduce_quantity(
+            db, order_id, new_quantity_m3=body.new_quantity_m3, reason=body.reason, actor=me
+        )
     except ConcreteError as e:
         raise http_error(e) from None
     db.commit()

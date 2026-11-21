@@ -6,6 +6,7 @@ from typing import Annotated
 from pydantic import BaseModel, PlainSerializer
 
 from oualimp.modules.cashdesk import DepositMethod
+from oualimp.modules.fleet import Ownership
 from oualimp.money import Money, SignedMoney, to_str
 
 # Sums over a period can pass any column limit (e.g. > 9 999.99 m³ in a month): no upper bound.
@@ -84,3 +85,62 @@ class DashboardOut(BaseModel):
     closing_differences: list[ClosingRow]
     overrides: list[OverrideRow]
     days: list[DayRow]
+
+
+class VehicleFigure(BaseModel):
+    vehicle_id: uuid.UUID
+    label: str
+    plate: str
+    ownership: Ownership
+    lessor_name: str | None
+    loads: int
+    m3: Total
+    est_km: Total
+    days_used: int
+
+
+class DriverFigure(BaseModel):
+    driver_id: uuid.UUID
+    full_name: str
+    lessor_name: str | None
+    loads: int
+    m3: Total
+    est_km: Total
+
+
+class PumpFigure(BaseModel):
+    vehicle_id: uuid.UUID
+    label: str
+    plate: str
+    ownership: Ownership
+    lessor_name: str | None
+    orders: int
+    m3: Total
+
+
+class LessorFigure(BaseModel):
+    lessor_id: uuid.UUID
+    name: str
+    truck_loads: int
+    truck_m3: Total
+    truck_est_km: Total
+    pump_orders: int
+    pump_m3: Total
+
+
+class FleetTotals(BaseModel):
+    owned_loads: int
+    rented_loads: int
+    owned_m3: Total
+    rented_m3: Total
+
+
+class FleetFiguresOut(BaseModel):
+    """Fleet figures over exited Withdrawals in the Algiers days from..to that name a Vehicle.
+    Estimated km = 2 x the Order km per load. Lists are sorted by m3, largest first."""
+
+    trucks: list[VehicleFigure]
+    drivers: list[DriverFigure]
+    pumps: list[PumpFigure]
+    lessors: list[LessorFigure]
+    totals: FleetTotals

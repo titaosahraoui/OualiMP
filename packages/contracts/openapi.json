@@ -1551,6 +1551,235 @@
         "title": "DiscountIn",
         "type": "object"
       },
+      "DriverFigure": {
+        "properties": {
+          "driver_id": {
+            "format": "uuid",
+            "title": "Driver Id",
+            "type": "string"
+          },
+          "est_km": {
+            "title": "Est Km",
+            "type": "string"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "lessor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lessor Name"
+          },
+          "loads": {
+            "title": "Loads",
+            "type": "integer"
+          },
+          "m3": {
+            "title": "M3",
+            "type": "string"
+          }
+        },
+        "required": [
+          "driver_id",
+          "full_name",
+          "lessor_name",
+          "loads",
+          "m3",
+          "est_km"
+        ],
+        "title": "DriverFigure",
+        "type": "object"
+      },
+      "DriverIn": {
+        "properties": {
+          "full_name": {
+            "maxLength": 80,
+            "minLength": 2,
+            "title": "Full Name",
+            "type": "string"
+          },
+          "home_plant_id": {
+            "format": "uuid",
+            "title": "Home Plant Id",
+            "type": "string"
+          },
+          "lessor_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lessor Id"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          }
+        },
+        "required": [
+          "full_name",
+          "home_plant_id"
+        ],
+        "title": "DriverIn",
+        "type": "object"
+      },
+      "DriverOut": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "home_plant_code": {
+            "title": "Home Plant Code",
+            "type": "string"
+          },
+          "home_plant_id": {
+            "format": "uuid",
+            "title": "Home Plant Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "lessor_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lessor Id"
+          },
+          "lessor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lessor Name"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          }
+        },
+        "required": [
+          "id",
+          "full_name",
+          "phone",
+          "home_plant_id",
+          "home_plant_code",
+          "lessor_id",
+          "lessor_name",
+          "active"
+        ],
+        "title": "DriverOut",
+        "type": "object"
+      },
+      "DriverPatch": {
+        "properties": {
+          "active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active"
+          },
+          "full_name": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 2,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Name"
+          },
+          "home_plant_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Plant Id"
+          },
+          "lessor_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lessor Id"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          }
+        },
+        "title": "DriverPatch",
+        "type": "object"
+      },
       "EntryKind": {
         "enum": [
           "opening_balance",
@@ -1729,6 +1958,79 @@
         "title": "ExitOut",
         "type": "object"
       },
+      "FleetFiguresOut": {
+        "description": "Fleet figures over exited Withdrawals in the Algiers days from..to that name a Vehicle.\nEstimated km = 2 x the Order km per load. Lists are sorted by m3, largest first.",
+        "properties": {
+          "drivers": {
+            "items": {
+              "$ref": "#/components/schemas/DriverFigure"
+            },
+            "title": "Drivers",
+            "type": "array"
+          },
+          "lessors": {
+            "items": {
+              "$ref": "#/components/schemas/LessorFigure"
+            },
+            "title": "Lessors",
+            "type": "array"
+          },
+          "pumps": {
+            "items": {
+              "$ref": "#/components/schemas/PumpFigure"
+            },
+            "title": "Pumps",
+            "type": "array"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/FleetTotals"
+          },
+          "trucks": {
+            "items": {
+              "$ref": "#/components/schemas/VehicleFigure"
+            },
+            "title": "Trucks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "trucks",
+          "drivers",
+          "pumps",
+          "lessors",
+          "totals"
+        ],
+        "title": "FleetFiguresOut",
+        "type": "object"
+      },
+      "FleetTotals": {
+        "properties": {
+          "owned_loads": {
+            "title": "Owned Loads",
+            "type": "integer"
+          },
+          "owned_m3": {
+            "title": "Owned M3",
+            "type": "string"
+          },
+          "rented_loads": {
+            "title": "Rented Loads",
+            "type": "integer"
+          },
+          "rented_m3": {
+            "title": "Rented M3",
+            "type": "string"
+          }
+        },
+        "required": [
+          "owned_loads",
+          "rented_loads",
+          "owned_m3",
+          "rented_m3"
+        ],
+        "title": "FleetTotals",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1772,6 +2074,156 @@
         ],
         "title": "IncreaseStatus",
         "type": "string"
+      },
+      "LessorFigure": {
+        "properties": {
+          "lessor_id": {
+            "format": "uuid",
+            "title": "Lessor Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "pump_m3": {
+            "title": "Pump M3",
+            "type": "string"
+          },
+          "pump_orders": {
+            "title": "Pump Orders",
+            "type": "integer"
+          },
+          "truck_est_km": {
+            "title": "Truck Est Km",
+            "type": "string"
+          },
+          "truck_loads": {
+            "title": "Truck Loads",
+            "type": "integer"
+          },
+          "truck_m3": {
+            "title": "Truck M3",
+            "type": "string"
+          }
+        },
+        "required": [
+          "lessor_id",
+          "name",
+          "truck_loads",
+          "truck_m3",
+          "truck_est_km",
+          "pump_orders",
+          "pump_m3"
+        ],
+        "title": "LessorFigure",
+        "type": "object"
+      },
+      "LessorIn": {
+        "properties": {
+          "name": {
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Name",
+            "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "LessorIn",
+        "type": "object"
+      },
+      "LessorOut": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "phone",
+          "active"
+        ],
+        "title": "LessorOut",
+        "type": "object"
+      },
+      "LessorPatch": {
+        "description": "Only the fields present in the request are changed (`model_fields_set`).",
+        "properties": {
+          "active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 2,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          }
+        },
+        "title": "LessorPatch",
+        "type": "object"
       },
       "LoginIn": {
         "properties": {
@@ -1993,6 +2445,18 @@
             "format": "uuid",
             "title": "Product Id",
             "type": "string"
+          },
+          "pump_vehicle_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pump Vehicle Id"
           },
           "quantity_m3": {
             "anyOf": [
@@ -2265,6 +2729,17 @@
           "product": {
             "$ref": "#/components/schemas/OrderProductOut"
           },
+          "pump_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pump Label"
+          },
           "pump_travel_ht": {
             "anyOf": [
               {
@@ -2275,6 +2750,18 @@
               }
             ],
             "title": "Pump Travel Ht"
+          },
+          "pump_vehicle_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pump Vehicle Id"
           },
           "quantity_m3": {
             "title": "Quantity M3",
@@ -2364,6 +2851,8 @@
           "product",
           "admixture",
           "with_pump",
+          "pump_vehicle_id",
+          "pump_label",
           "collected",
           "quantity_m3",
           "withdrawn_m3",
@@ -2475,6 +2964,27 @@
         "title": "OrderProductOut",
         "type": "object"
       },
+      "OrderPumpIn": {
+        "properties": {
+          "pump_vehicle_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pump Vehicle Id"
+          }
+        },
+        "required": [
+          "pump_vehicle_id"
+        ],
+        "title": "OrderPumpIn",
+        "type": "object"
+      },
       "OrderStatus": {
         "enum": [
           "awaiting_confirmation",
@@ -2485,6 +2995,21 @@
         ],
         "title": "OrderStatus",
         "type": "string"
+      },
+      "OutOfServiceIn": {
+        "properties": {
+          "reason": {
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "OutOfServiceIn",
+        "type": "object"
       },
       "OverLimitRow": {
         "properties": {
@@ -2636,14 +3161,40 @@
         "title": "OverrideRow",
         "type": "object"
       },
+      "Ownership": {
+        "enum": [
+          "owned",
+          "rented"
+        ],
+        "title": "Ownership",
+        "type": "string"
+      },
       "PaperWithdrawalIn": {
         "description": "A paper Delivery Note written during an outage, entered afterwards with the exit time on the paper.",
         "properties": {
           "driver": {
-            "maxLength": 80,
-            "minLength": 2,
-            "title": "Driver",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Driver"
+          },
+          "driver_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Driver Id"
           },
           "exited_at": {
             "format": "date-time",
@@ -2670,16 +3221,32 @@
             "title": "Quantity M3"
           },
           "truck": {
-            "maxLength": 20,
-            "minLength": 2,
-            "title": "Truck",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Truck"
+          },
+          "vehicle_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Id"
           }
         },
         "required": [
           "quantity_m3",
-          "truck",
-          "driver",
           "paper_number",
           "exited_at"
         ],
@@ -3257,6 +3824,56 @@
         "title": "ProductPriceOut",
         "type": "object"
       },
+      "PumpFigure": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "lessor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lessor Name"
+          },
+          "m3": {
+            "title": "M3",
+            "type": "string"
+          },
+          "orders": {
+            "title": "Orders",
+            "type": "integer"
+          },
+          "ownership": {
+            "$ref": "#/components/schemas/Ownership"
+          },
+          "plate": {
+            "title": "Plate",
+            "type": "string"
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "title": "Vehicle Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vehicle_id",
+          "label",
+          "plate",
+          "ownership",
+          "lessor_name",
+          "orders",
+          "m3"
+        ],
+        "title": "PumpFigure",
+        "type": "object"
+      },
       "QuoteOut": {
         "description": "All null for an Internal Order (it carries no price).",
         "properties": {
@@ -3761,13 +4378,382 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "VehicleFigure": {
+        "properties": {
+          "days_used": {
+            "title": "Days Used",
+            "type": "integer"
+          },
+          "est_km": {
+            "title": "Est Km",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "lessor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lessor Name"
+          },
+          "loads": {
+            "title": "Loads",
+            "type": "integer"
+          },
+          "m3": {
+            "title": "M3",
+            "type": "string"
+          },
+          "ownership": {
+            "$ref": "#/components/schemas/Ownership"
+          },
+          "plate": {
+            "title": "Plate",
+            "type": "string"
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "title": "Vehicle Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vehicle_id",
+          "label",
+          "plate",
+          "ownership",
+          "lessor_name",
+          "loads",
+          "m3",
+          "est_km",
+          "days_used"
+        ],
+        "title": "VehicleFigure",
+        "type": "object"
+      },
+      "VehicleIn": {
+        "properties": {
+          "capacity_m3": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 9999.99,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity M3"
+          },
+          "home_plant_id": {
+            "format": "uuid",
+            "title": "Home Plant Id",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/VehicleKind"
+          },
+          "label": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "lessor_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lessor Id"
+          },
+          "ownership": {
+            "$ref": "#/components/schemas/Ownership"
+          },
+          "plate": {
+            "maxLength": 20,
+            "minLength": 2,
+            "title": "Plate",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "ownership",
+          "plate",
+          "label",
+          "home_plant_id"
+        ],
+        "title": "VehicleIn",
+        "type": "object"
+      },
+      "VehicleKind": {
+        "enum": [
+          "mixer_truck",
+          "pump"
+        ],
+        "title": "VehicleKind",
+        "type": "string"
+      },
+      "VehicleOut": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "capacity_m3": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity M3"
+          },
+          "home_plant_code": {
+            "title": "Home Plant Code",
+            "type": "string"
+          },
+          "home_plant_id": {
+            "format": "uuid",
+            "title": "Home Plant Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/VehicleKind"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "lessor_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lessor Id"
+          },
+          "lessor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lessor Name"
+          },
+          "out_of_service": {
+            "title": "Out Of Service",
+            "type": "boolean"
+          },
+          "out_of_service_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Out Of Service Reason"
+          },
+          "out_of_service_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Out Of Service Since"
+          },
+          "ownership": {
+            "$ref": "#/components/schemas/Ownership"
+          },
+          "plate": {
+            "title": "Plate",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "ownership",
+          "lessor_id",
+          "lessor_name",
+          "plate",
+          "label",
+          "capacity_m3",
+          "home_plant_id",
+          "home_plant_code",
+          "active",
+          "out_of_service",
+          "out_of_service_since",
+          "out_of_service_reason"
+        ],
+        "title": "VehicleOut",
+        "type": "object"
+      },
+      "VehiclePatch": {
+        "description": "Only the fields present in the request are changed; `lessor_id` and `capacity_m3` may be set to null.",
+        "properties": {
+          "active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active"
+          },
+          "capacity_m3": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 9999.99,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity M3"
+          },
+          "home_plant_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Plant Id"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VehicleKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "lessor_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lessor Id"
+          },
+          "ownership": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ownership"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "plate": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "minLength": 2,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plate"
+          }
+        },
+        "title": "VehiclePatch",
+        "type": "object"
+      },
       "WithdrawalIn": {
         "properties": {
           "driver": {
-            "maxLength": 80,
-            "minLength": 2,
-            "title": "Driver",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Driver"
+          },
+          "driver_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Driver Id"
           },
           "quantity_m3": {
             "anyOf": [
@@ -3783,16 +4769,32 @@
             "title": "Quantity M3"
           },
           "truck": {
-            "maxLength": 20,
-            "minLength": 2,
-            "title": "Truck",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Truck"
+          },
+          "vehicle_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Id"
           }
         },
         "required": [
-          "quantity_m3",
-          "truck",
-          "driver"
+          "quantity_m3"
         ],
         "title": "WithdrawalIn",
         "type": "object"
@@ -3834,6 +4836,18 @@
           "driver": {
             "title": "Driver",
             "type": "string"
+          },
+          "driver_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Driver Id"
           },
           "exited_at": {
             "anyOf": [
@@ -3890,6 +4904,18 @@
           "truck": {
             "title": "Truck",
             "type": "string"
+          },
+          "vehicle_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Id"
           }
         },
         "required": [
@@ -3900,6 +4926,8 @@
           "quantity_m3",
           "truck",
           "driver",
+          "vehicle_id",
+          "driver_id",
           "status",
           "created_by_name",
           "created_at",
@@ -5097,6 +6125,86 @@
         ]
       }
     },
+    "/api/dashboard/fleet": {
+      "get": {
+        "operationId": "get_fleet_figures_api_dashboard_fleet_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "plant_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Plant Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FleetFiguresOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Get Fleet Figures",
+        "tags": [
+          "dashboard"
+        ]
+      }
+    },
     "/api/deposits": {
       "get": {
         "operationId": "list_deposits_api_deposits_get",
@@ -5303,6 +6411,649 @@
         "summary": "Receipt",
         "tags": [
           "cashdesk"
+        ]
+      }
+    },
+    "/api/fleet/drivers": {
+      "get": {
+        "operationId": "list_drivers_api_fleet_drivers_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "plant_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Plant Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "active",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Active"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DriverOut"
+                  },
+                  "title": "Response List Drivers Api Fleet Drivers Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Drivers",
+        "tags": [
+          "fleet"
+        ]
+      },
+      "post": {
+        "operationId": "create_driver_api_fleet_drivers_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DriverIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DriverOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Create Driver",
+        "tags": [
+          "fleet"
+        ]
+      }
+    },
+    "/api/fleet/drivers/{driver_id}": {
+      "get": {
+        "operationId": "get_driver_api_fleet_drivers__driver_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "driver_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Driver Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DriverOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Driver",
+        "tags": [
+          "fleet"
+        ]
+      },
+      "patch": {
+        "operationId": "update_driver_api_fleet_drivers__driver_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "driver_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Driver Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DriverPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DriverOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Update Driver",
+        "tags": [
+          "fleet"
+        ]
+      }
+    },
+    "/api/fleet/lessors": {
+      "get": {
+        "operationId": "list_lessors_api_fleet_lessors_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LessorOut"
+                  },
+                  "title": "Response List Lessors Api Fleet Lessors Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Lessors",
+        "tags": [
+          "fleet"
+        ]
+      },
+      "post": {
+        "operationId": "create_lessor_api_fleet_lessors_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LessorIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LessorOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Create Lessor",
+        "tags": [
+          "fleet"
+        ]
+      }
+    },
+    "/api/fleet/lessors/{lessor_id}": {
+      "patch": {
+        "operationId": "update_lessor_api_fleet_lessors__lessor_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lessor_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Lessor Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LessorPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LessorOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Update Lessor",
+        "tags": [
+          "fleet"
+        ]
+      }
+    },
+    "/api/fleet/vehicles": {
+      "get": {
+        "operationId": "list_vehicles_api_fleet_vehicles_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/VehicleKind"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "plant_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Plant Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pickable",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Pickable",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/VehicleOut"
+                  },
+                  "title": "Response List Vehicles Api Fleet Vehicles Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Vehicles",
+        "tags": [
+          "fleet"
+        ]
+      },
+      "post": {
+        "operationId": "create_vehicle_api_fleet_vehicles_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VehicleIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Create Vehicle",
+        "tags": [
+          "fleet"
+        ]
+      }
+    },
+    "/api/fleet/vehicles/{vehicle_id}": {
+      "get": {
+        "operationId": "get_vehicle_api_fleet_vehicles__vehicle_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "vehicle_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Vehicle Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Vehicle",
+        "tags": [
+          "fleet"
+        ]
+      },
+      "patch": {
+        "operationId": "update_vehicle_api_fleet_vehicles__vehicle_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "vehicle_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Vehicle Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VehiclePatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Update Vehicle",
+        "tags": [
+          "fleet"
+        ]
+      }
+    },
+    "/api/fleet/vehicles/{vehicle_id}/back-in-service": {
+      "post": {
+        "operationId": "back_in_service_api_fleet_vehicles__vehicle_id__back_in_service_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "vehicle_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Vehicle Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Back In Service",
+        "tags": [
+          "fleet"
+        ]
+      }
+    },
+    "/api/fleet/vehicles/{vehicle_id}/out-of-service": {
+      "post": {
+        "operationId": "out_of_service_api_fleet_vehicles__vehicle_id__out_of_service_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "vehicle_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Vehicle Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OutOfServiceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Out Of Service",
+        "tags": [
+          "fleet"
         ]
       }
     },
@@ -6557,6 +8308,62 @@
         "summary": "Payment Preview",
         "tags": [
           "cashdesk"
+        ]
+      }
+    },
+    "/api/orders/{order_id}/pump": {
+      "put": {
+        "operationId": "set_pump_api_orders__order_id__pump_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderPumpIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Set Pump",
+        "tags": [
+          "concrete",
+          "concrete"
         ]
       }
     },

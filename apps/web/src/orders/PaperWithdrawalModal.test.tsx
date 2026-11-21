@@ -4,6 +4,7 @@ import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
 import { renderApp } from "../test/render";
+import { DRIVER, fleetLists, INACTIVE_DRIVER, OOS_TRUCK, TRUCK } from "../test/fleetFixtures";
 import { AGENT, mockMe, server } from "../test/server";
 
 const P1 = { id: "pl1", code: "P1", name: "Centrale 1" };
@@ -19,7 +20,7 @@ const ORDER = {
   internal_recipient: null,
   destination: "Chantier Nord",
   km: 20,
-  collected: false,
+  collected: true,
   with_pump: true,
   quantity_m3: "10.00",
   withdrawn_m3: "4.00",
@@ -143,5 +144,53 @@ describe("PaperWithdrawalModal", () => {
     await user.type(await screen.findByLabelText(/Quantité/), "6.01");
     expect(screen.getByRole("button", { name: "Enregistrer le BL papier" })).toBeDisabled();
     expect(bodies).toHaveLength(0);
+  });
+
+  it("on a Delivered Order picks from the whole fleet, inactive included, and sends ids", async () => {
+    const bodies = setup(() => HttpResponse.json(CREATED, { status: 201 }));
+    server.use(http.get("*/api/orders/o1", () => HttpResponse.json({ ...ORDER, collected: false })));
+    const calls = fleetLists([TRUCK, OOS_TRUCK], [DRIVER, INACTIVE_DRIVER]);
+    const user = userEvent.setup();
+    renderApp("/orders/o1");
+    await user.click(await screen.findByRole("button", { name: "Saisir un BL papier" }));
+    await user.type(await screen.findByLabelText(/N° du BL papier/), "BLP-P1-000123");
+    await user.type(screen.getByLabelText(/Quantité/), "2.00");
+    await user.click(screen.getByRole("textbox", { name: /Camion/ }));
+    await user.click(await screen.findByRole("option", { name: /Toupie en panne/ }));
+    await user.click(screen.getByRole("textbox", { name: /Chauffeur/ }));
+    await user.click(await screen.findByRole("option", { name: /Ancien Chauffeur/ }));
+    expect(calls.some((q) => q.get("kind") === "mixer_truck")).toBe(true);
+    expect(calls.some((q) => q.get("kind") === "mixer_truck" && q.has("pickable"))).toBe(false);
+    expect(calls.some((q) => q.has("active"))).toBe(false);
+    await user.type(screen.getByLabelText(/Date de sortie/), "2026-01-05");
+    await user.type(screen.getByLabelText(/Heure de sortie/), "15:30");
+    await user.click(screen.getByRole("button", { name: "Enregistrer le BL papier" }));
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).toEqual({
+      paper_number: "BLP-P1-000123",
+      quantity_m3: "2.00",
+      vehicle_id: "v-4",
+      driver_id: "d-2",
+      exited_at: "2026-01-05T15:30:00+01:00",
+    });
+  });
+
+  it("warns when the quantity is above the picked truck capacity", async () => {
+    setup(() => HttpResponse.json(CREATED, { status: 201 }));
+    server.use(http.get("*/api/orders/o1", () => HttpResponse.json({ ...ORDER, collected: false, remaining_m3: "20.00" })));
+    fleetLists([TRUCK], [DRIVER]);
+    const user = userEvent.setup();
+    renderApp("/orders/o1");
+    await user.click(await screen.findByRole("button", { name: "Saisir un BL papier" }));
+    await user.type(await screen.findByLabelText(/N° du BL papier/), "BLP-P1-000123");
+    await user.type(screen.getByLabelText(/Quantité/), "9");
+    await user.click(screen.getByRole("textbox", { name: /Camion/ }));
+    await user.click(await screen.findByRole("option", { name: /Toupie 1/ }));
+    await user.click(screen.getByRole("textbox", { name: /Chauffeur/ }));
+    await user.click(await screen.findByRole("option", { name: /Mourad Benali/ }));
+    await user.type(screen.getByLabelText(/Date de sortie/), "2026-01-05");
+    await user.type(screen.getByLabelText(/Heure de sortie/), "15:30");
+    expect(await screen.findByText(/dépasse la capacité du camion/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Enregistrer le BL papier" })).toBeDisabled();
   });
 });

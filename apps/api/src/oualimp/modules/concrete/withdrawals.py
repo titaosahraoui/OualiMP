@@ -12,6 +12,7 @@ from oualimp.modules.audit import record_event
 from oualimp.modules.concrete.errors import ConcreteError
 from oualimp.modules.concrete.models import Adjustment, Order, OrderStatus, Withdrawal, WithdrawalStatus
 from oualimp.modules.concrete.orders import get_order, lock_order
+from oualimp.modules.fleet import pick_driver, pick_truck
 from oualimp.modules.identity import CurrentUser, Role, ensure_plant_access
 from oualimp.modules.numbering import next_number
 from oualimp.money import to_str
@@ -58,13 +59,48 @@ def refresh_status(db: Session, order: Order) -> None:
     db.flush()
 
 
+def resolve_fleet(
+    db: Session,
+    order: Order,
+    quantity_m3: Decimal,
+    vehicle_id: uuid.UUID | None,
+    driver_id: uuid.UUID | None,
+    truck: str | None,
+    driver: str | None,
+    *,
+    paper: bool,
+) -> tuple[uuid.UUID | None, uuid.UUID | None, str, str]:
+    """(vehicle_id, driver_id, truck text, driver text) to store. Delivered: a registered Vehicle and Driver,
+    text snapshotted from them. Collected (the customer's own truck): free text, no ids. Fleet rows are
+    read without locks; the `fleet_*` shape errors are raised before any fleet read."""
+    if order.collected:
+        if vehicle_id is not None or driver_id is not None:
+            raise ConcreteError("fleet_not_allowed_collected")
+        truck_text = (truck or "").strip()
+        driver_text = (driver or "").strip()
+        if len(truck_text) < 2 or len(driver_text) < 2:
+            raise ConcreteError("fleet_text_required")
+        return None, None, truck_text.upper(), driver_text
+    if truck is not None or driver is not None:
+        raise ConcreteError("fleet_text_not_allowed")
+    if vehicle_id is None:
+        raise ConcreteError("vehicle_required")
+    if driver_id is None:
+        raise ConcreteError("driver_required")
+    vehicle = pick_truck(db, vehicle_id, quantity_m3, paper=paper)
+    chosen = pick_driver(db, driver_id, paper=paper)
+    return vehicle.id, chosen.id, vehicle.plate.upper(), chosen.full_name
+
+
 def create_withdrawal(
     db: Session,
     order_id: uuid.UUID,
     *,
     quantity_m3: Decimal,
-    truck: str,
-    driver: str,
+    vehicle_id: uuid.UUID | None = None,
+    driver_id: uuid.UUID | None = None,
+    truck: str | None = None,
+    driver: str | None = None,
     actor: CurrentUser,
 ) -> Withdrawal:
     order = lock_order(db, order_id, actor)
@@ -74,6 +110,9 @@ def create_withdrawal(
     remaining = order.quantity_m3 - current_withdrawn
     if quantity_m3 > remaining:
         raise ConcreteError("quantity_exceeds_remaining")
+    vid, did, truck_text, driver_text = resolve_fleet(
+        db, order, quantity_m3, vehicle_id, driver_id, truck, driver, paper=False
+    )
     number = next_number(db, "BL", at=now_utc(), plant_code=order.plant.code)
     w = Withdrawal(
         id=uuid.uuid4(),
@@ -81,8 +120,10 @@ def create_withdrawal(
         order_id=order.id,
         plant_id=order.plant_id,
         quantity_m3=quantity_m3,
-        truck=truck.strip().upper(),
-        driver=driver.strip(),
+        truck=truck_text,
+        driver=driver_text,
+        vehicle_id=vid,
+        driver_id=did,
         status=WithdrawalStatus.CREATED,
         created_by=actor.id,
         created_by_name=actor.full_name,
@@ -103,8 +144,10 @@ def create_paper_withdrawal(
     *,
     paper_number: str,
     quantity_m3: Decimal,
-    truck: str,
-    driver: str,
+    vehicle_id: uuid.UUID | None = None,
+    driver_id: uuid.UUID | None = None,
+    truck: str | None = None,
+    driver: str | None = None,
     exited_at: datetime,
     actor: CurrentUser,
 ) -> Withdrawal:
@@ -129,14 +172,19 @@ def create_paper_withdrawal(
         raise ConcreteError("exited_at_before_order")
     if quantity_m3 > order.quantity_m3 - withdrawn_m3(db, order):
         raise ConcreteError("quantity_exceeds_remaining")
+    vid, did, truck_text, driver_text = resolve_fleet(
+        db, order, quantity_m3, vehicle_id, driver_id, truck, driver, paper=True
+    )
     w = Withdrawal(
         id=uuid.uuid4(),
         number=number,
         order_id=order.id,
         plant_id=order.plant_id,
         quantity_m3=quantity_m3,
-        truck=truck.strip().upper(),
-        driver=driver.strip(),
+        truck=truck_text,
+        driver=driver_text,
+        vehicle_id=vid,
+        driver_id=did,
         status=WithdrawalStatus.EXITED,
         created_by=actor.id,
         created_by_name=actor.full_name,
@@ -184,15 +232,12 @@ def cancel_withdrawal(
         raise ConcreteError("withdrawal_not_found")
     ensure_plant_access(actor, withdrawal.plant_id)
     order = lock_order(db, withdrawal.order_id, actor)
-    w = (
-        db.execute(
-            select(Withdrawal)
-            .where(Withdrawal.id == withdrawal_id)
-            .with_for_update(of=Withdrawal)
-            .execution_options(populate_existing=True)
-        )
-        .scalar_one()
-    )
+    w = db.execute(
+        select(Withdrawal)
+        .where(Withdrawal.id == withdrawal_id)
+        .with_for_update(of=Withdrawal)
+        .execution_options(populate_existing=True)
+    ).scalar_one()
     if w.status == WithdrawalStatus.EXITED:
         raise ConcreteError("already_exited")
     if w.status == WithdrawalStatus.CANCELLED:

@@ -16,7 +16,7 @@ OualiMP is the ERP of a public-works company that produces and sells constructio
 - Admin dashboard
 - Import of Customers + Opening Balances
 
-**Out of MVP:** asphalt/gravel modules (the cash desk still takes their Deposits), fleet/driver scheduling, legal invoicing, industrial gateway, Arabic UI, mobile apps.
+**Out of MVP:** asphalt/gravel modules (the cash desk still takes their Deposits), legal invoicing, industrial gateway, Arabic UI, mobile apps. The fleet is registered and reported on, not run: a dispatch board, the return-to-Plant scan, fuel and odometer tracking, maintenance and rental prices stay out.
 
 ## 2. Shape
 
@@ -83,7 +83,8 @@ Each module lives in `apps/api/src/oualimp/modules/<name>/`. **Rule:** a module 
 | `pricing` | Price Lists per Plant, Unit Price calculation, discount ceilings | concrete |
 | `concrete` | Orders, Internal Orders, Withdrawals, Delivery Notes, Adjustments | gate, cashdesk |
 | `gate` | Exit scan → Withdrawal *Exited* | — |
-| `dashboard` | Read-only aggregates for the Admin dashboard (`GET /api/dashboard`) | — |
+| `dashboard` | Read-only aggregates for the Admin dashboard (`GET /api/dashboard`) and the fleet figures (`GET /api/dashboard/fleet`, Manager + Admin) | — |
+| `fleet` | Lessors, Vehicles, Drivers, Out of Service | concrete, dashboard |
 
 Roles: `commercial_agent`, `cashier`, `gate_guard`, `manager`, `admin`. One role per user; non-admins are limited to their assigned Plants.
 
@@ -126,6 +127,12 @@ order_increase(id, order_id, quantity_m3, new_quantity_m3, amount_ttc,
       confirmed_by_id, confirmed_by_name, confirmed_at)
 adjustment(id, order_id, withdrawal_id?, quantity_returned_m3, credit_amount, reason,
       manager_id, manager_name, created_at)
+lessor(id, name unique case-insensitively, phone, active)
+vehicle(id, kind[mixer_truck|pump], ownership[owned|rented], lessor_id?, plate, plate_key unique, label, capacity_m3?,
+      home_plant_id, active, out_of_service_since?, out_of_service_reason?)
+      rented ⇔ lessor_id set; mixer_truck ⇔ capacity_m3 set; plate_key = plate without spaces - . /, upper case
+driver(id, full_name, phone, home_plant_id, lessor_id? (null = employee), active)
+withdrawal.vehicle_id?, withdrawal.driver_id?, concrete_order.pump_vehicle_id?  (links; the text columns stay as snapshots)
 override(id, order_id, customer_id, approved_by, reason, balance_at_grant, created_at, used_at, debt_after)
       at most one unused per Order; consumed by the Order's next Payment Confirmation
 ```
@@ -153,6 +160,7 @@ override(id, order_id, customer_id, approved_by, reason, balance_at_grant, creat
 - **Withdrawn** = Σ non-cancelled Withdrawals − Σ returned Adjustment quantities, computed the same way for the order page and the order list (`withdrawn_m3_many`).
 - Credit Limit set per Customer by Agent / Manager / Admin within `role_ceiling.credit_limit_max` (Admin unlimited).
 - Only `cash` deposits count in the Cash Closing.
+- **Fleet figures** (`GET /api/dashboard/fleet`, Manager + Admin): per Vehicle, Driver, Pump and Lessor over the exited Delivered Withdrawals of the period. They use each Vehicle's *current* Lessor and Ownership and each Order's *current* Pump, not the values at load time. A Lessor is listed only when it has activity in the period. The Order creation form has no Pump picker: the Pump is set on the Order page, also while the Order awaits confirmation.
 - **Dashboard figures** (Admin, `GET /api/dashboard?from=&to=`, Algiers days, both inclusive, at most 366):
   - Delivered = exited Withdrawals by exit time (paper ones included, Adjustments not subtracted).
   - Sales TTC = −Σ `order_charge`; Credits = Σ `order_credit` + `adjustment`, by entry time.
@@ -177,7 +185,8 @@ Agent: create Order ──▶ Cashier: Deposit? + Payment Confirmation ──▶
 ## 7. Cross-cutting
 
 - **Lock order** (to avoid deadlocks, always acquired in this order): Cashier (`lock_cashier`) → Order row (`lock_order`) → Withdrawal row → Customer account (`lock_account`) → document number counter (`next_number`) → audit. Never lock an Order after an account.
-- **Audit:** Overrides, Credit Limit changes, discounts beyond ceiling, Adjustments, cancellations, user/role changes.
+- **Audit:** Overrides, Credit Limit changes, discounts beyond ceiling, Adjustments, cancellations, user/role changes, Vehicle put out of service / back in service, Vehicle / Driver / Lessor deactivation.
+- **Fleet rows are read without locks:** a Withdrawal reads its Vehicle and Driver (active, Out of Service, capacity) without locking them, so a truck put Out of Service at the same moment may still be picked once.
 - **Errors:** API returns `{"detail": "<snake_case_code>"}`; French text lives only in the web i18n files.
 - **Logging:** standard-library `logging`, one JSON object per line on stdout (`oualimp/logs.py`; level `OUALIMP_LOG_LEVEL`, default `INFO`). Every request gets an ID — the incoming `X-Request-ID` if it is short and safe, otherwise a new one — echoed in the response and attached to every line logged while it runs. One `request` line per request (method, path, status, duration; successful `/api/health*` checks are not logged); an unhandled error logs `unhandled_error` with its traceback and answers 500 `internal_error`. Bodies, query strings, headers and cookies are never logged, so passwords and session cookies stay out of the logs.
 - **Time:** stored UTC (`timestamptz`), displayed in `Africa/Algiers`. Money: `numeric(14,2)` DZD.
@@ -199,3 +208,4 @@ Each plan ships working, testable software and is written when the previous one 
 | 4. Withdrawals & gate | Withdrawals, Delivery Notes with barcode, gate scan screen, cancellations, Adjustments |
 | 5. Go-live | Customer + Opening Balance import (`oualimp import-customers`), paper Delivery Notes, backups and restore check, operations runbook |
 | 6. Dashboard | Admin dashboard |
+| 8. Fleet | Lessors, Vehicles, Drivers, Out of Service, pickers on Withdrawals, Pump on Order, fleet figures |

@@ -1,6 +1,9 @@
 from decimal import Decimal
 
-from concrete.helpers import confirmed_order, make_order, priced_plant
+from concrete.helpers import confirmed_order, fleet_pair, make_order, priced_plant
+from sqlalchemy import select
+
+from oualimp.modules.identity import Plant
 
 
 def test_increase_charges_the_quote_difference(agent_client, cashier_client, db, customer, freezer):
@@ -135,9 +138,10 @@ def test_close_early_credits_unwithdrawn_value_and_keeps_pump_travel(agent_clien
     freezer.move_to("2026-11-18T10:00:00Z")
     o = confirmed_order(agent_client, cashier_client, db, customer, collected=False, with_pump=True, km=10)  # 2.00 m³, total 29274.00
     assert o["total_ttc"] == "29274.00"
+    vehicle, driver = fleet_pair(db, db.scalar(select(Plant).where(Plant.code == "P1")))
     w = agent_client.post(
         f"/api/orders/{o['id']}/withdrawals",
-        json={"quantity_m3": "0.50", "truck": "T1", "driver": "D1"},
+        json={"quantity_m3": "0.50", "vehicle_id": str(vehicle.id), "driver_id": str(driver.id)},
     ).json()
     guard_client.post("/api/gate/exits", json={"number": w["number"]})
 

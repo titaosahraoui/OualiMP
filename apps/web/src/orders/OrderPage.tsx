@@ -5,6 +5,7 @@ import { Link, useParams } from "react-router-dom";
 
 import { ApiError, errorMessage } from "../api/errors";
 import { useAuth } from "../auth/AuthProvider";
+import { FleetPicker } from "../fleet/FleetPicker";
 import { PaymentPanel } from "../cash/PaymentPanel";
 import { formatDateTime, formatDzd, formatPct } from "../format";
 import { parseDiscount } from "./parse";
@@ -15,6 +16,7 @@ import {
   useChangeDiscount,
   useConfirmPayment,
   useGrantOverride,
+  useSetPump,
   useOrder,
   usePaymentPreview,
   type Order,
@@ -176,6 +178,44 @@ function DiscountModal({ order, onClose }: { order: Order; onClose: () => void }
   );
 }
 
+const PUMP_CHANGEABLE = ["awaiting_confirmation", "open", "in_progress"];
+
+/** Which Pump goes out for an Order that has one. Changeable only until the Order is closed. */
+function PumpCard({ order }: { order: Order }) {
+  const { t } = useTranslation();
+  const { user } = useAuth();
+  const setPump = useSetPump(order.id);
+  // Only these roles can read the fleet and set the Pump; the others just see which one it is.
+  const canPick = user?.role === "commercial_agent" || user?.role === "manager" || user?.role === "admin";
+  if (!canPick) {
+    return (
+      <Card>
+        <Text size="sm" c="dimmed">
+          {t("fleet.picker.pumpUsed")}
+        </Text>
+        <Text>{order.pump_label ?? "—"}</Text>
+      </Card>
+    );
+  }
+  return (
+    <Card>
+      <Stack gap="xs">
+        <ErrorAlert error={setPump.error} />
+        <FleetPicker
+          kind="pump"
+          label={t("fleet.picker.pumpUsed")}
+          plantId={order.plant.id}
+          value={order.pump_vehicle_id ?? null}
+          fallback={order.pump_vehicle_id && order.pump_label ? { value: order.pump_vehicle_id, label: order.pump_label } : null}
+          clearable
+          disabled={!PUMP_CHANGEABLE.includes(order.status) || setPump.isPending}
+          onChange={(id) => setPump.mutate(id)}
+        />
+      </Stack>
+    </Card>
+  );
+}
+
 type Dialog = "cancel" | "discount" | "override" | null;
 
 export function OrderPage() {
@@ -313,6 +353,7 @@ export function OrderPage() {
           </Grid.Col>
         )}
       </Grid>
+      {order.with_pump && <PumpCard order={order} />}
       {!awaiting && <WithdrawalsCard order={order} />}
       {dialog === "cancel" && <CancelModal order={order} onClose={() => setDialog(null)} />}
       {dialog === "discount" && <DiscountModal order={order} onClose={() => setDialog(null)} />}
