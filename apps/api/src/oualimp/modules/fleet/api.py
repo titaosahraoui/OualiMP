@@ -13,6 +13,7 @@ from oualimp.modules.fleet.schemas import (
     LessorIn,
     LessorOut,
     LessorPatch,
+    OutOfServiceIn,
     VehicleIn,
     VehicleOut,
     VehiclePatch,
@@ -28,6 +29,8 @@ STATUS = {
     "lessor_not_found": 404,
     "plant_not_found": 404,
     "plate_taken": 409,
+    "already_out_of_service": 409,
+    "not_out_of_service": 409,
     "lessor_name_taken": 409,
     "forbidden_role": 403,
 }
@@ -144,6 +147,28 @@ def update_vehicle(
 ) -> VehicleOut:
     try:
         vehicle = service.update_vehicle(db, vehicle_id, body, me)
+    except FleetError as e:
+        raise http_error(e) from None
+    db.commit()
+    return vehicle_out(vehicle)
+
+
+@router.post("/vehicles/{vehicle_id}/out-of-service", responses={403: {}, 404: {}, 409: {}, 422: {}})
+def out_of_service(
+    vehicle_id: uuid.UUID, body: OutOfServiceIn, db: Session = Depends(get_db), me: CurrentUser = MANAGER
+) -> VehicleOut:
+    try:
+        vehicle = service.set_out_of_service(db, vehicle_id, body.reason, me)
+    except FleetError as e:
+        raise http_error(e) from None
+    db.commit()
+    return vehicle_out(vehicle)
+
+
+@router.post("/vehicles/{vehicle_id}/back-in-service", responses={403: {}, 404: {}, 409: {}})
+def back_in_service(vehicle_id: uuid.UUID, db: Session = Depends(get_db), me: CurrentUser = MANAGER) -> VehicleOut:
+    try:
+        vehicle = service.set_back_in_service(db, vehicle_id, me)
     except FleetError as e:
         raise http_error(e) from None
     db.commit()

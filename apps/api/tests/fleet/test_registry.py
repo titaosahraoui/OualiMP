@@ -1,39 +1,8 @@
 from concrete.helpers import client_for_plant
 from conftest import client_as
-from sqlalchemy import select
+from fleet.helpers import ZERO, audited, lessor, plant_of, truck
 
-from oualimp.modules.audit import AuditEvent
-from oualimp.modules.identity import Plant, Role
-
-ZERO = "00000000-0000-0000-0000-000000000000"
-
-
-def plant_of(db, code="P1"):
-    p = db.scalar(select(Plant).where(Plant.code == code))
-    if p is None:
-        p = Plant(code=code, name=f"Centrale {code}")
-        db.add(p)
-        db.flush()
-    return p
-
-
-def truck(db, **kw):
-    body = {
-        "kind": "mixer_truck",
-        "ownership": "owned",
-        "plate": "12345-116-16",
-        "label": "Toupie 1",
-        "capacity_m3": "8.00",
-        "home_plant_id": str(plant_of(db).id),
-    }
-    body.update(kw)
-    return body
-
-
-def lessor(client, name="Loueur SARL"):
-    r = client.post("/api/fleet/lessors", json={"name": name, "phone": "0555123456"})
-    assert r.status_code == 201, r.text
-    return r.json()
+from oualimp.modules.identity import Role
 
 
 def test_manager_creates_owned_truck(db, manager_client):
@@ -147,10 +116,6 @@ def test_lessor_name_unique_case_insensitive(manager_client):
     other = lessor(manager_client, "Autre")
     r = manager_client.patch(f"/api/fleet/lessors/{other['id']}", json={"name": "LOUEUR SARL"})
     assert (r.status_code, r.json()) == (409, {"detail": "lessor_name_taken"})
-
-
-def audited(db, action):
-    return db.scalars(select(AuditEvent).where(AuditEvent.action == action)).all()
 
 
 def test_deactivate_vehicle_audited(db, manager_client):

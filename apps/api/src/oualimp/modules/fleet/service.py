@@ -9,6 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from oualimp.clock import now_utc
 from oualimp.modules.audit import record_event
 from oualimp.modules.fleet.models import Driver, Lessor, Ownership, Vehicle, VehicleKind, plate_key
 from oualimp.modules.fleet.schemas import (
@@ -215,6 +216,34 @@ def update_vehicle(db: Session, vehicle_id: uuid.UUID, data: VehiclePatch, actor
         _audit(
             db, actor, "vehicle.deactivated", "vehicle", vehicle.id, {"plate": vehicle.plate, "label": vehicle.label}
         )
+    return vehicle
+
+
+def _managed_vehicle(db: Session, vehicle_id: uuid.UUID, actor: CurrentUser) -> Vehicle:
+    vehicle = get_vehicle(db, vehicle_id)
+    ensure_plant_access(actor, vehicle.home_plant_id)
+    return vehicle
+
+
+def set_out_of_service(db: Session, vehicle_id: uuid.UUID, reason: str, actor: CurrentUser) -> Vehicle:
+    vehicle = _managed_vehicle(db, vehicle_id, actor)
+    if vehicle.out_of_service_since is not None:
+        raise FleetError("already_out_of_service")
+    vehicle.out_of_service_since = now_utc()
+    vehicle.out_of_service_reason = reason
+    db.flush()
+    _audit(db, actor, "vehicle.out_of_service", "vehicle", vehicle.id, {"reason": reason})
+    return vehicle
+
+
+def set_back_in_service(db: Session, vehicle_id: uuid.UUID, actor: CurrentUser) -> Vehicle:
+    vehicle = _managed_vehicle(db, vehicle_id, actor)
+    if vehicle.out_of_service_since is None:
+        raise FleetError("not_out_of_service")
+    vehicle.out_of_service_since = None
+    vehicle.out_of_service_reason = None
+    db.flush()
+    _audit(db, actor, "vehicle.back_in_service", "vehicle", vehicle.id, {})
     return vehicle
 
 

@@ -12,6 +12,7 @@ Phone = optional_text(20)
 Plate = required_text(2, 20)
 Label = required_text(1, 40)
 FullName = required_text(2, 80)
+Reason = required_text(3, 500)
 
 
 class LessorIn(BaseModel):
@@ -72,6 +73,10 @@ class VehicleOut(BaseModel):
     out_of_service: bool
     out_of_service_since: datetime | None
     out_of_service_reason: str | None
+
+
+class OutOfServiceIn(BaseModel):
+    reason: Reason
 
 
 class DriverIn(BaseModel):
