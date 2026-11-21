@@ -26,6 +26,7 @@ import { RequireAuth } from "./auth/RequireAuth";
 import { CustomerPage } from "./customers/CustomerPage";
 import { CustomersPage } from "./customers/CustomersPage";
 import { DriversPage } from "./fleet/DriversPage";
+import { FleetFiguresPage } from "./fleet/FleetFiguresPage";
 import { LessorsPage } from "./fleet/LessorsPage";
 import { VehiclesPage } from "./fleet/VehiclesPage";
 import { GatePage } from "./gate/GatePage";
@@ -139,6 +140,7 @@ export function App() {
                   <Route path="vehicles" element={<VehiclesPage />} />
                   <Route path="drivers" element={<DriversPage />} />
                   <Route path="lessors" element={<LessorsPage />} />
+                  <Route path="figures" element={<FleetFiguresPage />} />
                 </Route>
                 <Route
                   path="admin"

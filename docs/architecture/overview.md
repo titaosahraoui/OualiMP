@@ -16,7 +16,7 @@ OualiMP is the ERP of a public-works company that produces and sells constructio
 - Admin dashboard
 - Import of Customers + Opening Balances
 
-**Out of MVP:** asphalt/gravel modules (the cash desk still takes their Deposits), fleet/driver scheduling, legal invoicing, industrial gateway, Arabic UI, mobile apps.
+**Out of MVP:** asphalt/gravel modules (the cash desk still takes their Deposits), legal invoicing, industrial gateway, Arabic UI, mobile apps. The fleet is registered and reported on, not run: a dispatch board, the return-to-Plant scan, fuel and odometer tracking, maintenance and rental prices stay out.
 
 ## 2. Shape
 
@@ -83,7 +83,7 @@ Each module lives in `apps/api/src/oualimp/modules/<name>/`. **Rule:** a module 
 | `pricing` | Price Lists per Plant, Unit Price calculation, discount ceilings | concrete |
 | `concrete` | Orders, Internal Orders, Withdrawals, Delivery Notes, Adjustments | gate, cashdesk |
 | `gate` | Exit scan → Withdrawal *Exited* | — |
-| `dashboard` | Read-only aggregates for the Admin dashboard (`GET /api/dashboard`) | — |
+| `dashboard` | Read-only aggregates for the Admin dashboard (`GET /api/dashboard`) and the fleet figures (`GET /api/dashboard/fleet`, Manager + Admin) | — |
 | `fleet` | Lessors, Vehicles, Drivers, Out of Service | concrete, dashboard |
 
 Roles: `commercial_agent`, `cashier`, `gate_guard`, `manager`, `admin`. One role per user; non-admins are limited to their assigned Plants.
@@ -206,3 +206,4 @@ Each plan ships working, testable software and is written when the previous one 
 | 4. Withdrawals & gate | Withdrawals, Delivery Notes with barcode, gate scan screen, cancellations, Adjustments |
 | 5. Go-live | Customer + Opening Balance import (`oualimp import-customers`), paper Delivery Notes, backups and restore check, operations runbook |
 | 6. Dashboard | Admin dashboard |
+| 8. Fleet | Lessors, Vehicles, Drivers, Out of Service, pickers on Withdrawals, Pump on Order, fleet figures |

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import type { components } from "@oualimp/contracts";
 
@@ -164,5 +164,23 @@ export function useUpdateDriver(id: string) {
       return data ?? fail(error);
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: DRIVERS_KEY }),
+  });
+}
+
+// Fleet figures
+
+export type FleetFigures = components["schemas"]["FleetFiguresOut"];
+
+export function useFleetFigures(period: { from: string; to: string }, plantId: string | null) {
+  return useQuery({
+    queryKey: ["dashboard", "fleet", period.from, period.to, plantId],
+    queryFn: async () => {
+      const { data, error } = await api.GET("/api/dashboard/fleet", {
+        params: { query: { from: period.from, to: period.to, ...(plantId ? { plant_id: plantId } : {}) } },
+      });
+      return data ?? fail(error);
+    },
+    placeholderData: keepPreviousData,
+    retry: false,
   });
 }

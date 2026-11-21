@@ -1,15 +1,14 @@
-import { Alert, Anchor, Badge, Button, Card, Group, SimpleGrid, Stack, Table, Text, TextInput, Title } from "@mantine/core";
-import { useEffect, useState, type ReactNode } from "react";
+import { Alert, Anchor, Badge, Card, Group, SimpleGrid, Stack, Table, Text, Title } from "@mantine/core";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { ApiError, errorMessage } from "../api/errors";
 import { formatDateTime, formatDzd } from "../format";
 import { DashboardCharts } from "./DashboardCharts";
-import { periodFromSearch, presetPeriod, type Period, type Preset } from "./period";
+import { periodFromSearch, type Period } from "./period";
+import { PeriodPicker } from "./PeriodPicker";
 import { useDashboard, type Dashboard } from "./queries";
-
-const PRESETS: Preset[] = ["today", "yesterday", "last7", "month"];
 
 function m3(value: string): string {
   return `${Number(value).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m³`;
@@ -28,31 +27,6 @@ function Figure({ label, value, detail }: { label: string; value: string; detail
         {detail}
       </Text>
     </Card>
-  );
-}
-
-/** A full date with a plausible year. Browsers report a year still being typed ("0002", "0020"…) as a
- * valid date; asking for it would flash an error on every keystroke. */
-function isPlausibleDay(value: string): boolean {
-  return /^\d{4}-\d{2}-\d{2}$/.test(value) && Number(value.slice(0, 4)) >= 2000;
-}
-
-/** A date input that keeps what is being typed and commits only plausible dates to the period. */
-function DateField({ label, value, onCommit }: { label: string; value: string; onCommit: (day: string) => void }) {
-  const [draft, setDraft] = useState(value);
-  useEffect(() => setDraft(value), [value]);
-  return (
-    <TextInput
-      type="date"
-      size="xs"
-      label={label}
-      value={draft}
-      onChange={(e) => {
-        const next = e.currentTarget.value;
-        setDraft(next);
-        if (isPlausibleDay(next) && next !== value) onCommit(next);
-      }}
-    />
   );
 }
 
@@ -167,15 +141,7 @@ export function DashboardPage() {
     <Stack gap="md">
       <Group justify="space-between" align="flex-end" wrap="wrap">
         <Title order={2}>{t("dashboard.title")}</Title>
-        <Group gap="xs" align="flex-end" wrap="wrap">
-          {PRESETS.map((p) => (
-            <Button key={p} size="xs" variant="default" onClick={() => setPeriod(presetPeriod(p))}>
-              {t(`dashboard.preset.${p}`)}
-            </Button>
-          ))}
-          <DateField label={t("dashboard.from")} value={period.from} onCommit={(from) => setPeriod({ ...period, from })} />
-          <DateField label={t("dashboard.to")} value={period.to} onCommit={(to) => setPeriod({ ...period, to })} />
-        </Group>
+        <PeriodPicker period={period} onChange={setPeriod} />
       </Group>
 
       {dashboard.error && (

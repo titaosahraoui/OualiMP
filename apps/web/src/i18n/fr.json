@@ -41,7 +41,8 @@
     "audit": "Journal",
     "vehicles": "Véhicules",
     "drivers": "Chauffeurs",
-    "lessors": "Loueurs"
+    "lessors": "Loueurs",
+    "fleetFigures": "Chiffres de la flotte"
   },
   "navSection": {
     "sales": "Ventes",
@@ -751,6 +752,28 @@
     "todayVolume": "Volume sorti"
   },
   "fleet": {
+    "figures": {
+      "title": "Chiffres de la flotte",
+      "plant": "Centrale",
+      "allPlants": "Toutes les centrales",
+      "owned": "Parc propre",
+      "rented": "Camions loués",
+      "empty": "Aucun chargement sur la période",
+      "trucks": "Camions",
+      "drivers": "Chauffeurs",
+      "pumps": "Pompes",
+      "lessors": "Loueurs",
+      "driver": "Chauffeur",
+      "lessor": "Loueur",
+      "km": "Distance",
+      "estimated": "km estimés",
+      "daysUsed": "Jours d'utilisation",
+      "orders": "Commandes",
+      "truckLoads": "Chargements (camions)",
+      "truckM3": "Volume (camions)",
+      "pumpOrders": "Commandes (pompes)",
+      "pumpM3": "Volume (pompes)"
+    },
     "picker": {
       "new": "+ Nouveau",
       "rented": "loué",

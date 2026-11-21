@@ -45,6 +45,7 @@ const FLEET: NavSection = {
     { to: "/fleet/vehicles", label: "nav.vehicles", icon: IconTruck },
     { to: "/fleet/drivers", label: "nav.drivers", icon: IconSteeringWheel },
     { to: "/fleet/lessors", label: "nav.lessors", icon: IconBuildingStore },
+    { to: "/fleet/figures", label: "nav.fleetFigures", icon: IconChartBar },
   ],
 };
 const ADMIN_ONLY: NavItem[] = [
