@@ -1,0 +1,168 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
+
+import type { components } from "@oualimp/contracts";
+
+import { renderApp } from "../test/render";
+import { MANAGER, mockMe, server } from "../test/server";
+
+type Vehicle = components["schemas"]["VehicleOut"];
+type Lessor = components["schemas"]["LessorOut"];
+
+const PLANT = { id: "00000000-0000-0000-0000-0000000000p1", code: "P1", name: "Centrale 1" };
+const LESSOR: Lessor = { id: "l-1", name: "Transports Amine", phone: null, active: true };
+
+const OWNED: Vehicle = {
+  id: "v-1",
+  kind: "mixer_truck",
+  ownership: "owned",
+  lessor_id: null,
+  lessor_name: null,
+  plate: "12345-100-16",
+  label: "Toupie 1",
+  capacity_m3: "8.00",
+  home_plant_id: PLANT.id,
+  home_plant_code: "P1",
+  active: true,
+  out_of_service: false,
+  out_of_service_since: null,
+  out_of_service_reason: null,
+};
+const RENTED: Vehicle = {
+  ...OWNED,
+  id: "v-2",
+  ownership: "rented",
+  lessor_id: LESSOR.id,
+  lessor_name: LESSOR.name,
+  plate: "22222-100-16",
+  label: "Toupie louée",
+  out_of_service: true,
+  out_of_service_since: "2026-11-20T08:00:00Z",
+  out_of_service_reason: "Panne moteur",
+};
+
+function fleetApi(initial: Vehicle[]) {
+  const vehicles = initial.map((v) => ({ ...v }));
+  const posts: Record<string, unknown>[] = [];
+  const calls: string[] = [];
+  server.use(
+    http.get("*/api/fleet/vehicles", () => HttpResponse.json(vehicles)),
+    http.get("*/api/fleet/lessors", () => HttpResponse.json([LESSOR])),
+    http.post("*/api/fleet/vehicles", async ({ request }) => {
+      const body = (await request.json()) as Record<string, unknown>;
+      posts.push(body);
+      if (vehicles.some((v) => v.plate === body.plate)) return HttpResponse.json({ detail: "plate_taken" }, { status: 409 });
+      const v = { ...OWNED, id: "v-new", plate: body.plate as string, label: body.label as string, kind: body.kind as Vehicle["kind"] };
+      vehicles.push(v);
+      return HttpResponse.json(v, { status: 201 });
+    }),
+    http.post("*/api/fleet/vehicles/:id/out-of-service", async ({ params, request }) => {
+      const body = (await request.json()) as { reason: string };
+      calls.push(`oos:${String(params.id)}:${body.reason}`);
+      const v = vehicles.find((x) => x.id === params.id)!;
+      Object.assign(v, { out_of_service: true, out_of_service_reason: body.reason, out_of_service_since: "2026-11-21T08:00:00Z" });
+      return HttpResponse.json(v);
+    }),
+    http.post("*/api/fleet/vehicles/:id/back-in-service", ({ params }) => {
+      calls.push(`back:${String(params.id)}`);
+      const v = vehicles.find((x) => x.id === params.id)!;
+      Object.assign(v, { out_of_service: false, out_of_service_reason: null, out_of_service_since: null });
+      return HttpResponse.json(v);
+    }),
+  );
+  return { posts, calls };
+}
+
+beforeEach(() => mockMe({ ...MANAGER, plants: [PLANT] }));
+
+function row(plate: string) {
+  return screen.getByRole("row", { name: new RegExp(plate) });
+}
+
+async function pick(user: ReturnType<typeof renderApp>["user"], dialog: HTMLElement, label: string, option: string | RegExp) {
+  await user.click(within(dialog).getByRole("textbox", { name: label }));
+  await user.click(await screen.findByRole("option", { name: option }));
+}
+
+it("lists vehicles with plate, label, rented badge and out-of-service badge", async () => {
+  fleetApi([OWNED, RENTED]);
+  renderApp("/fleet/vehicles");
+  expect(await screen.findByRole("heading", { name: "Véhicules" })).toBeInTheDocument();
+  await screen.findByText("Toupie 1");
+  expect(within(row("12345-100-16")).getByText("Propre")).toBeInTheDocument();
+  expect(within(row("22222-100-16")).getByText("Loué — Transports Amine")).toBeInTheDocument();
+  expect(within(row("22222-100-16")).getByText("Hors service")).toBeInTheDocument();
+  expect(within(row("12345-100-16")).queryByText("Hors service")).toBeNull();
+});
+
+it("the lessor select only appears when Loué is chosen", async () => {
+  fleetApi([]);
+  const { user } = renderApp("/fleet/vehicles");
+  await user.click(await screen.findByRole("button", { name: "Nouveau véhicule" }));
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).queryByRole("textbox", { name: "Loueur" })).toBeNull();
+  await pick(user, dialog, "Propriété", "Loué");
+  expect(within(dialog).getByRole("textbox", { name: "Loueur" })).toBeInTheDocument();
+});
+
+it("the capacity field is hidden for a pump", async () => {
+  fleetApi([]);
+  const { user } = renderApp("/fleet/vehicles");
+  await user.click(await screen.findByRole("button", { name: "Nouveau véhicule" }));
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getByLabelText(/Capacité/)).toBeInTheDocument();
+  await pick(user, dialog, "Type", "Pompe");
+  expect(within(dialog).queryByLabelText(/Capacité/)).toBeNull();
+});
+
+it("creates a vehicle", async () => {
+  const { posts } = fleetApi([]);
+  const { user } = renderApp("/fleet/vehicles");
+  await user.click(await screen.findByRole("button", { name: "Nouveau véhicule" }));
+  const dialog = await screen.findByRole("dialog");
+  await user.type(within(dialog).getByLabelText("Immatriculation"), "99999-100-16");
+  await user.type(within(dialog).getByLabelText("Libellé"), "Toupie 9");
+  await user.type(within(dialog).getByLabelText(/Capacité/), "9");
+  await user.click(within(dialog).getByRole("button", { name: "Enregistrer" }));
+  expect(await screen.findByText("Toupie 9")).toBeInTheDocument();
+  expect(posts).toEqual([
+    { kind: "mixer_truck", ownership: "owned", lessor_id: null, plate: "99999-100-16", label: "Toupie 9", capacity_m3: "9", home_plant_id: PLANT.id },
+  ]);
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+it("shows the French message for plate_taken and keeps the form open", async () => {
+  fleetApi([OWNED]);
+  const { user } = renderApp("/fleet/vehicles");
+  await user.click(await screen.findByRole("button", { name: "Nouveau véhicule" }));
+  const dialog = await screen.findByRole("dialog");
+  await user.type(within(dialog).getByLabelText("Immatriculation"), "12345-100-16");
+  await user.type(within(dialog).getByLabelText("Libellé"), "Doublon");
+  await user.type(within(dialog).getByLabelText(/Capacité/), "8");
+  await user.click(within(dialog).getByRole("button", { name: "Enregistrer" }));
+  expect(await within(dialog).findByText("Cette immatriculation existe déjà")).toBeInTheDocument();
+});
+
+it("Out of Service asks for a reason and calls the route", async () => {
+  const { calls } = fleetApi([OWNED]);
+  const { user } = renderApp("/fleet/vehicles");
+  await screen.findByText("Toupie 1");
+  await user.click(within(row("12345-100-16")).getByRole("button", { name: "Mettre hors service" }));
+  const dialog = await screen.findByRole("dialog");
+  const confirm = within(dialog).getByRole("button", { name: "Confirmer" });
+  expect(confirm).toBeDisabled();
+  await user.type(within(dialog).getByLabelText("Motif"), "Panne de pompe");
+  await user.click(confirm);
+  expect(await within(row("12345-100-16")).findByText("Hors service")).toBeInTheDocument();
+  expect(calls).toEqual(["oos:v-1:Panne de pompe"]);
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+it("puts a vehicle back in service", async () => {
+  const { calls } = fleetApi([RENTED]);
+  const { user } = renderApp("/fleet/vehicles");
+  await screen.findByText("Toupie louée");
+  await user.click(within(row("22222-100-16")).getByRole("button", { name: "Remettre en service" }));
+  await waitFor(() => expect(within(row("22222-100-16")).queryByText("Hors service")).toBeNull());
+  expect(calls).toEqual(["back:v-2"]);
+});

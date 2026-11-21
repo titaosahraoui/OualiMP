@@ -25,6 +25,9 @@ import { LoginPage } from "./auth/LoginPage";
 import { RequireAuth } from "./auth/RequireAuth";
 import { CustomerPage } from "./customers/CustomerPage";
 import { CustomersPage } from "./customers/CustomersPage";
+import { DriversPage } from "./fleet/DriversPage";
+import { LessorsPage } from "./fleet/LessorsPage";
+import { VehiclesPage } from "./fleet/VehiclesPage";
 import { GatePage } from "./gate/GatePage";
 import { DashboardPage } from "./dashboard/DashboardPage";
 import { HomePage } from "./home/HomePage";
@@ -124,6 +127,18 @@ export function App() {
                     <Route path="deposits/new" element={<DepositPage />} />
                     <Route path="closing" element={<ClosingPage />} />
                   </Route>
+                </Route>
+                <Route
+                  path="fleet"
+                  element={
+                    <RequireAuth roles={["manager", "admin"]}>
+                      <Outlet />
+                    </RequireAuth>
+                  }
+                >
+                  <Route path="vehicles" element={<VehiclesPage />} />
+                  <Route path="drivers" element={<DriversPage />} />
+                  <Route path="lessors" element={<LessorsPage />} />
                 </Route>
                 <Route
                   path="admin"

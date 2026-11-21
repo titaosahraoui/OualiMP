@@ -1,5 +1,6 @@
 import {
   IconBuildingFactory2,
+  IconBuildingStore,
   IconCash,
   IconChartBar,
   IconClipboardCheck,
@@ -11,7 +12,9 @@ import {
   IconPlus,
   IconReceipt,
   IconShieldLock,
+  IconSteeringWheel,
   IconTag,
+  IconTruck,
   IconTruckDelivery,
   IconUsers,
   IconUserCog,
@@ -36,6 +39,14 @@ const DEPOSITS_TODAY: NavItem = { to: "/cash/deposits", label: "nav.depositsToda
 const DEPOSITS: NavItem = { ...DEPOSITS_TODAY, label: "nav.deposits" };
 const CASH_CLOSING: NavItem = { to: "/cash/closing", label: "nav.cashClosing", icon: IconLock };
 const CLOSINGS: NavItem = { to: "/cash/closings", label: "nav.closings", icon: IconHistory };
+const FLEET: NavSection = {
+  label: "navSection.fleet",
+  items: [
+    { to: "/fleet/vehicles", label: "nav.vehicles", icon: IconTruck },
+    { to: "/fleet/drivers", label: "nav.drivers", icon: IconSteeringWheel },
+    { to: "/fleet/lessors", label: "nav.lessors", icon: IconBuildingStore },
+  ],
+};
 const ADMIN_ONLY: NavItem[] = [
   { to: "/admin/plants", label: "nav.plants", icon: IconBuildingFactory2 },
   { to: "/admin/users", label: "nav.users", icon: IconUserCog },
@@ -55,7 +66,7 @@ export function navSectionsFor(role: Role): NavSection[] {
     case "cashier":
       return [{ label: "navSection.cash", items: [CASH_DESK, CONFIRMATIONS, DEPOSITS_TODAY, CASH_CLOSING] }, { label: "navSection.sales", items: [CLIENTS] }];
     case "manager":
-      return [SALES, { label: "navSection.cash", items: [DEPOSITS, CLOSINGS] }];
+      return [SALES, { label: "navSection.cash", items: [DEPOSITS, CLOSINGS] }, FLEET];
     case "gate_guard":
       return [{ items: [GATE] }];
     case "admin":
@@ -64,6 +75,7 @@ export function navSectionsFor(role: Role): NavSection[] {
         SALES,
         { label: "navSection.cash", items: [CASH_DESK, CONFIRMATIONS, DEPOSITS_TODAY, CASH_CLOSING, CLOSINGS] },
         { label: "navSection.plant", items: [GATE] },
+        FLEET,
         { label: "navSection.admin", items: ADMIN_ONLY },
       ];
     default:

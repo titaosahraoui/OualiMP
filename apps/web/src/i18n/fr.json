@@ -38,12 +38,16 @@
     "priceLists": "Tarifs",
     "ceilings": "Plafonds",
     "gate": "Sortie",
-    "audit": "Journal"
+    "audit": "Journal",
+    "vehicles": "Véhicules",
+    "drivers": "Chauffeurs",
+    "lessors": "Loueurs"
   },
   "navSection": {
     "sales": "Ventes",
     "cash": "Trésorerie",
     "plant": "Usine",
+    "fleet": "Flotte",
     "admin": "Administration"
   },
   "pages": {
@@ -147,7 +151,23 @@
     "order_not_changeable": "Cette commande ne peut plus être modifiée",
     "increase_pending": "Une augmentation est déjà en attente pour cette commande",
     "increase_not_found": "Augmentation introuvable",
-    "increase_not_pending": "Cette augmentation n'est plus en attente"
+    "increase_not_pending": "Cette augmentation n'est plus en attente",
+    "plate_taken": "Cette immatriculation existe déjà",
+    "plate_invalid": "Immatriculation invalide",
+    "lessor_name_taken": "Ce loueur existe déjà",
+    "lessor_required": "Un véhicule loué doit avoir un loueur",
+    "lessor_not_allowed": "Un véhicule propre ne peut pas avoir de loueur",
+    "lessor_not_found": "Loueur introuvable",
+    "capacity_required": "La capacité est obligatoire pour une toupie",
+    "capacity_not_allowed": "Une pompe n'a pas de capacité",
+    "vehicle_not_found": "Véhicule introuvable",
+    "driver_not_found": "Chauffeur introuvable",
+    "already_out_of_service": "Ce véhicule est déjà hors service",
+    "not_out_of_service": "Ce véhicule n'est pas hors service",
+    "vehicle_wrong_kind": "Ce véhicule n'est pas du bon type",
+    "vehicle_not_pickable": "Ce véhicule n'est pas disponible",
+    "driver_inactive": "Ce chauffeur est inactif",
+    "load_over_capacity": "La quantité dépasse la capacité du véhicule"
   },
   "catalogue": {
     "products": "Produits",
@@ -723,5 +743,56 @@
     "quantity": "Quantité",
     "todayCount": "Sorties aujourd'hui",
     "todayVolume": "Volume sorti"
+  },
+  "fleet": {
+    "phone": "Téléphone",
+    "status": "Statut",
+    "plant": "Site",
+    "lessor": "Loueur",
+    "active": "Actif",
+    "inactive": "Inactif",
+    "edit": "Modifier",
+    "deactivate": "Désactiver",
+    "reactivate": "Réactiver",
+    "vehicles": {
+      "new": "Nouveau véhicule",
+      "newTitle": "Nouveau véhicule",
+      "editTitle": "Modifier le véhicule {{plate}}",
+      "empty": "Aucun véhicule pour l'instant",
+      "plate": "Immatriculation",
+      "label": "Libellé",
+      "kind": "Type",
+      "mixer_truck": "Camion toupie",
+      "pump": "Pompe",
+      "ownership": "Propriété",
+      "owned": "Propre",
+      "rented": "Loué",
+      "rentedFrom": "Loué — {{lessor}}",
+      "capacity": "Capacité (m³)",
+      "capacityShort": "Capacité",
+      "outOfService": "Hors service",
+      "setOutOfService": "Mettre hors service",
+      "backInService": "Remettre en service",
+      "outOfServiceTitle": "Mettre {{plate}} hors service",
+      "reason": "Motif",
+      "reasonHelp": "Entre 3 et 500 caractères",
+      "confirm": "Confirmer"
+    },
+    "drivers": {
+      "new": "Nouveau chauffeur",
+      "newTitle": "Nouveau chauffeur",
+      "editTitle": "Modifier {{name}}",
+      "empty": "Aucun chauffeur pour l'instant",
+      "fullName": "Nom complet",
+      "employer": "Employeur",
+      "employee": "Salarié"
+    },
+    "lessors": {
+      "new": "Nouveau loueur",
+      "newTitle": "Nouveau loueur",
+      "editTitle": "Modifier {{name}}",
+      "empty": "Aucun loueur pour l'instant",
+      "name": "Nom"
+    }
   }
 }

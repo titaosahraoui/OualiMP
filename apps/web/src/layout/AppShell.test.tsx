@@ -132,3 +132,15 @@ it("a commercial agent sees Commandes, Nouvelle commande and Clients; a manager 
   expect(await screen.findByRole("link", { name: "Commandes" })).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Nouvelle commande" })).toBeInTheDocument();
 });
+
+it("managers and admins get a Flotte section; other roles do not", async () => {
+  for (const [me, expected] of [[MANAGER, true], [ADMIN, true], [AGENT, false]] as const) {
+    mockMe(me);
+    const view = renderApp("/");
+    await screen.findByRole("link", { name: "Commandes" });
+    for (const label of ["Véhicules", "Chauffeurs", "Loueurs"]) {
+      expect(screen.queryByRole("link", { name: label }) !== null).toBe(expected);
+    }
+    view.unmount();
+  }
+});
