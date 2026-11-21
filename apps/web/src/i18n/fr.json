@@ -167,7 +167,13 @@
     "vehicle_wrong_kind": "Ce véhicule n'est pas du bon type",
     "vehicle_not_pickable": "Ce véhicule n'est pas disponible",
     "driver_inactive": "Ce chauffeur est inactif",
-    "load_over_capacity": "La quantité dépasse la capacité du véhicule"
+    "load_over_capacity": "La quantité dépasse la capacité du véhicule",
+    "fleet_text_not_allowed": "Choisissez le camion et le chauffeur dans la flotte (pas de saisie libre)",
+    "fleet_not_allowed_collected": "Un enlèvement client se saisit avec le camion et le chauffeur du client",
+    "fleet_text_required": "Indiquez le camion et le chauffeur du client",
+    "vehicle_required": "Choisissez un camion",
+    "driver_required": "Choisissez un chauffeur",
+    "pump_not_allowed": "La pompe ne peut plus être changée sur cette commande"
   },
   "catalogue": {
     "products": "Produits",
@@ -745,6 +751,13 @@
     "todayVolume": "Volume sorti"
   },
   "fleet": {
+    "picker": {
+      "new": "+ Nouveau",
+      "rented": "loué",
+      "nothingFound": "Aucun résultat",
+      "pumpUsed": "Pompe utilisée",
+      "overCapacity": "La quantité dépasse la capacité du camion ({{capacity}} m³)"
+    },
     "phone": "Téléphone",
     "status": "Statut",
     "plant": "Site",

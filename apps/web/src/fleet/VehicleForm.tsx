@@ -11,10 +11,12 @@ type Props = {
   onClose: () => void;
   onSaved: (vehicle: Vehicle) => void;
   initial?: Vehicle;
+  /** The kind preselected when creating (the picker passes the kind it is picking). */
+  defaultKind?: VehicleKind;
 };
 
 /** Create (no `initial`) or edit a Vehicle. Loads the Plants and Lessors it needs itself. */
-export function VehicleForm({ opened, onClose, onSaved, initial }: Props) {
+export function VehicleForm({ opened, onClose, onSaved, initial, defaultKind }: Props) {
   const { t } = useTranslation();
   return (
     <Modal
@@ -23,12 +25,12 @@ export function VehicleForm({ opened, onClose, onSaved, initial }: Props) {
       closeButtonProps={{ "aria-label": t("common.close") }}
       title={initial ? t("fleet.vehicles.editTitle", { plate: initial.plate }) : t("fleet.vehicles.newTitle")}
     >
-      <VehicleFormBody onClose={onClose} onSaved={onSaved} initial={initial} />
+      <VehicleFormBody onClose={onClose} onSaved={onSaved} initial={initial} defaultKind={defaultKind} />
     </Modal>
   );
 }
 
-function VehicleFormBody({ onClose, onSaved, initial }: Omit<Props, "opened">) {
+function VehicleFormBody({ onClose, onSaved, initial, defaultKind }: Omit<Props, "opened">) {
   const { t } = useTranslation();
   const { plants } = useMyPlants();
   const lessors = useLessors();
@@ -36,7 +38,7 @@ function VehicleFormBody({ onClose, onSaved, initial }: Omit<Props, "opened">) {
   const update = useUpdateVehicle(initial?.id ?? "");
   const save = initial ? update : create;
 
-  const [kind, setKind] = useState<VehicleKind>(initial?.kind ?? "mixer_truck");
+  const [kind, setKind] = useState<VehicleKind>(initial?.kind ?? defaultKind ?? "mixer_truck");
   const [ownership, setOwnership] = useState<"owned" | "rented">(initial?.ownership ?? "owned");
   const [lessorId, setLessorId] = useState<string | null>(initial?.lessor_id ?? null);
   const [plate, setPlate] = useState(initial?.plate ?? "");

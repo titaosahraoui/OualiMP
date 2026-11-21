@@ -1,6 +1,8 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
+import { describe, expect, it } from "vitest";
 
+import { fleetLists, OOS_TRUCK, PUMP } from "../test/fleetFixtures";
 import { money } from "../test/money";
 import { renderApp } from "../test/render";
 import { AGENT, CASHIER, MANAGER, mockMe, server } from "../test/server";
@@ -204,4 +206,43 @@ it("an error from the API is shown in French", async () => {
   await user.type(within(dialog).getByLabelText("Motif"), "x");
   await user.click(within(dialog).getByRole("button", { name: "Confirmer l'annulation" }));
   expect(await within(dialog).findByText("Cette commande ne peut plus être annulée")).toBeInTheDocument();
+});
+
+describe("Pump on the Order", () => {
+  it("shows the Pump picker and PUTs the chosen Pump", async () => {
+    mockMe(agent);
+    mockOrder({ ...BASE, pump_vehicle_id: null, pump_label: null });
+    const calls = fleetLists([PUMP, OOS_TRUCK], []);
+    const bodies: unknown[] = [];
+    server.use(
+      http.put("*/api/orders/o1/pump", async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json({ ...BASE, pump_vehicle_id: PUMP.id, pump_label: PUMP.label });
+      }),
+    );
+    const { user } = renderApp("/orders/o1");
+    await user.click(await screen.findByRole("textbox", { name: "Pompe utilisée" }));
+    await user.click(await screen.findByRole("option", { name: /Pompe 1/ }));
+    await waitFor(() => expect(bodies).toEqual([{ pump_vehicle_id: PUMP.id }]));
+    expect(calls.some((q) => q.get("kind") === "pump" && q.get("plant_id") === "pl1")).toBe(true);
+  });
+
+  it("shows the 409 pump_not_allowed message", async () => {
+    mockMe(agent);
+    mockOrder({ ...BASE, pump_vehicle_id: null, pump_label: null });
+    fleetLists([PUMP], []);
+    server.use(http.put("*/api/orders/o1/pump", () => HttpResponse.json({ detail: "pump_not_allowed" }, { status: 409 })));
+    const { user } = renderApp("/orders/o1");
+    await user.click(await screen.findByRole("textbox", { name: "Pompe utilisée" }));
+    await user.click(await screen.findByRole("option", { name: /Pompe 1/ }));
+    expect(await screen.findByText("La pompe ne peut plus être changée sur cette commande")).toBeInTheDocument();
+  });
+
+  it("shows nothing for an Order without a pump", async () => {
+    mockMe(agent);
+    mockOrder({ ...BASE, with_pump: false, pump_vehicle_id: null, pump_label: null });
+    renderApp("/orders/o1");
+    await screen.findByText(BASE.number);
+    expect(screen.queryByLabelText("Pompe utilisée")).not.toBeInTheDocument();
+  });
 });
