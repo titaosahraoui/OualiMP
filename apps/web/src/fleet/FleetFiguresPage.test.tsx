@@ -17,9 +17,12 @@ const FIGURES: Figures = {
     { vehicle_id: "v1", label: "Toupie 1", plate: "12345-100-16", ownership: "owned", lessor_name: null, loads: 3, m3: "1234.50", est_km: "56.00", days_used: 2 },
     { vehicle_id: "v2", label: "Toupie louée", plate: "22222-100-16", ownership: "rented", lessor_name: "Transports Amine", loads: 1, m3: "8.00", est_km: "20.00", days_used: 1 },
   ],
-  drivers: [{ driver_id: "d1", full_name: "Karim Chauffeur", lessor_name: null, loads: 4, m3: "1242.50", est_km: "76.00" }],
+  drivers: [
+    { driver_id: "d1", full_name: "Karim Chauffeur", lessor_name: null, loads: 4, m3: "1242.50", est_km: "76.00" },
+    { driver_id: "d2", full_name: "Nadir Loué", lessor_name: "Transports Amine", loads: 1, m3: "8.00", est_km: "20.00" },
+  ],
   pumps: [{ vehicle_id: "p1", label: "Pompe 1", plate: "33333-100-16", ownership: "owned", lessor_name: null, orders: 2, m3: "40.00" }],
-  lessors: [{ lessor_id: "l1", name: "Transports Amine", truck_loads: 1, truck_m3: "8.00", truck_est_km: "20.00", pump_orders: 0, pump_m3: "0.00" }],
+  lessors: [{ lessor_id: "l1", name: "Transports Amine", truck_loads: 1, truck_m3: "8.00", truck_est_km: "20.00", pump_orders: 3, pump_m3: "1234.50" }],
   totals: { owned_loads: 3, rented_loads: 1, owned_m3: "1234.50", rented_m3: "8.00" },
 };
 const EMPTY: Figures = {
@@ -59,6 +62,40 @@ describe("FleetFiguresPage", () => {
     const rented = screen.getByRole("row", { name: /Toupie louée/ });
     expect(within(rented).getByText("Loué — Transports Amine")).toBeInTheDocument();
     expect(screen.getByRole("row", { name: /Pompe 1/ })).toBeInTheDocument();
+  });
+
+  it("labels drivers like the Drivers page: Salarié or the Lessor", async () => {
+    mockMe(ADMIN);
+    serve();
+    renderApp("/fleet/figures");
+    const employee = await screen.findByRole("row", { name: /Karim Chauffeur/ });
+    expect(within(employee).getByText("Salarié")).toBeInTheDocument();
+    expect(within(employee).queryByText("Propre")).not.toBeInTheDocument();
+    expect(within(employee).getByText(/^76,00 km$/)).toBeInTheDocument();
+    const rented = screen.getByRole("row", { name: /Nadir Loué/ });
+    expect(within(rented).getByText("Transports Amine")).toBeInTheDocument();
+  });
+
+  it("shows each Lessor's figures", async () => {
+    mockMe(ADMIN);
+    serve();
+    renderApp("/fleet/figures");
+    const heading = await screen.findByRole("heading", { name: "Loueurs" });
+    const row = within(heading.closest(".mantine-Card-root") as HTMLElement).getByRole("row", { name: /Transports Amine/ });
+    const cells = within(row).getAllByRole("cell").map((c) => c.textContent?.replace(/\s/g, " "));
+    expect(cells[0]).toBe("Transports Amine");
+    expect(cells[2]).toBe("1");
+    expect(cells[4]).toBe("20,00 km");
+    expect(cells[5]).toBe("3");
+    expect(cells[6]).toBe("1 234,50 m³");
+  });
+
+  it("a deep link with a Plant fires a single query", async () => {
+    mockMe(ADMIN);
+    const urls = serve();
+    renderApp(`/fleet/figures?plant_id=${P2.id}`);
+    await screen.findByRole("row", { name: /Toupie 1/ });
+    expect(urls.every((u) => u.searchParams.get("plant_id") === P2.id)).toBe(true);
   });
 
   it("totals card shows owned against rented", async () => {
@@ -112,7 +149,10 @@ describe("FleetFiguresPage", () => {
 
   it("shows the French message when the API refuses the period", async () => {
     mockMe(ADMIN);
-    server.use(http.get("*/api/dashboard/fleet", () => HttpResponse.json({ detail: "range_invalid" }, { status: 422 })));
+    server.use(
+      http.get("*/api/dashboard/fleet", () => HttpResponse.json({ detail: "range_invalid" }, { status: 422 })),
+      http.get("*/api/admin/plants", () => HttpResponse.json([])),
+    );
     renderApp("/fleet/figures?from=2026-11-19&to=2026-11-18");
     expect(await screen.findByText("La date de fin est avant la date de début")).toBeInTheDocument();
   });

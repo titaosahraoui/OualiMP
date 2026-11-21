@@ -15,11 +15,15 @@ function km(value: string): string {
   return `${KM.format(Number(value))} km`;
 }
 
-/** Drivers carry no ownership of their own: a Lessor's driver is a rented one. */
-function Ownership({ ownership, lessor }: { ownership?: "owned" | "rented"; lessor: string | null }) {
+function VehicleOwnership({ ownership, lessor }: { ownership: "owned" | "rented"; lessor: string | null }) {
   const { t } = useTranslation();
-  const rented = ownership ? ownership === "rented" : lessor !== null;
-  return <>{rented ? t("fleet.vehicles.rentedFrom", { lessor: lessor ?? "" }) : t("fleet.vehicles.owned")}</>;
+  return <>{ownership === "rented" ? t("fleet.vehicles.rentedFrom", { lessor: lessor ?? "" }) : t("fleet.vehicles.owned")}</>;
+}
+
+/** Same wording as the Drivers page: the Lessor's name, or "Salarié" for an employee. */
+function DriverOwnership({ lessor }: { lessor: string | null }) {
+  const { t } = useTranslation();
+  return <>{lessor ?? t("fleet.drivers.employee")}</>;
 }
 
 function KmHead() {
@@ -70,10 +74,11 @@ export function FleetFiguresPage() {
   const { t } = useTranslation();
   const [search, setSearch] = useSearchParams();
   const period = periodFromSearch(search);
-  const { plants } = useMyPlants();
+  const { plants, loading } = useMyPlants();
   const plantParam = search.get("plant_id");
   const plantId = plantParam && plants.some((p) => p.id === plantParam) ? plantParam : null;
-  const figures = useFleetFigures(period, plantId);
+  // A plant_id in the URL waits for the user's Plants, so a deep link fires one query, not two.
+  const figures = useFleetFigures(period, plantId, !(plantParam && loading));
   const f = figures.data;
 
   const update = (next: { period?: Period; plant?: string | null }) => {
@@ -136,7 +141,7 @@ export function FleetFiguresPage() {
                   <Table.Td>{v.label}</Table.Td>
                   <Table.Td>{v.plate}</Table.Td>
                   <Table.Td>
-                    <Ownership ownership={v.ownership} lessor={v.lessor_name} />
+                    <VehicleOwnership ownership={v.ownership} lessor={v.lessor_name} />
                   </Table.Td>
                   <Table.Td>{v.loads}</Table.Td>
                   <Table.Td>{formatM3(v.m3)}</Table.Td>
@@ -162,7 +167,7 @@ export function FleetFiguresPage() {
                 <Table.Tr key={d.driver_id}>
                   <Table.Td>{d.full_name}</Table.Td>
                   <Table.Td>
-                    <Ownership lessor={d.lessor_name} />
+                    <DriverOwnership lessor={d.lessor_name} />
                   </Table.Td>
                   <Table.Td>{d.loads}</Table.Td>
                   <Table.Td>{formatM3(d.m3)}</Table.Td>
@@ -188,7 +193,7 @@ export function FleetFiguresPage() {
                   <Table.Td>{p.label}</Table.Td>
                   <Table.Td>{p.plate}</Table.Td>
                   <Table.Td>
-                    <Ownership ownership={p.ownership} lessor={p.lessor_name} />
+                    <VehicleOwnership ownership={p.ownership} lessor={p.lessor_name} />
                   </Table.Td>
                   <Table.Td>{p.orders}</Table.Td>
                   <Table.Td>{formatM3(p.m3)}</Table.Td>

@@ -171,8 +171,9 @@ export function useUpdateDriver(id: string) {
 
 export type FleetFigures = components["schemas"]["FleetFiguresOut"];
 
-export function useFleetFigures(period: { from: string; to: string }, plantId: string | null) {
+export function useFleetFigures(period: { from: string; to: string }, plantId: string | null, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ["dashboard", "fleet", period.from, period.to, plantId],
     queryFn: async () => {
       const { data, error } = await api.GET("/api/dashboard/fleet", {
