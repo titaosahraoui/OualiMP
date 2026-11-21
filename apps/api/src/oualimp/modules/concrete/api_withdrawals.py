@@ -8,8 +8,7 @@ from sqlalchemy.orm import Session
 from oualimp.db import get_db
 from oualimp.modules.concrete import adjustments as adjustment_service
 from oualimp.modules.concrete import withdrawals as withdrawal_service
-from oualimp.modules.concrete.api_common import DESK, MANAGERS, NOTE_VIEWERS, TAKERS, http_error
-from oualimp.modules.concrete.errors import ConcreteError
+from oualimp.modules.concrete.api_common import DESK, MANAGERS, NOTE_VIEWERS, TAKERS
 from oualimp.modules.concrete.models import Adjustment, Withdrawal
 from oualimp.modules.concrete.schemas import (
     AdjustmentIn,
@@ -19,7 +18,6 @@ from oualimp.modules.concrete.schemas import (
     WithdrawalIn,
     WithdrawalOut,
 )
-from oualimp.modules.fleet import FleetError
 from oualimp.modules.identity import CurrentUser
 
 orders_router = APIRouter(prefix="/orders", tags=["concrete"])
@@ -69,19 +67,16 @@ def create_withdrawal(
     db: Session = Depends(get_db),
     me: CurrentUser = TAKERS,
 ) -> WithdrawalOut:
-    try:
-        w = withdrawal_service.create_withdrawal(
-            db,
-            order_id,
-            quantity_m3=body.quantity_m3,
-            vehicle_id=body.vehicle_id,
-            driver_id=body.driver_id,
-            truck=body.truck,
-            driver=body.driver,
-            actor=me,
-        )
-    except (ConcreteError, FleetError) as e:
-        raise http_error(e) from None
+    w = withdrawal_service.create_withdrawal(
+        db,
+        order_id,
+        quantity_m3=body.quantity_m3,
+        vehicle_id=body.vehicle_id,
+        driver_id=body.driver_id,
+        truck=body.truck,
+        driver=body.driver,
+        actor=me,
+    )
     db.commit()
     return withdrawal_out(w)
 
@@ -93,21 +88,18 @@ def create_paper_withdrawal(
     db: Session = Depends(get_db),
     me: CurrentUser = TAKERS,
 ) -> WithdrawalOut:
-    try:
-        w = withdrawal_service.create_paper_withdrawal(
-            db,
-            order_id,
-            paper_number=body.paper_number,
-            quantity_m3=body.quantity_m3,
-            vehicle_id=body.vehicle_id,
-            driver_id=body.driver_id,
-            truck=body.truck,
-            driver=body.driver,
-            exited_at=body.exited_at,
-            actor=me,
-        )
-    except (ConcreteError, FleetError) as e:
-        raise http_error(e) from None
+    w = withdrawal_service.create_paper_withdrawal(
+        db,
+        order_id,
+        paper_number=body.paper_number,
+        quantity_m3=body.quantity_m3,
+        vehicle_id=body.vehicle_id,
+        driver_id=body.driver_id,
+        truck=body.truck,
+        driver=body.driver,
+        exited_at=body.exited_at,
+        actor=me,
+    )
     db.commit()
     return withdrawal_out(w)
 
@@ -118,10 +110,7 @@ def list_withdrawals(
     db: Session = Depends(get_db),
     me: CurrentUser = NOTE_VIEWERS,
 ) -> list[WithdrawalOut]:
-    try:
-        items = withdrawal_service.list_withdrawals(db, order_id, me)
-    except ConcreteError as e:
-        raise http_error(e) from None
+    items = withdrawal_service.list_withdrawals(db, order_id, me)
     return [withdrawal_out(w) for w in items]
 
 
@@ -132,10 +121,7 @@ def cancel_withdrawal(
     db: Session = Depends(get_db),
     me: CurrentUser = TAKERS,
 ) -> WithdrawalOut:
-    try:
-        w = withdrawal_service.cancel_withdrawal(db, id, reason=body.reason, actor=me)
-    except ConcreteError as e:
-        raise http_error(e) from None
+    w = withdrawal_service.cancel_withdrawal(db, id, reason=body.reason, actor=me)
     db.commit()
     return withdrawal_out(w)
 
@@ -147,17 +133,14 @@ def create_adjustment(
     db: Session = Depends(get_db),
     me: CurrentUser = MANAGERS,
 ) -> AdjustmentOut:
-    try:
-        adj = adjustment_service.create_adjustment(
-            db,
-            id,
-            quantity_returned_m3=body.quantity_returned_m3,
-            credit_amount=body.credit_amount,
-            reason=body.reason,
-            actor=me,
-        )
-    except ConcreteError as e:
-        raise http_error(e) from None
+    adj = adjustment_service.create_adjustment(
+        db,
+        id,
+        quantity_returned_m3=body.quantity_returned_m3,
+        credit_amount=body.credit_amount,
+        reason=body.reason,
+        actor=me,
+    )
     db.commit()
     return adjustment_out(adj)
 
@@ -168,8 +151,5 @@ def list_adjustments(
     db: Session = Depends(get_db),
     me: CurrentUser = DESK,
 ) -> list[AdjustmentOut]:
-    try:
-        items = adjustment_service.list_adjustments(db, order_id, me)
-    except ConcreteError as e:
-        raise http_error(e) from None
+    items = adjustment_service.list_adjustments(db, order_id, me)
     return [adjustment_out(a) for a in items]

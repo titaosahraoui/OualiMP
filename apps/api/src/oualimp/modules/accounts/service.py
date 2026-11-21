@@ -31,7 +31,7 @@ def lock_account(db: Session, customer_id: uuid.UUID) -> None:
     Call it before `balance()` whenever a decision depends on the balance and a post may follow,
     so concurrent transactions for the same Customer are serialised.
 
-    Lock order across modules: Cashier (cashdesk) -> order row (concrete `lock_order`) -> Customer
+    Lock order across modules: Cashier (cashdesk) -> order row (concrete `open_charge`) -> Customer
     account (this lock) -> document number counter (`next_number`) -> audit. Take this lock after the
     order row and before numbering, never the other way round.
     """

@@ -1,13 +1,13 @@
 import uuid
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from oualimp.db import get_db
 from oualimp.modules.accounts import service
 from oualimp.modules.accounts.schemas import AccountOut, EntryOut
-from oualimp.modules.customers import CustomerError, get_customer
+from oualimp.modules.customers import get_customer
 from oualimp.modules.identity import CurrentUser, Role, require_roles
 
 router = APIRouter(prefix="/customers", tags=["accounts"])
@@ -23,10 +23,7 @@ def get_account(
     db: Session = Depends(get_db),
     _: CurrentUser = DESK,
 ) -> AccountOut:
-    try:
-        customer = get_customer(db, customer_id)
-    except CustomerError as e:
-        raise HTTPException(404 if e.code == "customer_not_found" else 422, e.code) from None
+    customer = get_customer(db, customer_id)
     current = service.balance(db, customer_id)
     lines, next_before = service.statement(db, customer_id, limit=limit, before=before)
     return AccountOut(

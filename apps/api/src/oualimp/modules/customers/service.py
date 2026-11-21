@@ -9,6 +9,7 @@ from sqlalchemy import case, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from oualimp.errors import DomainError
 from oualimp.modules.audit import changes, record_event
 from oualimp.modules.customers.models import Customer, CustomerKind
 from oualimp.modules.customers.schemas import CustomerIn, CustomerPatch
@@ -20,10 +21,8 @@ PHONE_OK = re.compile(r"\+?\d{9,15}")
 NIF_OK = re.compile(r"\d{15,20}")
 
 
-class CustomerError(Exception):
-    def __init__(self, code: str) -> None:
-        super().__init__(code)
-        self.code = code
+class CustomerError(DomainError):
+    STATUS = {"customer_not_found": 404, "nif_taken": 409, "forbidden_role": 403, "credit_limit_above_ceiling": 403}
 
 
 def _audit(db: Session, actor: CurrentUser, action: str, customer: Customer, data: dict[str, Any]) -> None:

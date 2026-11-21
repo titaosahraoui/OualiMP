@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from oualimp.db import get_db
@@ -18,29 +18,13 @@ from oualimp.modules.fleet.schemas import (
     VehicleOut,
     VehiclePatch,
 )
-from oualimp.modules.fleet.service import FleetError
 from oualimp.modules.identity import CurrentUser, Role, require_roles
 
 router = APIRouter(prefix="/fleet", tags=["fleet"])
 
-STATUS = {
-    "vehicle_not_found": 404,
-    "driver_not_found": 404,
-    "lessor_not_found": 404,
-    "plant_not_found": 404,
-    "plate_taken": 409,
-    "already_out_of_service": 409,
-    "not_out_of_service": 409,
-    "lessor_name_taken": 409,
-    "forbidden_role": 403,
-}
 
 READER = Depends(require_roles(Role.COMMERCIAL_AGENT, Role.MANAGER, Role.ADMIN))
 MANAGER = Depends(require_roles(Role.MANAGER, Role.ADMIN))
-
-
-def http_error(e: FleetError) -> HTTPException:
-    return HTTPException(STATUS.get(e.code, 422), e.code)
 
 
 def lessor_out(x: Lessor) -> LessorOut:
@@ -89,10 +73,7 @@ def list_lessors(db: Session = Depends(get_db), _: CurrentUser = READER) -> list
 
 @router.post("/lessors", status_code=201, responses={409: {}, 422: {}})
 def create_lessor(body: LessorIn, db: Session = Depends(get_db), _: CurrentUser = MANAGER) -> LessorOut:
-    try:
-        lessor = service.create_lessor(db, body)
-    except FleetError as e:
-        raise http_error(e) from None
+    lessor = service.create_lessor(db, body)
     db.commit()
     return lessor_out(lessor)
 
@@ -101,10 +82,7 @@ def create_lessor(body: LessorIn, db: Session = Depends(get_db), _: CurrentUser 
 def update_lessor(
     lessor_id: uuid.UUID, body: LessorPatch, db: Session = Depends(get_db), me: CurrentUser = MANAGER
 ) -> LessorOut:
-    try:
-        lessor = service.update_lessor(db, lessor_id, body, me)
-    except FleetError as e:
-        raise http_error(e) from None
+    lessor = service.update_lessor(db, lessor_id, body, me)
     db.commit()
     return lessor_out(lessor)
 
@@ -125,30 +103,21 @@ def list_vehicles(
 
 @router.post("/vehicles", status_code=201, responses={403: {}, 404: {}, 409: {}, 422: {}})
 def create_vehicle(body: VehicleIn, db: Session = Depends(get_db), me: CurrentUser = MANAGER) -> VehicleOut:
-    try:
-        vehicle = service.create_vehicle(db, body, me)
-    except FleetError as e:
-        raise http_error(e) from None
+    vehicle = service.create_vehicle(db, body, me)
     db.commit()
     return vehicle_out(vehicle)
 
 
 @router.get("/vehicles/{vehicle_id}", responses={404: {}})
 def get_vehicle(vehicle_id: uuid.UUID, db: Session = Depends(get_db), _: CurrentUser = READER) -> VehicleOut:
-    try:
-        return vehicle_out(service.get_vehicle(db, vehicle_id))
-    except FleetError as e:
-        raise http_error(e) from None
+    return vehicle_out(service.get_vehicle(db, vehicle_id))
 
 
 @router.patch("/vehicles/{vehicle_id}", responses={403: {}, 404: {}, 409: {}, 422: {}})
 def update_vehicle(
     vehicle_id: uuid.UUID, body: VehiclePatch, db: Session = Depends(get_db), me: CurrentUser = MANAGER
 ) -> VehicleOut:
-    try:
-        vehicle = service.update_vehicle(db, vehicle_id, body, me)
-    except FleetError as e:
-        raise http_error(e) from None
+    vehicle = service.update_vehicle(db, vehicle_id, body, me)
     db.commit()
     return vehicle_out(vehicle)
 
@@ -157,20 +126,14 @@ def update_vehicle(
 def out_of_service(
     vehicle_id: uuid.UUID, body: OutOfServiceIn, db: Session = Depends(get_db), me: CurrentUser = MANAGER
 ) -> VehicleOut:
-    try:
-        vehicle = service.set_out_of_service(db, vehicle_id, body.reason, me)
-    except FleetError as e:
-        raise http_error(e) from None
+    vehicle = service.set_out_of_service(db, vehicle_id, body.reason, me)
     db.commit()
     return vehicle_out(vehicle)
 
 
 @router.post("/vehicles/{vehicle_id}/back-in-service", responses={403: {}, 404: {}, 409: {}})
 def back_in_service(vehicle_id: uuid.UUID, db: Session = Depends(get_db), me: CurrentUser = MANAGER) -> VehicleOut:
-    try:
-        vehicle = service.set_back_in_service(db, vehicle_id, me)
-    except FleetError as e:
-        raise http_error(e) from None
+    vehicle = service.set_back_in_service(db, vehicle_id, me)
     db.commit()
     return vehicle_out(vehicle)
 
@@ -190,29 +153,20 @@ def list_drivers(
 
 @router.post("/drivers", status_code=201, responses={403: {}, 404: {}, 422: {}})
 def create_driver(body: DriverIn, db: Session = Depends(get_db), me: CurrentUser = MANAGER) -> DriverOut:
-    try:
-        driver = service.create_driver(db, body, me)
-    except FleetError as e:
-        raise http_error(e) from None
+    driver = service.create_driver(db, body, me)
     db.commit()
     return driver_out(driver)
 
 
 @router.get("/drivers/{driver_id}", responses={404: {}})
 def get_driver(driver_id: uuid.UUID, db: Session = Depends(get_db), _: CurrentUser = READER) -> DriverOut:
-    try:
-        return driver_out(service.get_driver(db, driver_id))
-    except FleetError as e:
-        raise http_error(e) from None
+    return driver_out(service.get_driver(db, driver_id))
 
 
 @router.patch("/drivers/{driver_id}", responses={403: {}, 404: {}, 422: {}})
 def update_driver(
     driver_id: uuid.UUID, body: DriverPatch, db: Session = Depends(get_db), me: CurrentUser = MANAGER
 ) -> DriverOut:
-    try:
-        driver = service.update_driver(db, driver_id, body, me)
-    except FleetError as e:
-        raise http_error(e) from None
+    driver = service.update_driver(db, driver_id, body, me)
     db.commit()
     return driver_out(driver)

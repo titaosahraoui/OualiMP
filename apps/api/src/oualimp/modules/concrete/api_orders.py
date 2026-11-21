@@ -12,8 +12,7 @@ from oualimp.db import get_db
 from oualimp.modules.concrete import changes as changes_service
 from oualimp.modules.concrete import orders as service
 from oualimp.modules.concrete import withdrawals as withdrawal_service
-from oualimp.modules.concrete.api_common import DESK, MANAGERS, TAKERS, http_error
-from oualimp.modules.concrete.errors import ConcreteError
+from oualimp.modules.concrete.api_common import DESK, MANAGERS, TAKERS
 from oualimp.modules.concrete.models import IncreaseStatus, Order, OrderIncrease, OrderKind, OrderStatus
 from oualimp.modules.concrete.schemas import (
     CancelIn,
@@ -30,10 +29,7 @@ from oualimp.modules.concrete.schemas import (
     QuoteOut,
     ReduceIn,
 )
-from oualimp.modules.customers import CustomerError
-from oualimp.modules.fleet import FleetError
 from oualimp.modules.identity import CurrentUser
-from oualimp.modules.pricing import PricingError
 
 router = APIRouter(prefix="/orders", tags=["concrete"])
 
@@ -107,10 +103,7 @@ def order_out(
 
 @router.post("/quote", responses={403: {}, 404: {}, 422: {}})
 def quote_order(body: OrderIn, db: Session = Depends(get_db), me: CurrentUser = DESK) -> QuoteOut:
-    try:
-        q = service.quote_order(db, body, me)
-    except (ConcreteError, PricingError) as e:
-        raise http_error(e) from None
+    q = service.quote_order(db, body, me)
     if q is None:
         return QuoteOut(unit_price_ht=None, pump_travel_ht=None, total_ht=None, vat_rate=None, vat=None, total_ttc=None)
     return QuoteOut(
@@ -125,10 +118,7 @@ def quote_order(body: OrderIn, db: Session = Depends(get_db), me: CurrentUser = 
 
 @router.post("", status_code=201, responses={403: {}, 404: {}, 422: {}})
 def create_order(body: OrderIn, db: Session = Depends(get_db), me: CurrentUser = TAKERS) -> OrderOut:
-    try:
-        order = service.create_order(db, body, me)
-    except (ConcreteError, CustomerError, FleetError, PricingError) as e:
-        raise http_error(e) from None
+    order = service.create_order(db, body, me)
     db.refresh(order)  # load the Plant, Customer, Product and Admixture for the response
     out = order_out(db, order)
     db.commit()
@@ -189,10 +179,7 @@ def list_orders(
 
 @router.get("/{order_id}", responses={403: {}, 404: {}})
 def get_order(order_id: uuid.UUID, db: Session = Depends(get_db), me: CurrentUser = DESK) -> OrderOut:
-    try:
-        order = service.get_order(db, order_id, me)
-    except ConcreteError as e:
-        raise http_error(e) from None
+    order = service.get_order(db, order_id, me)
     return order_out(db, order)
 
 
@@ -200,10 +187,7 @@ def get_order(order_id: uuid.UUID, db: Session = Depends(get_db), me: CurrentUse
 def cancel_order(
     order_id: uuid.UUID, body: CancelIn, db: Session = Depends(get_db), me: CurrentUser = TAKERS
 ) -> OrderOut:
-    try:
-        order = service.cancel_order(db, order_id, reason=body.reason, actor=me)
-    except ConcreteError as e:
-        raise http_error(e) from None
+    order = service.cancel_order(db, order_id, reason=body.reason, actor=me)
     out = order_out(db, order)
     db.commit()
     return out
@@ -213,10 +197,7 @@ def cancel_order(
 def change_discount(
     order_id: uuid.UUID, body: DiscountIn, db: Session = Depends(get_db), me: CurrentUser = MANAGERS
 ) -> OrderOut:
-    try:
-        order = service.change_discount(db, order_id, discount_pct=body.discount_pct, actor=me)
-    except ConcreteError as e:
-        raise http_error(e) from None
+    order = service.change_discount(db, order_id, discount_pct=body.discount_pct, actor=me)
     out = order_out(db, order)
     db.commit()
     return out
@@ -226,10 +207,7 @@ def change_discount(
 def set_pump(
     order_id: uuid.UUID, body: OrderPumpIn, db: Session = Depends(get_db), me: CurrentUser = TAKERS
 ) -> OrderOut:
-    try:
-        order = service.set_order_pump(db, order_id, body.pump_vehicle_id, me)
-    except (ConcreteError, FleetError) as e:
-        raise http_error(e) from None
+    order = service.set_order_pump(db, order_id, body.pump_vehicle_id, me)
     out = order_out(db, order)
     db.commit()
     return out
@@ -237,10 +215,7 @@ def set_pump(
 
 @router.post("/{order_id}/approve", responses={403: {}, 404: {}, 409: {}, 422: {}})
 def approve_internal(order_id: uuid.UUID, db: Session = Depends(get_db), me: CurrentUser = MANAGERS) -> OrderOut:
-    try:
-        order = service.approve_internal(db, order_id, me)
-    except ConcreteError as e:
-        raise http_error(e) from None
+    order = service.approve_internal(db, order_id, me)
     out = order_out(db, order)
     db.commit()
     return out
@@ -253,12 +228,9 @@ def reduce_quantity(
     db: Session = Depends(get_db),
     me: CurrentUser = MANAGERS,
 ) -> OrderOut:
-    try:
-        order = changes_service.reduce_quantity(
-            db, order_id, new_quantity_m3=body.new_quantity_m3, reason=body.reason, actor=me
-        )
-    except ConcreteError as e:
-        raise http_error(e) from None
+    order = changes_service.reduce_quantity(
+        db, order_id, new_quantity_m3=body.new_quantity_m3, reason=body.reason, actor=me
+    )
     db.commit()
     return order_out(db, order)
 
@@ -270,9 +242,6 @@ def close_early(
     db: Session = Depends(get_db),
     me: CurrentUser = MANAGERS,
 ) -> OrderOut:
-    try:
-        order = changes_service.close_early(db, order_id, reason=body.reason, actor=me)
-    except ConcreteError as e:
-        raise http_error(e) from None
+    order = changes_service.close_early(db, order_id, reason=body.reason, actor=me)
     db.commit()
     return order_out(db, order)

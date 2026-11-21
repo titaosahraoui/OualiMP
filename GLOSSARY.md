@@ -87,6 +87,10 @@ _Avoid_: Prix/U, PU
 The Cashier's approval of an Order (or of a quantity increase), after which its value is charged to the Customer Account and Withdrawals may start. Any shortfall becomes Debt within the Credit Limit.
 _Avoid_: Validation, encaissement
 
+**Pending charge**:
+What a Payment Confirmation would charge now: an Order awaiting confirmation (its total) or a pending quantity increase (its amount), with the change it makes to the Order once charged. Decided by the concrete module; the cash desk only checks the Credit Limit and Override, then posts it.
+_Avoid_: Montant dû, reste à payer
+
 **Internal Order**:
 An Order for the company's own use (e.g. Sarl Ouali) with no price and no Customer Account; approved by a Manager instead of a Payment Confirmation.
 _Avoid_: Consommation interne, free order

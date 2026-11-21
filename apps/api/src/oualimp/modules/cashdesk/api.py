@@ -2,14 +2,13 @@ import uuid
 from datetime import date
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
 from oualimp.clock import algiers_day, now_utc
 from oualimp.db import get_db
 from oualimp.modules.accounts import balance
 from oualimp.modules.cashdesk import closings, confirmations, deposits as service
-from oualimp.modules.cashdesk.deposits import CashdeskError
 from oualimp.modules.cashdesk.models import CashClosing, Deposit, Override
 from oualimp.modules.cashdesk.schemas import (
     CancelIn,
@@ -25,8 +24,6 @@ from oualimp.modules.cashdesk.schemas import (
     ReceiptCustomer,
     ReceiptOut,
 )
-from oualimp.modules.concrete import ConcreteError
-from oualimp.modules.customers import CustomerError
 from oualimp.modules.identity import CurrentUser, Role, require_roles
 from oualimp.money import to_str
 
@@ -40,29 +37,10 @@ router.include_router(closings_router)
 router.include_router(orders_router)
 router.include_router(increases_router)
 
-STATUS = {
-    "customer_not_found": 404,
-    "deposit_not_found": 404,
-    "already_cancelled": 409,
-    "cash_desk_closed": 409,
-    "cancel_not_allowed": 403,
-    "already_closed": 409,
-    "order_not_found": 404,  # concrete's, surfaced unchanged
-    "order_not_awaiting_confirmation": 409,
-    "override_exists": 409,
-    "credit_limit_exceeded": 409,
-    "increase_not_found": 404,
-    "increase_not_pending": 409,
-    "not_sale": 422,
-}
 
 CASHIER = Depends(require_roles(Role.CASHIER))
 DESK = Depends(require_roles(Role.CASHIER, Role.MANAGER))
 MANAGERS = Depends(require_roles(Role.MANAGER))
-
-
-def http_error(e: CashdeskError | CustomerError | ConcreteError) -> HTTPException:
-    return HTTPException(STATUS.get(e.code, 422), e.code)
 
 
 def out(d: Deposit, *, balance_after: Decimal | None = None) -> DepositOut:
@@ -86,10 +64,7 @@ def out(d: Deposit, *, balance_after: Decimal | None = None) -> DepositOut:
 
 @deposits_router.post("", status_code=201, responses={403: {}, 404: {}, 409: {}, 422: {}})
 def record_deposit(body: DepositIn, db: Session = Depends(get_db), me: CurrentUser = CASHIER) -> DepositOut:
-    try:
-        deposit = service.record_deposit(db, **body.model_dump(), actor=me)
-    except (CashdeskError, CustomerError) as e:
-        raise http_error(e) from None
+    deposit = service.record_deposit(db, **body.model_dump(), actor=me)
     current = balance(db, deposit.customer_id)
     db.commit()
     return out(deposit, balance_after=current)
@@ -110,10 +85,7 @@ def list_deposits(
 def receipt(
     deposit_id: uuid.UUID, request: Request, db: Session = Depends(get_db), me: CurrentUser = DESK
 ) -> ReceiptOut:
-    try:
-        d = service.get_deposit(db, deposit_id, me)
-    except CashdeskError as e:
-        raise http_error(e) from None
+    d = service.get_deposit(db, deposit_id, me)
     c = d.customer
     return ReceiptOut(
         company_name=request.app.state.settings.company_name,
@@ -133,10 +105,7 @@ def receipt(
 def cancel_deposit(
     deposit_id: uuid.UUID, body: CancelIn, db: Session = Depends(get_db), me: CurrentUser = DESK
 ) -> DepositOut:
-    try:
-        deposit = service.cancel_deposit(db, deposit_id, reason=body.reason, actor=me)
-    except CashdeskError as e:
-        raise http_error(e) from None
+    deposit = service.cancel_deposit(db, deposit_id, reason=body.reason, actor=me)
     current = balance(db, deposit.customer_id)
     db.commit()
     return out(deposit, balance_after=current)
@@ -151,10 +120,7 @@ def preview_closing(
     day: date | None = None, db: Session = Depends(get_db), me: CurrentUser = CASHIER
 ) -> ClosingPreviewOut:
     day = day or algiers_day(now_utc())
-    try:
-        closings.check_day(day)
-    except CashdeskError as e:
-        raise http_error(e) from None
+    closings.check_day(day)
     expected, count = closings.expected_cash(db, me.id, day)
     existing = closings.get_closing(db, me.id, day)
     return ClosingPreviewOut(
@@ -167,16 +133,13 @@ def preview_closing(
 
 @closings_router.post("", status_code=201, responses={403: {}, 409: {}, 422: {}})
 def close_cash_desk(body: ClosingIn, db: Session = Depends(get_db), me: CurrentUser = CASHIER) -> ClosingOut:
-    try:
-        closing = closings.close_cash_desk(
-            db,
-            day=body.day or algiers_day(now_utc()),
-            counted_cash=body.counted_cash,
-            note=body.note,
-            actor=me,
-        )
-    except CashdeskError as e:
-        raise http_error(e) from None
+    closing = closings.close_cash_desk(
+        db,
+        day=body.day or algiers_day(now_utc()),
+        counted_cash=body.counted_cash,
+        note=body.note,
+        actor=me,
+    )
     db.commit()
     return closing_out(closing)
 
@@ -207,19 +170,13 @@ def payment_preview_out(p: confirmations.PaymentPreview) -> PaymentPreviewOut:
 
 @orders_router.get("/{order_id}/payment", responses={403: {}, 404: {}, 409: {}})
 def payment_preview(order_id: uuid.UUID, db: Session = Depends(get_db), me: CurrentUser = DESK) -> PaymentPreviewOut:
-    try:
-        p = confirmations.payment_preview(db, order_id, me)
-    except (CashdeskError, ConcreteError) as e:
-        raise http_error(e) from None
+    p = confirmations.payment_preview(db, order_id, me)
     return payment_preview_out(p)
 
 
 @orders_router.post("/{order_id}/confirm-payment", responses={403: {}, 404: {}, 409: {}, 422: {}})
 def confirm_payment(order_id: uuid.UUID, db: Session = Depends(get_db), me: CurrentUser = CASHIER) -> ConfirmationOut:
-    try:
-        result = confirmations.confirm_payment(db, order_id, me)
-    except (CashdeskError, ConcreteError) as e:
-        raise http_error(e) from None
+    result = confirmations.confirm_payment(db, order_id, me)
     o = result.order
     out = ConfirmationOut(
         order_id=o.id,
@@ -237,10 +194,7 @@ def confirm_payment(order_id: uuid.UUID, db: Session = Depends(get_db), me: Curr
 def grant_override(
     order_id: uuid.UUID, body: OverrideIn, db: Session = Depends(get_db), me: CurrentUser = MANAGERS
 ) -> OverrideOut:
-    try:
-        override = confirmations.grant_override(db, order_id, reason=body.reason, actor=me)
-    except (CashdeskError, ConcreteError) as e:
-        raise http_error(e) from None
+    override = confirmations.grant_override(db, order_id, reason=body.reason, actor=me)
     out = override_out(override)
     db.commit()
     return out
@@ -250,10 +204,7 @@ def grant_override(
 def increase_payment_preview(
     id: uuid.UUID, db: Session = Depends(get_db), me: CurrentUser = DESK
 ) -> PaymentPreviewOut:
-    try:
-        p = confirmations.increase_preview(db, id, me)
-    except (CashdeskError, ConcreteError) as e:
-        raise http_error(e) from None
+    p = confirmations.increase_preview(db, id, me)
     return payment_preview_out(p)
 
 
@@ -261,10 +212,7 @@ def increase_payment_preview(
 def confirm_increase(
     id: uuid.UUID, db: Session = Depends(get_db), me: CurrentUser = CASHIER
 ) -> ConfirmationOut:
-    try:
-        result = confirmations.confirm_increase(db, id, me)
-    except (CashdeskError, ConcreteError) as e:
-        raise http_error(e) from None
+    result = confirmations.confirm_increase(db, id, me)
     o = result.order
     out = ConfirmationOut(
         order_id=o.id,

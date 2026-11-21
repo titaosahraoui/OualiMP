@@ -8,8 +8,7 @@ from sqlalchemy.orm import Session
 
 from oualimp.db import get_db
 from oualimp.modules.concrete import changes as changes_service
-from oualimp.modules.concrete.api_common import CASHIER_OR_MANAGER, MANAGERS, TAKERS, http_error
-from oualimp.modules.concrete.errors import ConcreteError
+from oualimp.modules.concrete.api_common import CASHIER_OR_MANAGER, MANAGERS, TAKERS
 from oualimp.modules.concrete.models import IncreaseStatus, OrderIncrease, OrderKind
 from oualimp.modules.concrete.schemas import IncreaseIn, OrderIncreaseOut
 from oualimp.modules.identity import CurrentUser
@@ -44,10 +43,7 @@ def request_increase(
     db: Session = Depends(get_db),
     me: CurrentUser = TAKERS,
 ) -> OrderIncreaseOut:
-    try:
-        inc = changes_service.request_increase(db, order_id, quantity_m3=body.quantity_m3, actor=me)
-    except ConcreteError as e:
-        raise http_error(e) from None
+    inc = changes_service.request_increase(db, order_id, quantity_m3=body.quantity_m3, actor=me)
     db.commit()
     return increase_out(inc)
 
@@ -58,10 +54,7 @@ def cancel_increase(
     db: Session = Depends(get_db),
     me: CurrentUser = TAKERS,
 ) -> OrderIncreaseOut:
-    try:
-        inc = changes_service.cancel_increase(db, id, actor=me)
-    except ConcreteError as e:
-        raise http_error(e) from None
+    inc = changes_service.cancel_increase(db, id, actor=me)
     db.commit()
     return increase_out(inc)
 
@@ -72,10 +65,7 @@ def approve_increase(
     db: Session = Depends(get_db),
     me: CurrentUser = MANAGERS,
 ) -> OrderIncreaseOut:
-    try:
-        inc = changes_service.approve_increase(db, id, actor=me)
-    except ConcreteError as e:
-        raise http_error(e) from None
+    inc = changes_service.approve_increase(db, id, actor=me)
     db.commit()
     return increase_out(inc)
 

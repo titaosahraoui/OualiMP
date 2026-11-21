@@ -288,21 +288,42 @@ def find_by_number(db: Session, number: str) -> Withdrawal | None:
     return db.scalar(select(Withdrawal).where(Withdrawal.number == number))
 
 
-def lock_withdrawal_by_number(db: Session, number: str) -> Withdrawal | None:
-    return db.scalar(
+def _normalise_note_number(number: str) -> str:
+    """A scanned or typed Delivery Note number: trimmed, upper case (`bl-…` matches `BL-…`)."""
+    return number.strip().upper()
+
+
+def lookup_delivery_note(db: Session, number: str, actor: CurrentUser) -> Withdrawal:
+    """The Withdrawal of a Delivery Note number, for the gate. No lock."""
+    w = find_by_number(db, _normalise_note_number(number))
+    if w is None:
+        raise ConcreteError("withdrawal_not_found")
+    ensure_plant_access(actor, w.plant_id)
+    return w
+
+
+def record_gate_exit(db: Session, number: str, actor: CurrentUser) -> Withdrawal:
+    """The Gate Exit of a Withdrawal, by its Delivery Note number: created -> exited, once.
+    Locks the Withdrawal row (as `cancel_withdrawal` does), so an exit and a cancel serialise."""
+    w = db.scalar(
         select(Withdrawal)
-        .where(Withdrawal.number == number)
+        .where(Withdrawal.number == _normalise_note_number(number))
         .with_for_update(of=Withdrawal)
         .execution_options(populate_existing=True)
     )
-
-
-def mark_exited(db: Session, w: Withdrawal, actor: CurrentUser) -> None:
+    if w is None:
+        raise ConcreteError("withdrawal_not_found")
+    ensure_plant_access(actor, w.plant_id)
+    if w.status == WithdrawalStatus.EXITED:
+        raise ConcreteError("already_exited")
+    if w.status == WithdrawalStatus.CANCELLED:
+        raise ConcreteError("withdrawal_cancelled")
     w.status = WithdrawalStatus.EXITED
     w.exited_at = now_utc()
     w.exited_by = actor.id
     w.exited_by_name = actor.full_name
     db.flush()
+    return w
 
 
 def list_exited_between(

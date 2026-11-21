@@ -2,14 +2,13 @@
 
 Period figures cover Africa/Algiers days `start`..`end` (inclusive); debt and pending counts are as of now."""
 
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 
-from sqlalchemy import Date, case, cast, func, literal_column, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 from sqlalchemy.sql import ColumnElement
 
-from oualimp.clock import day_bounds_utc
 from oualimp.modules.accounts import AccountEntry, EntryKind
 from oualimp.modules.cashdesk import CashClosing, Deposit, DepositMethod, Override
 from oualimp.modules.concrete import (
@@ -31,42 +30,15 @@ from oualimp.modules.dashboard.schemas import (
     OverrideRow,
     PlantRow,
 )
+from oualimp.modules.dashboard.queries import ZERO, period_bounds, sql_algiers_day, sum_or_zero
 from oualimp.modules.identity import Plant
 
-ZERO = Decimal("0.00")
-MAX_DAYS = 366
 OVER_LIMIT_MAX = 20
 OVERRIDES_MAX = 50
 
 
-class DashboardError(Exception):
-    def __init__(self, code: str) -> None:
-        super().__init__(code)
-        self.code = code
-
-
-_ALGIERS = literal_column("'Africa/Algiers'")  # a literal, not a bound parameter: GROUP BY must see the same expression
-
-
-def _algiers_day(ts: ColumnElement[datetime]) -> ColumnElement[date]:
-    return cast(func.timezone(_ALGIERS, ts), Date)
-
-
-def _sum(col) -> ColumnElement[Decimal]:
-    return func.coalesce(func.sum(col), ZERO)
-
-
 def _customer_name() -> ColumnElement[str]:
     return case((Customer.kind == CustomerKind.BUSINESS, Customer.company_name), else_=Customer.name)
-
-
-def period_bounds(start: date, end: date) -> tuple[datetime, datetime]:
-    """UTC bounds [lo, hi) of the Algiers days start..end (inclusive); DashboardError if the range is bad."""
-    if end < start:
-        raise DashboardError("range_invalid")
-    if (end - start).days + 1 > MAX_DAYS:
-        raise DashboardError("range_too_long")
-    return day_bounds_utc(start)[0], day_bounds_utc(end)[1]
 
 
 def dashboard_for(db: Session, start: date, end: date) -> DashboardOut:
@@ -77,7 +49,7 @@ def dashboard_for(db: Session, start: date, end: date) -> DashboardOut:
     w_plant = {
         pid: (m3, n)
         for pid, m3, n in db.execute(
-            select(Withdrawal.plant_id, _sum(Withdrawal.quantity_m3), func.count(Withdrawal.id))
+            select(Withdrawal.plant_id, sum_or_zero(Withdrawal.quantity_m3), func.count(Withdrawal.id))
             .where(*exited)
             .group_by(Withdrawal.plant_id)
         )
@@ -85,9 +57,11 @@ def dashboard_for(db: Session, start: date, end: date) -> DashboardOut:
     w_day = {
         d: (m3, n)
         for d, m3, n in db.execute(
-            select(_algiers_day(Withdrawal.exited_at), _sum(Withdrawal.quantity_m3), func.count(Withdrawal.id))
+            select(
+                sql_algiers_day(Withdrawal.exited_at), sum_or_zero(Withdrawal.quantity_m3), func.count(Withdrawal.id)
+            )
             .where(*exited)
-            .group_by(_algiers_day(Withdrawal.exited_at))
+            .group_by(sql_algiers_day(Withdrawal.exited_at))
         )
     }
 
@@ -95,21 +69,21 @@ def dashboard_for(db: Session, start: date, end: date) -> DashboardOut:
     charges = (AccountEntry.kind == EntryKind.ORDER_CHARGE, AccountEntry.at >= lo, AccountEntry.at < hi)
     sales_day = dict(
         db.execute(
-            select(_algiers_day(AccountEntry.at), -_sum(AccountEntry.amount))
+            select(sql_algiers_day(AccountEntry.at), -sum_or_zero(AccountEntry.amount))
             .where(*charges)
-            .group_by(_algiers_day(AccountEntry.at))
+            .group_by(sql_algiers_day(AccountEntry.at))
         ).all()
     )
     sales_plant = dict(
         db.execute(
-            select(Order.plant_id, -_sum(AccountEntry.amount))
+            select(Order.plant_id, -sum_or_zero(AccountEntry.amount))
             .join(Order, (AccountEntry.ref_type == "order") & (AccountEntry.ref_id == Order.id))
             .where(*charges)
             .group_by(Order.plant_id)
         ).all()
     )
     credits_ttc = db.scalar(
-        select(_sum(AccountEntry.amount)).where(
+        select(sum_or_zero(AccountEntry.amount)).where(
             AccountEntry.kind.in_((EntryKind.ORDER_CREDIT, EntryKind.ADJUSTMENT)),
             AccountEntry.at >= lo,
             AccountEntry.at < hi,
@@ -129,19 +103,21 @@ def dashboard_for(db: Session, start: date, end: date) -> DashboardOut:
     by_method = {
         m: (n, amount)
         for m, n, amount in db.execute(
-            select(Deposit.method, func.count(Deposit.id), _sum(Deposit.amount)).where(*live).group_by(Deposit.method)
+            select(Deposit.method, func.count(Deposit.id), sum_or_zero(Deposit.amount))
+            .where(*live)
+            .group_by(Deposit.method)
         )
     }
     dep_day = {
         d: (total, cash)
         for d, total, cash in db.execute(
             select(
-                _algiers_day(Deposit.at),
-                _sum(Deposit.amount),
-                _sum(case((Deposit.method == DepositMethod.CASH, Deposit.amount), else_=ZERO)),
+                sql_algiers_day(Deposit.at),
+                sum_or_zero(Deposit.amount),
+                sum_or_zero(case((Deposit.method == DepositMethod.CASH, Deposit.amount), else_=ZERO)),
             )
             .where(*live)
-            .group_by(_algiers_day(Deposit.at))
+            .group_by(sql_algiers_day(Deposit.at))
         )
     }
 
@@ -253,7 +229,7 @@ def _debt(db: Session) -> tuple[Decimal, int, list[OverLimitRow], int]:
         .subquery()
     )
     in_debt = balances.c.balance < 0
-    total, count = db.execute(select(-_sum(balances.c.balance), func.count()).where(in_debt)).one()
+    total, count = db.execute(select(-sum_or_zero(balances.c.balance), func.count()).where(in_debt)).one()
     over_limit = (in_debt, -balances.c.balance > Customer.credit_limit)
     over_count = db.scalar(
         select(func.count())

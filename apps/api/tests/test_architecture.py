@@ -75,3 +75,38 @@ def test_checker_resolves_relative_imports(tmp_path):
     make_identity_module(tmp_path)
     (tmp_path / "billing" / "service.py").write_text("from ..identity.models import User\nfrom .local import x\n")
     assert find_violations(tmp_path) == [str(pathlib.Path("billing/service.py")) + ": oualimp.modules.identity.models"]
+
+
+# The Payment Confirmation seam: concrete decides what is payable and locks it (its pending charge);
+# the cash desk must not lock Orders or call their transitions itself.
+CONCRETE_INTERNALS = {
+    "lock_order",
+    "lock_increase",
+    "get_increase",
+    "pending_increase",
+    "mark_confirmed",
+    "apply_increase",
+}
+
+
+def concrete_internals_used(module_dir: pathlib.Path) -> list[str]:
+    found = []
+    for f in sorted(module_dir.rglob("*.py")):
+        for node in ast.walk(ast.parse(f.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("oualimp.modules.concrete"):
+                found += [f"{f.name}: {a.name}" for a in node.names if a.name in CONCRETE_INTERNALS]
+            elif isinstance(node, ast.Attribute) and node.attr in CONCRETE_INTERNALS:
+                found.append(f"{f.name}: {node.attr}")
+    return found
+
+
+def test_cashdesk_does_not_use_concrete_locks_or_transitions():
+    assert concrete_internals_used(MODULES / "cashdesk") == []
+
+
+def test_internals_checker_detects_a_violation(tmp_path):
+    (tmp_path / "confirm.py").write_text(
+        "from oualimp.modules.concrete import Order, lock_order\nfrom oualimp.modules import concrete\n"
+        "concrete.mark_confirmed()\n"
+    )
+    assert concrete_internals_used(tmp_path) == ["confirm.py: lock_order", "confirm.py: mark_confirmed"]

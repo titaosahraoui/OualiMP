@@ -1,28 +1,17 @@
 from datetime import date
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from oualimp.db import get_db
 from oualimp.modules.concrete import Withdrawal
 from oualimp.modules.gate import service
 from oualimp.modules.gate.schemas import ExitOut, ScanIn
-from oualimp.modules.gate.service import GateError
 from oualimp.modules.identity import CurrentUser, Role, require_roles
 
 router = APIRouter(prefix="/gate", tags=["gate"])
 
 GUARD = Depends(require_roles(Role.GATE_GUARD))
-
-STATUS = {
-    "withdrawal_not_found": 404,
-    "already_exited": 409,
-    "withdrawal_cancelled": 409,
-}
-
-
-def http_error(e: GateError) -> HTTPException:
-    return HTTPException(STATUS.get(e.code, 422), e.code)
 
 
 def exit_out(w: Withdrawal) -> ExitOut:
@@ -51,10 +40,7 @@ def record_exit(
     db: Session = Depends(get_db),
     me: CurrentUser = GUARD,
 ) -> ExitOut:
-    try:
-        w = service.record_exit(db, body.number, me)
-    except GateError as e:
-        raise http_error(e) from None
+    w = service.record_exit(db, body.number, me)
     db.commit()
     return exit_out(w)
 
@@ -65,10 +51,7 @@ def lookup_withdrawal(
     db: Session = Depends(get_db),
     me: CurrentUser = GUARD,
 ) -> ExitOut:
-    try:
-        w = service.lookup(db, number, me)
-    except GateError as e:
-        raise http_error(e) from None
+    w = service.lookup(db, number, me)
     return exit_out(w)
 
 

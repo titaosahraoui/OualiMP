@@ -1,14 +1,14 @@
 import uuid
 from datetime import date
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from oualimp.clock import algiers_day, now_utc
 from oualimp.db import get_db
 from oualimp.modules.dashboard.fleet import fleet_figures
 from oualimp.modules.dashboard.schemas import DashboardOut, FleetFiguresOut
-from oualimp.modules.dashboard.service import DashboardError, dashboard_for
+from oualimp.modules.dashboard.service import dashboard_for
 from oualimp.modules.identity import CurrentUser, Role, ensure_plant_access, require_roles
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
@@ -30,10 +30,7 @@ def get_dashboard(
     me: CurrentUser = ADMIN_ONLY,
 ) -> DashboardOut:
     start, end = _period(from_day, to_day)
-    try:
-        return dashboard_for(db, start, end)
-    except DashboardError as e:
-        raise HTTPException(422, e.code) from None
+    return dashboard_for(db, start, end)
 
 
 @router.get("/fleet", responses={403: {}, 422: {}})
@@ -50,7 +47,4 @@ def get_fleet_figures(
     else:
         plants = None if me.role is Role.ADMIN else me.plant_ids
     start, end = _period(from_day, to_day)
-    try:
-        return fleet_figures(db, start, end, plants)
-    except DashboardError as e:
-        raise HTTPException(422, e.code) from None
+    return fleet_figures(db, start, end, plants)

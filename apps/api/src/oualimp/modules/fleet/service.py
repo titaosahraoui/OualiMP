@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from oualimp.clock import now_utc
+from oualimp.errors import DomainError
 from oualimp.modules.audit import record_event
 from oualimp.modules.fleet.models import Driver, Lessor, Ownership, Vehicle, VehicleKind, plate_key
 from oualimp.modules.fleet.schemas import (
@@ -23,10 +24,22 @@ from oualimp.modules.fleet.schemas import (
 from oualimp.modules.identity import CurrentUser, Plant, ensure_plant_access
 
 
-class FleetError(Exception):
-    def __init__(self, code: str) -> None:
-        super().__init__(code)
-        self.code = code
+class FleetError(DomainError):
+    STATUS = {
+        "vehicle_not_found": 404,
+        "driver_not_found": 404,
+        "lessor_not_found": 404,
+        "plant_not_found": 404,
+        "plate_taken": 409,
+        "already_out_of_service": 409,
+        "not_out_of_service": 409,
+        "lessor_name_taken": 409,
+        "forbidden_role": 403,
+        # Pick codes, surfaced by the modules that assign a Vehicle or Driver (concrete).
+        "vehicle_not_pickable": 409,
+        "driver_inactive": 409,
+        "load_over_capacity": 409,
+    }
 
 
 def _audit(

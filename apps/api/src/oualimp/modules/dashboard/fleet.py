@@ -17,7 +17,7 @@ from oualimp.modules.dashboard.schemas import (
     PumpFigure,
     VehicleFigure,
 )
-from oualimp.modules.dashboard.service import ZERO, _algiers_day, _sum, period_bounds
+from oualimp.modules.dashboard.queries import ZERO, period_bounds, sql_algiers_day, sum_or_zero
 from oualimp.modules.fleet import Driver, Lessor, Ownership, Vehicle
 
 
@@ -41,7 +41,7 @@ def fleet_figures(db: Session, from_day: date, to_day: date, plant_ids: frozense
     scope = [*pump_scope, Withdrawal.vehicle_id.is_not(None)]
 
     loads = func.count(Withdrawal.id)
-    m3 = _sum(Withdrawal.quantity_m3)
+    m3 = sum_or_zero(Withdrawal.quantity_m3)
     round_trips = func.sum(2 * Order.km)
 
     truck_rows = db.execute(
@@ -55,7 +55,7 @@ def fleet_figures(db: Session, from_day: date, to_day: date, plant_ids: frozense
             loads,
             m3,
             round_trips,
-            func.count(func.distinct(_algiers_day(Withdrawal.exited_at))),
+            func.count(func.distinct(sql_algiers_day(Withdrawal.exited_at))),
         )
         .select_from(Withdrawal)
         .join(Order, Order.id == Withdrawal.order_id)

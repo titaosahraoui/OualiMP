@@ -1,6 +1,6 @@
 """HTTP API of the concrete module, one file per sub-resource:
 `api_orders` (Orders), `api_withdrawals` (Withdrawals and Adjustments), `api_increases` (quantity
-increases), `api_delivery_notes` (the printable note); `api_common` holds the error map and roles."""
+increases), `api_delivery_notes` (the printable note); `api_common` holds the roles."""
 
 from fastapi import APIRouter
 

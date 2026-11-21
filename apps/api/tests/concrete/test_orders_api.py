@@ -1,13 +1,17 @@
-import uuid
-
 import pytest
 from conftest import login
 from sqlalchemy import select
 
-from concrete.helpers import client_for_plant, last_event, order_body, priced_plant, set_discount_ceiling
+from concrete.helpers import (
+    client_for_plant,
+    confirmed_order,
+    last_event,
+    order_body,
+    priced_plant,
+    set_discount_ceiling,
+)
 from oualimp.modules.audit import AuditEvent
-from oualimp.modules.concrete import OrderStatus, get_order, lock_order, mark_confirmed
-from oualimp.modules.identity import CurrentUser, Plant, Role
+from oualimp.modules.identity import Plant, Role
 
 
 def test_create_sale_order_copies_prices_and_numbers(agent_client, db, customer, freezer):
@@ -272,18 +276,10 @@ def test_cancel_unconfirmed_only(agent_client, db, customer):
     assert (r.status_code, r.json()) == (422, {"detail": "invalid_request"})
 
 
-def test_confirmed_order_is_not_cancellable(agent_client, db, customer):
-    plant, b25, _ = priced_plant(db)
-    o = agent_client.post("/api/orders", json=order_body(plant, b25, customer)).json()
-    me = CurrentUser(
-        id=customer.id, username="cashier", full_name="Caissier", role=Role.CASHIER, plant_ids=frozenset({plant.id})
-    )
-    order = lock_order(db, uuid.UUID(o["id"]), me)
-    mark_confirmed(db, order, me)
-    assert get_order(db, uuid.UUID(o["id"]), me).status is OrderStatus.OPEN
-    got = agent_client.get(f"/api/orders/{o['id']}").json()
-    assert (got["status"], got["confirmed_by_name"]) == ("open", "Caissier")
-    assert got["confirmed_at"] is not None
+def test_confirmed_order_is_not_cancellable(agent_client, cashier_client, db, customer):
+    o = confirmed_order(agent_client, cashier_client, db, customer)
+    assert (o["status"], o["confirmed_by_name"]) == ("open", "Cashier")
+    assert o["confirmed_at"] is not None
     r = agent_client.post(f"/api/orders/{o['id']}/cancel", json={"reason": "Trop tard"})
     assert (r.status_code, r.json()) == (409, {"detail": "order_not_cancellable"})
 

@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from oualimp.errors import DomainError
 from oualimp.modules.audit import changes, record_event
 from oualimp.modules.identity import CurrentUser
 from oualimp.modules.pricing.models import Admixture, Product
@@ -16,10 +17,13 @@ from oualimp.modules.pricing.schemas import AdmixtureIn, AdmixturePatch, Product
 PRODUCT_CODE = re.compile(r"[A-Z0-9-]{1,10}")
 
 
-class PricingError(Exception):
-    def __init__(self, code: str) -> None:
-        super().__init__(code)
-        self.code = code
+class PricingError(DomainError):
+    STATUS = {
+        "product_not_found": 404,
+        "admixture_not_found": 404,
+        "product_code_taken": 409,
+        "admixture_name_taken": 409,
+    }
 
 
 def _audit(

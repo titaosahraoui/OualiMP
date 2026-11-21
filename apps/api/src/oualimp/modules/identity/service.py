@@ -5,6 +5,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from oualimp.errors import DomainError
 from oualimp.modules.identity.models import Role, User
 from oualimp.modules.identity.passwords import (
     MAX_PASSWORD_LENGTH,
@@ -44,12 +45,16 @@ def check_password(password: str) -> None:
         raise IdentityError("password_too_long")
 
 
-class IdentityError(Exception):
-    """A rule violation with a stable code (e.g. username_taken), mapped to HTTP by the API layer."""
+class IdentityError(DomainError):
+    """A rule violation with a stable code (e.g. username_taken)."""
 
-    def __init__(self, code: str) -> None:
-        super().__init__(code)
-        self.code = code
+    STATUS = {
+        "plant_not_found": 404,
+        "user_not_found": 404,
+        "plant_code_taken": 409,
+        "username_taken": 409,
+        "last_admin": 409,
+    }
 
 
 def create_admin(db: Session, *, username: str, full_name: str, password: str) -> User:
