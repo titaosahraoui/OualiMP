@@ -26,17 +26,19 @@ def _km(round_trips: int | None) -> Decimal:
 
 
 def fleet_figures(db: Session, from_day: date, to_day: date, plant_ids: frozenset[uuid.UUID] | None) -> FleetFiguresOut:
-    """Exited Withdrawals in the Algiers days from_day..to_day (inclusive) that name a Vehicle;
+    """Exited Withdrawals in the Algiers days from_day..to_day (inclusive) that name a Vehicle (pump figures: of Orders that name the Pump);
     `plant_ids` restricts them to those Plants (None = all)."""
     lo, hi = period_bounds(from_day, to_day)
-    scope = [
+    # Pump figures count every exited load of an Order that names the Pump, collected or delivered.
+    pump_scope = [
         Withdrawal.status == WithdrawalStatus.EXITED,
         Withdrawal.exited_at >= lo,
         Withdrawal.exited_at < hi,
-        Withdrawal.vehicle_id.is_not(None),
     ]
     if plant_ids is not None:
-        scope.append(Withdrawal.plant_id.in_(plant_ids))
+        pump_scope.append(Withdrawal.plant_id.in_(plant_ids))
+    # Truck, Driver and km figures need the Vehicle the load left with (Collected loads have none).
+    scope = [*pump_scope, Withdrawal.vehicle_id.is_not(None)]
 
     loads = func.count(Withdrawal.id)
     m3 = _sum(Withdrawal.quantity_m3)
@@ -108,7 +110,7 @@ def fleet_figures(db: Session, from_day: date, to_day: date, plant_ids: frozense
         .join(Order, Order.id == Withdrawal.order_id)
         .join(pump, pump.id == Order.pump_vehicle_id)
         .outerjoin(Lessor, Lessor.id == pump.lessor_id)
-        .where(*scope)
+        .where(*pump_scope)
         .group_by(pump.id, pump.label, pump.plate, pump.ownership, pump.lessor_id, Lessor.name)
         .order_by(m3.desc(), pump.label, pump.id)
     ).all()

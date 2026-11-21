@@ -1,12 +1,12 @@
 import pytest
-from concrete.helpers import confirmed_order, fleet_pair, make_order
+from concrete.helpers import client_for_plant, confirmed_order, fleet_pair, make_order, priced_plant
 from fleet.helpers import lessor as make_lessor
 from sqlalchemy import select
 
 from oualimp.config import get_settings
 from oualimp.modules.concrete import Withdrawal
 from oualimp.modules.fleet import Ownership, Vehicle, VehicleKind, plate_key
-from oualimp.modules.identity import Plant
+from oualimp.modules.identity import Plant, Role
 
 
 @pytest.fixture(autouse=True)
@@ -128,6 +128,38 @@ def test_pump_figures(admin_client, agent_client, cashier_client, guard_client, 
     assert [t["label"] for t in f["trucks"]] == ["Toupie"]
 
 
+def test_pump_figures_include_collected_orders(
+    admin_client, agent_client, cashier_client, guard_client, db, customer, freezer
+):
+    freezer.move_to("2026-11-18T10:00:00Z")
+    make_order(agent_client, db, customer)  # prices the Plant
+    lz = make_lessor(admin_client)
+    pump = Vehicle(
+        kind=VehicleKind.PUMP,
+        ownership=Ownership.RENTED,
+        lessor_id=lz["id"],
+        plate="99999-120-16",
+        plate_key=plate_key("99999-120-16"),
+        label="Pompe 1",
+        home_plant_id=p1(db).id,
+    )
+    db.add(pump)
+    db.flush()
+    o = confirmed_order(
+        agent_client, cashier_client, db, customer, collected=True, with_pump=True, km=5, pump_vehicle_id=str(pump.id)
+    )
+    w = agent_client.post(
+        f"/api/orders/{o['id']}/withdrawals", json={"quantity_m3": "1.00", "truck": "T1", "driver": "D1"}
+    ).json()
+    assert guard_client.post("/api/gate/exits", json={"number": w["number"]}).status_code == 200
+    f = figures(admin_client)
+    assert f["trucks"] == [] and f["drivers"] == []  # a Collected load names no Vehicle
+    [pf] = f["pumps"]
+    assert (pf["orders"], pf["m3"]) == (1, "1.00")
+    [row] = f["lessors"]
+    assert (row["pump_orders"], row["pump_m3"], row["truck_loads"]) == (1, "1.00", 0)
+
+
 def test_old_withdrawals_without_vehicle_skipped(
     admin_client, agent_client, cashier_client, guard_client, db, customer, freezer
 ):
@@ -161,7 +193,7 @@ def test_period_rules(admin_client):
 
 
 def test_manager_limited_to_own_plants(
-    manager_client, agent_client, cashier_client, guard_client, db, customer, freezer
+    admin_client, manager_client, agent_client, cashier_client, guard_client, db, customer, freezer
 ):
     freezer.move_to("2026-11-18T10:00:00Z")
     o = confirmed_order(agent_client, cashier_client, db, customer, collected=False, km=10)
@@ -170,7 +202,17 @@ def test_manager_limited_to_own_plants(
     other = Plant(code="P2", name="Centrale 2")
     db.add(other)
     db.flush()
-    assert len(figures(manager_client)["trucks"]) == 1
+    # a load at P2, which the Manager (P1 only) must never see
+    p2, _, _ = priced_plant(db, "P2")
+    agent2 = client_for_plant(db, p2, "agent2")
+    cashier2 = client_for_plant(db, p2, "cashier2", Role.CASHIER)
+    guard2 = client_for_plant(db, p2, "guard2", Role.GATE_GUARD)
+    o2 = confirmed_order(agent2, cashier2, db, customer, plant_id=str(p2.id), collected=False, km=10)
+    v2, d2 = fleet_pair(db, p2, plate="54321-120-16", name="Autre Chauffeur")
+    load(agent2, guard2, o2, v2, d2, "1.00")
+    assert len(figures(admin_client)["trucks"]) == 2
+    assert len(figures(admin_client, plant_id=str(p1(db).id))["trucks"]) == 1
+    assert [t["vehicle_id"] for t in figures(manager_client)["trucks"]] == [str(v.id)]
     assert len(figures(manager_client, plant_id=str(p1(db).id))["trucks"]) == 1
     r = manager_client.get("/api/dashboard/fleet", params={"plant_id": str(other.id)})
     assert (r.status_code, r.json()["detail"]) == (403, "plant_forbidden")
