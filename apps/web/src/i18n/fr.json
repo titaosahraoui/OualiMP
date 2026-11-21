@@ -155,6 +155,7 @@
     "increase_not_pending": "Cette augmentation n'est plus en attente",
     "plate_taken": "Cette immatriculation existe déjà",
     "plate_invalid": "Immatriculation invalide",
+    "kind_not_changeable": "Le type d'un véhicule ne peut pas être modifié",
     "lessor_name_taken": "Ce loueur existe déjà",
     "lessor_required": "Un véhicule loué doit avoir un loueur",
     "lessor_not_allowed": "Un véhicule propre ne peut pas avoir de loueur",
@@ -778,6 +779,7 @@
       "new": "+ Nouveau",
       "rented": "loué",
       "nothingFound": "Aucun résultat",
+      "loading": "Chargement…",
       "pumpUsed": "Pompe utilisée",
       "overCapacity": "La quantité dépasse la capacité du camion ({{capacity}} m³)"
     },

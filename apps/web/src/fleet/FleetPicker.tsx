@@ -1,4 +1,4 @@
-import { Anchor, Badge, Group, Select, Text, type ComboboxItem } from "@mantine/core";
+import { Anchor, Badge, Group, Loader, Select, Text, type ComboboxItem } from "@mantine/core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -19,6 +19,8 @@ type Common = {
   /** Shown while the current value is not in the list (e.g. a Pump since put Out of Service). */
   fallback?: { value: string; label: string } | null;
   error?: string;
+  /** The fleet list is still loading. */
+  loading?: boolean;
 };
 
 type Props =
@@ -55,6 +57,7 @@ function VehiclePicker(props: Common & { kind: "mixer_truck" | "pump"; onChange:
     <>
       <PickerSelect
         {...props}
+        loading={vehicles.isPending}
         options={options}
         onPick={(id) => props.onChange(id, list.find((v) => v.id === id) ?? null)}
         addLink={canAdd ? () => setAdding(true) : undefined}
@@ -87,6 +90,7 @@ function DriverPicker(props: Common & { kind: "driver"; onChange: (id: string | 
     <>
       <PickerSelect
         {...props}
+        loading={drivers.isPending}
         options={options}
         onPick={(id) => props.onChange(id, list.find((d) => d.id === id) ?? null)}
         addLink={canAdd ? () => setAdding(true) : undefined}
@@ -106,6 +110,7 @@ function PickerSelect({
   disabled,
   clearable,
   error,
+  loading,
 }: Common & { options: Option[]; onPick: (id: string | null) => void; addLink?: () => void }) {
   const { t } = useTranslation();
   const data: Option[] =
@@ -124,7 +129,8 @@ function PickerSelect({
         value={value}
         data={data}
         onChange={onPick}
-        nothingFoundMessage={t("fleet.picker.nothingFound")}
+        nothingFoundMessage={loading ? t("fleet.picker.loading") : t("fleet.picker.nothingFound")}
+        rightSection={loading ? <Loader size="xs" /> : undefined}
         renderOption={({ option }) => {
           const o = option as Option;
           return (

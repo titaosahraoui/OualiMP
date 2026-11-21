@@ -160,6 +160,7 @@ override(id, order_id, customer_id, approved_by, reason, balance_at_grant, creat
 - **Withdrawn** = Σ non-cancelled Withdrawals − Σ returned Adjustment quantities, computed the same way for the order page and the order list (`withdrawn_m3_many`).
 - Credit Limit set per Customer by Agent / Manager / Admin within `role_ceiling.credit_limit_max` (Admin unlimited).
 - Only `cash` deposits count in the Cash Closing.
+- **Fleet figures** (`GET /api/dashboard/fleet`, Manager + Admin): per Vehicle, Driver, Pump and Lessor over the exited Delivered Withdrawals of the period. They use each Vehicle's *current* Lessor and Ownership and each Order's *current* Pump, not the values at load time. A Lessor is listed only when it has activity in the period. The Order creation form has no Pump picker: the Pump is set on the Order page, also while the Order awaits confirmation.
 - **Dashboard figures** (Admin, `GET /api/dashboard?from=&to=`, Algiers days, both inclusive, at most 366):
   - Delivered = exited Withdrawals by exit time (paper ones included, Adjustments not subtracted).
   - Sales TTC = −Σ `order_charge`; Credits = Σ `order_credit` + `adjustment`, by entry time.
@@ -184,7 +185,8 @@ Agent: create Order ──▶ Cashier: Deposit? + Payment Confirmation ──▶
 ## 7. Cross-cutting
 
 - **Lock order** (to avoid deadlocks, always acquired in this order): Cashier (`lock_cashier`) → Order row (`lock_order`) → Withdrawal row → Customer account (`lock_account`) → document number counter (`next_number`) → audit. Never lock an Order after an account.
-- **Audit:** Overrides, Credit Limit changes, discounts beyond ceiling, Adjustments, cancellations, user/role changes.
+- **Audit:** Overrides, Credit Limit changes, discounts beyond ceiling, Adjustments, cancellations, user/role changes, Vehicle put out of service / back in service, Vehicle / Driver / Lessor deactivation.
+- **Fleet rows are read without locks:** a Withdrawal reads its Vehicle and Driver (active, Out of Service, capacity) without locking them, so a truck put Out of Service at the same moment may still be picked once.
 - **Errors:** API returns `{"detail": "<snake_case_code>"}`; French text lives only in the web i18n files.
 - **Logging:** standard-library `logging`, one JSON object per line on stdout (`oualimp/logs.py`; level `OUALIMP_LOG_LEVEL`, default `INFO`). Every request gets an ID — the incoming `X-Request-ID` if it is short and safe, otherwise a new one — echoed in the response and attached to every line logged while it runs. One `request` line per request (method, path, status, duration; successful `/api/health*` checks are not logged); an unhandled error logs `unhandled_error` with its traceback and answers 500 `internal_error`. Bodies, query strings, headers and cookies are never logged, so passwords and session cookies stay out of the logs.
 - **Time:** stored UTC (`timestamptz`), displayed in `Africa/Algiers`. Money: `numeric(14,2)` DZD.

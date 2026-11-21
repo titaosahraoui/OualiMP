@@ -4,11 +4,12 @@ import { useTranslation } from "react-i18next";
 
 import { ApiError, errorMessage } from "../api/errors";
 import { DriverForm } from "./DriverForm";
-import { useDrivers, useUpdateDriver, type Driver } from "./queries";
+import { useCanManage, useDrivers, useUpdateDriver, type Driver } from "./queries";
 
 function DriverRow({ driver, onEdit, onError }: { driver: Driver; onEdit: () => void; onError: (message: string | null) => void }) {
   const { t } = useTranslation();
   const update = useUpdateDriver(driver.id);
+  const canManage = useCanManage()(driver.home_plant_id);
 
   async function toggle() {
     onError(null);
@@ -31,6 +32,7 @@ function DriverRow({ driver, onEdit, onError }: { driver: Driver; onEdit: () => 
         </Badge>
       </Table.Td>
       <Table.Td>
+        {canManage && (
         <Group gap="xs" justify="flex-end" wrap="nowrap">
           <Button size="xs" variant="subtle" onClick={onEdit}>
             {t("fleet.edit")}
@@ -39,6 +41,7 @@ function DriverRow({ driver, onEdit, onError }: { driver: Driver; onEdit: () => 
             {driver.active ? t("fleet.deactivate") : t("fleet.reactivate")}
           </Button>
         </Group>
+        )}
       </Table.Td>
     </Table.Tr>
   );

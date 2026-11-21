@@ -95,6 +95,24 @@ it("lists vehicles with plate, label, rented badge and out-of-service badge", as
   expect(within(row("12345-100-16")).queryByText("Hors service")).toBeNull();
 });
 
+it("hides the actions on vehicles of other Plants for a Manager", async () => {
+  fleetApi([OWNED, { ...RENTED, home_plant_id: "other-plant", home_plant_code: "P2" }]);
+  renderApp("/fleet/vehicles");
+  await screen.findByText("Toupie 1");
+  expect(within(row("12345-100-16")).getByRole("button", { name: "Modifier" })).toBeInTheDocument();
+  expect(within(row("22222-100-16")).queryByRole("button")).toBeNull();
+});
+
+it("the Type select is disabled when editing, and the plate is limited to 20 characters", async () => {
+  fleetApi([OWNED]);
+  const { user } = renderApp("/fleet/vehicles");
+  await screen.findByText("Toupie 1");
+  await user.click(within(row("12345-100-16")).getByRole("button", { name: "Modifier" }));
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getByRole("textbox", { name: "Type" })).toBeDisabled();
+  expect(within(dialog).getByLabelText("Immatriculation")).toHaveAttribute("maxlength", "20");
+});
+
 it("the lessor select only appears when Loué is chosen", async () => {
   fleetApi([]);
   const { user } = renderApp("/fleet/vehicles");

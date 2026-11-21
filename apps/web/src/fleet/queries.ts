@@ -4,6 +4,7 @@ import type { components } from "@oualimp/contracts";
 
 import { api } from "../api/client";
 import { ApiError, errorCode } from "../api/errors";
+import { useAuth } from "../auth/AuthProvider";
 
 export type Vehicle = components["schemas"]["VehicleOut"];
 export type VehicleIn = components["schemas"]["VehicleIn"];
@@ -15,6 +16,13 @@ export type DriverPatch = components["schemas"]["DriverPatch"];
 export type Lessor = components["schemas"]["LessorOut"];
 export type LessorIn = components["schemas"]["LessorIn"];
 export type LessorPatch = components["schemas"]["LessorPatch"];
+
+/** A Manager only manages the fleet of their own Plants (the API answers 403 otherwise); an Admin manages all. */
+export function useCanManage(): (homePlantId: string) => boolean {
+  const { user } = useAuth();
+  return (homePlantId) =>
+    user?.role === "admin" || (user?.role === "manager" && user.plants.some((p) => p.id === homePlantId));
+}
 
 export const FLEET_KEY = ["fleet"] as const;
 const VEHICLES_KEY = [...FLEET_KEY, "vehicles"] as const;

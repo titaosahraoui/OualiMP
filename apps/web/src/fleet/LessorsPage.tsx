@@ -42,12 +42,12 @@ function LessorForm({ lessor, onClose }: { lessor?: Lessor; onClose: () => void 
             </Alert>
           )}
           <TextInput label={t("fleet.lessors.name")} value={name} maxLength={120} onChange={(e) => setName(e.currentTarget.value)} data-autofocus />
-          <TextInput label={t("fleet.phone")} value={phone} maxLength={30} onChange={(e) => setPhone(e.currentTarget.value)} />
+          <TextInput label={t("fleet.phone")} value={phone} maxLength={20} onChange={(e) => setPhone(e.currentTarget.value)} />
           <Group justify="flex-end">
             <Button variant="default" onClick={onClose}>
               {t("common.cancel")}
             </Button>
-            <Button type="submit" loading={save.isPending} disabled={!name.trim()}>
+            <Button type="submit" loading={save.isPending} disabled={name.trim().length < 2}>
               {t("common.save")}
             </Button>
           </Group>

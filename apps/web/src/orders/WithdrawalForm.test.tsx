@@ -209,7 +209,7 @@ describe("WithdrawalForm fleet pickers", () => {
     expect(bodies[0]).toEqual({ quantity_m3: "5", vehicle_id: "v-1", driver_id: "d-1" });
   });
 
-  it("warns before submit when the quantity is above the truck capacity, and shows the 409 after", async () => {
+  it("warns and blocks submit when the quantity is above the truck capacity", async () => {
     const { user, bodies } = await openForm({ ...ORDER, remaining_m3: "20.00" });
     await user.type(await screen.findByLabelText(/Quantité/), "9");
     await user.click(screen.getByRole("textbox", { name: /Camion/ }));
@@ -217,9 +217,8 @@ describe("WithdrawalForm fleet pickers", () => {
     await user.click(screen.getByRole("textbox", { name: /Chauffeur/ }));
     await user.click(await screen.findByRole("option", { name: /Mourad Benali/ }));
     expect(screen.getByText(/dépasse la capacité du camion/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Créer le bon" }));
-    await waitFor(() => expect(bodies).toHaveLength(1));
-    expect(await screen.findByText("La quantité dépasse la capacité du véhicule")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Créer le bon" })).toBeDisabled();
+    expect(bodies).toHaveLength(0);
   });
 
   it("a Collected Order keeps the free-text inputs and sends no ids", async () => {

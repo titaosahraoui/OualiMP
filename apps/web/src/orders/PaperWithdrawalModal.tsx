@@ -6,7 +6,7 @@ import { ApiError, errorMessage } from "../api/errors";
 import { looksLikeGroupedThousands } from "../format";
 import { parseQuantity } from "./parse";
 import type { Order } from "./queries";
-import { useWho, WhoFields } from "./WhoFields";
+import { isOverCapacity, useWho, WhoFields } from "./WhoFields";
 import { useCreatePaperWithdrawal } from "./withdrawalQueries";
 
 // Africa/Algiers is UTC+1 all year (no daylight saving), so the time written on the paper is sent with +01:00.
@@ -41,6 +41,7 @@ export function PaperWithdrawalModal({ order, onClose }: { order: Order; onClose
     parsedQty !== null &&
     !exceedsRemaining &&
     who.valid &&
+    !isOverCapacity(who, parsedQty) &&
     /^\d{4}-\d{2}-\d{2}$/.test(date) &&
     /^\d{2}:\d{2}$/.test(time) &&
     !create.isPending;

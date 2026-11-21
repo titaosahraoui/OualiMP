@@ -3,7 +3,7 @@ import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ApiError, errorMessage } from "../api/errors";
-import { useBackInService, useSetOutOfService, useUpdateVehicle, useVehicles, type Vehicle } from "./queries";
+import { useBackInService, useCanManage, useSetOutOfService, useUpdateVehicle, useVehicles, type Vehicle } from "./queries";
 import { VehicleForm } from "./VehicleForm";
 
 function OutOfServiceModal({ vehicle, onClose }: { vehicle: Vehicle; onClose: () => void }) {
@@ -76,6 +76,7 @@ function VehicleRow({ vehicle, onEdit, onOutOfService, onError }: RowProps) {
   const update = useUpdateVehicle(vehicle.id);
   const back = useBackInService(vehicle.id);
   const busy = update.isPending || back.isPending;
+  const canManage = useCanManage()(vehicle.home_plant_id);
 
   async function run(action: () => Promise<unknown>) {
     onError(null);
@@ -119,6 +120,7 @@ function VehicleRow({ vehicle, onEdit, onOutOfService, onError }: RowProps) {
         </Group>
       </Table.Td>
       <Table.Td>
+        {canManage && (
         <Group gap="xs" justify="flex-end" wrap="nowrap">
           <Button size="xs" variant="subtle" onClick={onEdit}>
             {t("fleet.edit")}
@@ -143,6 +145,7 @@ function VehicleRow({ vehicle, onEdit, onOutOfService, onError }: RowProps) {
             {vehicle.active ? t("fleet.deactivate") : t("fleet.reactivate")}
           </Button>
         </Group>
+        )}
       </Table.Td>
     </Table.Tr>
   );

@@ -130,11 +130,11 @@ A chemical additive (with a name and dosage) added to the concrete of an Order.
 _Avoid_: ADJ, adjuvant (in code)
 
 **Mixer Truck**:
-Company truck that transports concrete; charged per kilometre.
+A truck that transports concrete to the Order's destination, owned or rented (see Vehicle and Ownership); charged per kilometre.
 _Avoid_: Camion malaxeur, toupie
 
 **Pump**:
-Boom pump used to place concrete on site; charged per cubic metre plus a one-time travel charge per Order.
+Boom pump used to place concrete on site, owned or rented (see Vehicle and Ownership); charged per cubic metre plus a one-time travel charge per Order.
 _Avoid_: Pompe girafe
 
 **Vehicle**:

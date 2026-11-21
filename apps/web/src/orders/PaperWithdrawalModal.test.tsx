@@ -182,9 +182,15 @@ describe("PaperWithdrawalModal", () => {
     const user = userEvent.setup();
     renderApp("/orders/o1");
     await user.click(await screen.findByRole("button", { name: "Saisir un BL papier" }));
-    await user.type(await screen.findByLabelText(/Quantité/), "9");
+    await user.type(await screen.findByLabelText(/N° du BL papier/), "BLP-P1-000123");
+    await user.type(screen.getByLabelText(/Quantité/), "9");
     await user.click(screen.getByRole("textbox", { name: /Camion/ }));
     await user.click(await screen.findByRole("option", { name: /Toupie 1/ }));
+    await user.click(screen.getByRole("textbox", { name: /Chauffeur/ }));
+    await user.click(await screen.findByRole("option", { name: /Mourad Benali/ }));
+    await user.type(screen.getByLabelText(/Date de sortie/), "2026-01-05");
+    await user.type(screen.getByLabelText(/Heure de sortie/), "15:30");
     expect(await screen.findByText(/dépasse la capacité du camion/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Enregistrer le BL papier" })).toBeDisabled();
   });
 });

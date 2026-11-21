@@ -43,7 +43,7 @@ function DriverFormBody({ onClose, onSaved, initial }: Omit<Props, "opened">) {
   const [employer, setEmployer] = useState<string>(initial?.lessor_id ?? EMPLOYEE);
   const [chosenPlant, setPlantId] = useState<string | null>(initial?.home_plant_id ?? null);
   const plantId = chosenPlant ?? (plants.length === 1 ? plants[0].id : null);
-  const valid = fullName.trim() !== "" && plantId !== null;
+  const valid = fullName.trim().length >= 2 && plantId !== null;
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -77,8 +77,8 @@ function DriverFormBody({ onClose, onSaved, initial }: Omit<Props, "opened">) {
             {error}
           </Alert>
         )}
-        <TextInput label={t("fleet.drivers.fullName")} value={fullName} maxLength={120} onChange={(e) => setFullName(e.currentTarget.value)} data-autofocus />
-        <TextInput label={t("fleet.phone")} value={phone} maxLength={30} onChange={(e) => setPhone(e.currentTarget.value)} />
+        <TextInput label={t("fleet.drivers.fullName")} value={fullName} maxLength={80} onChange={(e) => setFullName(e.currentTarget.value)} data-autofocus />
+        <TextInput label={t("fleet.phone")} value={phone} maxLength={20} onChange={(e) => setPhone(e.currentTarget.value)} />
         <Select
           label={t("fleet.drivers.employer")}
           allowDeselect={false}

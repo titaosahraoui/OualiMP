@@ -61,6 +61,14 @@ it("shows Salarié for employees and the Lessor name for hired drivers", async (
   expect(within(row("Said Amrani")).getByText("Transports Amine")).toBeInTheDocument();
 });
 
+it("hides the actions on drivers of other Plants for a Manager", async () => {
+  driversApi([EMPLOYEE, { ...HIRED, home_plant_id: "other-plant", home_plant_code: "P2" }]);
+  renderApp("/fleet/drivers");
+  await screen.findByText("Karim Benali");
+  expect(within(row("Karim Benali")).getByRole("button", { name: "Modifier" })).toBeInTheDocument();
+  expect(within(row("Said Amrani")).queryByRole("button")).toBeNull();
+});
+
 it("creates an employee driver", async () => {
   const { posts } = driversApi([]);
   const { user } = renderApp("/fleet/drivers");

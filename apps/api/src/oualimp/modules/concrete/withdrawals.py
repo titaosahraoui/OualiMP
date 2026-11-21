@@ -89,7 +89,7 @@ def resolve_fleet(
         raise ConcreteError("driver_required")
     vehicle = pick_truck(db, vehicle_id, quantity_m3, paper=paper)
     chosen = pick_driver(db, driver_id, paper=paper)
-    return vehicle.id, chosen.id, vehicle.plate, chosen.full_name
+    return vehicle.id, chosen.id, vehicle.plate.upper(), chosen.full_name
 
 
 def create_withdrawal(

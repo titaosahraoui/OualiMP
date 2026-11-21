@@ -88,6 +88,8 @@ A was picked as the default because it is the base B needs anyway, and C's data 
   - Every table shows Ownership; totals split owned / rented.
 - **Estimated km** = 2 × Order `km` per exited Delivered Withdrawal (round trip). Labelled "estimated" on screen; real km needs odometer readings (§9).
 - Only Exited Withdrawals count; cancelled ones never do.
+- **Attribution:** figures use each Vehicle's *current* Lessor and Ownership and each Order's *current* Pump, not the values at load time. Lessors are listed only when they have activity in the period.
+- The Order creation form has no Pump picker: the Pump is set on the Order page, also while the Order awaits confirmation.
 
 ## 6. Data model
 

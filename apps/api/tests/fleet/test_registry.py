@@ -57,6 +57,14 @@ def test_plate_is_shown_as_typed(db, manager_client):
     assert r.json()["plate"] == "12345 116 16"
 
 
+def test_patch_kind_refused(db, manager_client):
+    v = manager_client.post("/api/fleet/vehicles", json=truck(db)).json()
+    r = manager_client.patch(f"/api/fleet/vehicles/{v['id']}", json={"kind": "pump", "capacity_m3": None})
+    assert (r.status_code, r.json()) == (422, {"detail": "kind_not_changeable"})
+    r = manager_client.patch(f"/api/fleet/vehicles/{v['id']}", json={"kind": "mixer_truck", "label": "Nouveau"})
+    assert r.status_code == 200 and r.json()["label"] == "Nouveau"
+
+
 def test_patch_plate_collision(db, manager_client):
     manager_client.post("/api/fleet/vehicles", json=truck(db, plate="111-1"))
     v = manager_client.post("/api/fleet/vehicles", json=truck(db, plate="222-2", label="B")).json()

@@ -6,7 +6,7 @@ import { ApiError, errorMessage } from "../api/errors";
 import { looksLikeGroupedThousands } from "../format";
 import { parseQuantity } from "./parse";
 import type { Order } from "./queries";
-import { useWho, WhoFields } from "./WhoFields";
+import { isOverCapacity, useWho, WhoFields } from "./WhoFields";
 import { useCreateWithdrawal, type Withdrawal } from "./withdrawalQueries";
 
 export function WithdrawalForm({
@@ -39,7 +39,7 @@ export function WithdrawalForm({
     }
   }
 
-  const canSubmit = parsedQty !== null && !exceedsRemaining && who.valid && !create.isPending;
+  const canSubmit = parsedQty !== null && !exceedsRemaining && who.valid && !isOverCapacity(who, parsedQty) && !create.isPending;
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();

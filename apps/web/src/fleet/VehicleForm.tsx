@@ -51,11 +51,11 @@ function VehicleFormBody({ onClose, onSaved, initial, defaultKind }: Omit<Props,
   const mixer = kind === "mixer_truck";
   const capacityValue = capacity.trim().replace(",", ".");
   const valid =
-    plate.trim() !== "" &&
+    plate.trim().length >= 2 &&
     label.trim() !== "" &&
     plantId !== null &&
     (!rented || lessorId !== null) &&
-    (!mixer || (capacityValue !== "" && Number(capacityValue) > 0));
+    (!mixer || (/^\d+(\.\d{1,2})?$/.test(capacityValue) && Number(capacityValue) > 0));
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -95,7 +95,7 @@ function VehicleFormBody({ onClose, onSaved, initial, defaultKind }: Omit<Props,
         <Select
           label={t("fleet.vehicles.kind")}
           allowDeselect={false}
-          disabled={defaultKind !== undefined && !initial}
+          disabled={initial !== undefined || defaultKind !== undefined}
           value={kind}
           data={[
             { value: "mixer_truck", label: t("fleet.vehicles.mixer_truck") },
@@ -122,8 +122,8 @@ function VehicleFormBody({ onClose, onSaved, initial, defaultKind }: Omit<Props,
             nothingFoundMessage={t("fleet.lessors.empty")}
           />
         )}
-        <TextInput label={t("fleet.vehicles.plate")} value={plate} maxLength={30} onChange={(e) => setPlate(e.currentTarget.value)} data-autofocus />
-        <TextInput label={t("fleet.vehicles.label")} value={label} maxLength={120} onChange={(e) => setLabel(e.currentTarget.value)} />
+        <TextInput label={t("fleet.vehicles.plate")} value={plate} maxLength={20} onChange={(e) => setPlate(e.currentTarget.value)} data-autofocus />
+        <TextInput label={t("fleet.vehicles.label")} value={label} maxLength={40} onChange={(e) => setLabel(e.currentTarget.value)} />
         {mixer && (
           <TextInput
             label={t("fleet.vehicles.capacity")}

@@ -39,6 +39,14 @@ def test_delivered_withdrawal_snapshots_plate_and_name(agent_client, cashier_cli
     assert (note["truck"], note["driver"]) == (v.plate, d.full_name)
 
 
+def test_delivered_snapshot_uppercases_plate(agent_client, cashier_client, db, customer, freezer):
+    o = delivered(agent_client, cashier_client, db, customer, freezer)
+    v, d = fleet_pair(db, plant(db), plate="ab 123 cd")
+    r = post(agent_client, o, **ids(v, d))
+    assert r.status_code == 201, r.text
+    assert r.json()["truck"] == "AB 123 CD"
+
+
 def test_delivered_requires_vehicle(agent_client, cashier_client, db, customer, freezer):
     o = delivered(agent_client, cashier_client, db, customer, freezer)
     _, d = fleet_pair(db, plant(db))

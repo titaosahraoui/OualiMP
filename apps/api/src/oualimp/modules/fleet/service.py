@@ -188,7 +188,9 @@ def update_vehicle(db: Session, vehicle_id: uuid.UUID, data: VehiclePatch, actor
     vehicle = get_vehicle(db, vehicle_id)
     given = data.model_fields_set
     ensure_plant_access(actor, vehicle.home_plant_id)
-    kind = data.kind if data.kind is not None else vehicle.kind
+    if data.kind is not None and data.kind != vehicle.kind:
+        raise FleetError("kind_not_changeable")
+    kind = vehicle.kind
     ownership = data.ownership if data.ownership is not None else vehicle.ownership
     lessor_id = data.lessor_id if "lessor_id" in given else vehicle.lessor_id
     capacity = data.capacity_m3 if "capacity_m3" in given else vehicle.capacity_m3
