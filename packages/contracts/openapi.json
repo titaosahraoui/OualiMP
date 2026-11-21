@@ -2283,6 +2283,18 @@
             "title": "Product Id",
             "type": "string"
           },
+          "pump_vehicle_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pump Vehicle Id"
+          },
           "quantity_m3": {
             "anyOf": [
               {
@@ -2554,6 +2566,17 @@
           "product": {
             "$ref": "#/components/schemas/OrderProductOut"
           },
+          "pump_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pump Label"
+          },
           "pump_travel_ht": {
             "anyOf": [
               {
@@ -2564,6 +2587,18 @@
               }
             ],
             "title": "Pump Travel Ht"
+          },
+          "pump_vehicle_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pump Vehicle Id"
           },
           "quantity_m3": {
             "title": "Quantity M3",
@@ -2653,6 +2688,8 @@
           "product",
           "admixture",
           "with_pump",
+          "pump_vehicle_id",
+          "pump_label",
           "collected",
           "quantity_m3",
           "withdrawn_m3",
@@ -2762,6 +2799,27 @@
           "name"
         ],
         "title": "OrderProductOut",
+        "type": "object"
+      },
+      "OrderPumpIn": {
+        "properties": {
+          "pump_vehicle_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pump Vehicle Id"
+          }
+        },
+        "required": [
+          "pump_vehicle_id"
+        ],
+        "title": "OrderPumpIn",
         "type": "object"
       },
       "OrderStatus": {
@@ -7897,6 +7955,62 @@
         "summary": "Payment Preview",
         "tags": [
           "cashdesk"
+        ]
+      }
+    },
+    "/api/orders/{order_id}/pump": {
+      "put": {
+        "operationId": "set_pump_api_orders__order_id__pump_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderPumpIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Set Pump",
+        "tags": [
+          "concrete",
+          "concrete"
         ]
       }
     },

@@ -20,6 +20,7 @@ from oualimp.modules.concrete.errors import ConcreteError
 from oualimp.modules.concrete.models import Order, OrderKind, OrderStatus
 from oualimp.modules.concrete.schemas import OrderIn
 from oualimp.modules.customers import Customer, get_customer
+from oualimp.modules.fleet import pick_pump
 from oualimp.modules.identity import (
     CurrentUser,
     Plant,
@@ -121,6 +122,10 @@ def create_order(db: Session, data: OrderIn, actor: CurrentUser) -> Order:
     elif data.internal_recipient is None:
         raise ConcreteError("internal_recipient_required")
     km = _km(data)
+    if data.pump_vehicle_id is not None:
+        if not data.with_pump:
+            raise ConcreteError("pump_not_allowed")
+        pick_pump(db, data.pump_vehicle_id)  # fleet rows are read without locks
 
     order = Order(
         plant_id=plant.id,
@@ -130,6 +135,7 @@ def create_order(db: Session, data: OrderIn, actor: CurrentUser) -> Order:
         product_id=data.product_id,
         admixture_id=data.admixture_id,
         with_pump=data.with_pump,
+        pump_vehicle_id=data.pump_vehicle_id,
         collected=data.collected,
         quantity_m3=data.quantity_m3,
         discount_pct=Decimal(0),
@@ -225,7 +231,9 @@ def list_orders(
         stmt = stmt.where(Order.customer_id == customer_id)
     if q is not None and q.strip():
         stmt = stmt.where(Order.number.startswith(q.strip().upper(), autoescape=True))
-    order = (Order.created_at.asc(), Order.number.asc()) if oldest_first else (Order.created_at.desc(), Order.number.desc())
+    order = (
+        (Order.created_at.asc(), Order.number.asc()) if oldest_first else (Order.created_at.desc(), Order.number.desc())
+    )
     return list(db.scalars(stmt.order_by(*order).limit(limit)))
 
 
@@ -350,6 +358,23 @@ def change_discount(db: Session, order_id: uuid.UUID, *, discount_pct: Decimal, 
             "total_ttc": to_str(order.total_ttc),
         },
     )
+    return order
+
+
+def set_order_pump(db: Session, order_id: uuid.UUID, pump_vehicle_id: uuid.UUID | None, actor: CurrentUser) -> Order:
+    """Record (or clear, with None) the Pump sent on a live Order that uses one. Never touches a price."""
+    order = lock_order(db, order_id, actor)
+    if not order.with_pump or order.status not in (
+        OrderStatus.AWAITING_CONFIRMATION,
+        OrderStatus.OPEN,
+        OrderStatus.IN_PROGRESS,
+    ):
+        raise ConcreteError("pump_not_allowed")
+    if pump_vehicle_id is not None:
+        pick_pump(db, pump_vehicle_id)
+    order.pump_vehicle_id = pump_vehicle_id
+    db.flush()
+    db.refresh(order)  # reload the joined Pump
     return order
 
 

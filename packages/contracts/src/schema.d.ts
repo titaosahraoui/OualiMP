@@ -942,6 +942,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orders/{order_id}/pump": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Pump */
+        put: operations["set_pump_api_orders__order_id__pump_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/orders/{order_id}/reduce": {
         parameters: {
             query?: never;
@@ -1860,6 +1877,8 @@ export interface components {
              * Format: uuid
              */
             product_id: string;
+            /** Pump Vehicle Id */
+            pump_vehicle_id?: string | null;
             /** Quantity M3 */
             quantity_m3: number | string;
             /** With Pump */
@@ -1948,8 +1967,12 @@ export interface components {
             plant: components["schemas"]["OrderPlantOut"];
             prices: components["schemas"]["OrderPricesOut"] | null;
             product: components["schemas"]["OrderProductOut"];
+            /** Pump Label */
+            pump_label: string | null;
             /** Pump Travel Ht */
             pump_travel_ht: string | null;
+            /** Pump Vehicle Id */
+            pump_vehicle_id: string | null;
             /** Quantity M3 */
             quantity_m3: string;
             /** Remaining M3 */
@@ -2009,6 +2032,11 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+        };
+        /** OrderPumpIn */
+        OrderPumpIn: {
+            /** Pump Vehicle Id */
+            pump_vehicle_id: string | null;
         };
         /**
          * OrderStatus
@@ -5448,6 +5476,60 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    set_pump_api_orders__order_id__pump_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderPumpIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

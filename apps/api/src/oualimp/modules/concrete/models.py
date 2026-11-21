@@ -18,6 +18,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from oualimp.db import Base, UUIDPk
 from oualimp.modules.customers import Customer
+from oualimp.modules.fleet import Vehicle
 from oualimp.modules.identity import Plant
 from oualimp.modules.pricing import Admixture, Product
 
@@ -69,6 +70,7 @@ class Order(UUIDPk, Base):
         ),
         Index("ix_concrete_order_plant_status_created", "plant_id", "status", "created_at"),
         Index("ix_concrete_order_customer", "customer_id"),
+        Index("ix_concrete_order_pump_vehicle_id", "pump_vehicle_id"),
     )
 
     number: Mapped[str] = mapped_column(String(24), unique=True)
@@ -81,6 +83,7 @@ class Order(UUIDPk, Base):
     product_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("product.id"))
     admixture_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("admixture.id"))
     with_pump: Mapped[bool]
+    pump_vehicle_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("vehicle.id"))
     collected: Mapped[bool]
     quantity_m3: Mapped[Decimal] = mapped_column(Numeric(8, 2))
     # Copy of the Price List in force when the Order was taken (null for Internal Orders).
@@ -113,6 +116,7 @@ class Order(UUIDPk, Base):
     customer: Mapped[Customer | None] = relationship(lazy="joined")
     product: Mapped[Product] = relationship(lazy="joined")
     admixture: Mapped[Admixture | None] = relationship(lazy="joined")
+    pump: Mapped[Vehicle | None] = relationship(lazy="joined")
 
 
 class Withdrawal(UUIDPk, Base):
@@ -123,6 +127,8 @@ class Withdrawal(UUIDPk, Base):
         CheckConstraint("quantity_m3 > 0", name="withdrawal_quantity_positive"),
         Index("ix_withdrawal_order_id", "order_id"),
         Index("ix_withdrawal_plant_exited", "plant_id", "exited_at"),
+        Index("ix_withdrawal_vehicle_id", "vehicle_id"),
+        Index("ix_withdrawal_driver_id", "driver_id"),
     )
 
     number: Mapped[str] = mapped_column(String(28), unique=True)

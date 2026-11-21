@@ -45,6 +45,7 @@ STATUS = {
     "vehicle_not_found": 404,
     "driver_not_found": 404,
     "vehicle_not_pickable": 409,
+    "pump_not_allowed": 409,
     "driver_inactive": 409,
     "load_over_capacity": 409,
 }
