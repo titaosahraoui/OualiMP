@@ -1,4 +1,38 @@
-class ConcreteError(Exception):
-    def __init__(self, code: str) -> None:
-        super().__init__(code)
-        self.code = code
+from oualimp.errors import DomainError
+
+
+class ConcreteError(DomainError):
+    STATUS = {
+        "order_not_found": 404,
+        "discount_above_ceiling": 403,
+        "order_not_cancellable": 409,
+        "order_not_awaiting_confirmation": 409,
+        "order_not_withdrawable": 409,
+        "quantity_exceeds_remaining": 409,
+        "withdrawal_not_found": 404,
+        "already_exited": 409,
+        "already_cancelled": 409,
+        "withdrawal_cancelled": 409,
+        "withdrawal_not_exited": 409,
+        "withdrawals_pending": 409,
+        "quantity_returned_too_large": 422,
+        "quantity_below_withdrawn": 422,
+        "quantity_not_reduced": 422,
+        "adjustment_empty": 422,
+        "credit_too_large": 422,
+        "order_not_changeable": 409,
+        "increase_pending": 409,
+        "increase_not_found": 404,
+        "increase_not_pending": 409,
+        "not_internal": 422,
+        "not_sale": 422,
+        "total_too_large": 422,
+        "paper_number_invalid": 422,
+        "paper_number_taken": 409,
+        "exited_at_in_future": 422,
+        "exited_at_too_old": 422,
+        "exited_at_before_order": 422,
+        "quantity_too_large": 422,
+        "reprice_increased_total": 409,
+        "pump_not_allowed": 409,
+    }

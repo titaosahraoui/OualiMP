@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from oualimp.config import Settings, get_settings
 from oualimp.db import get_db
+from oualimp.errors import DomainError
 from oualimp.logs import RequestContextMiddleware, configure_logging
 
 from oualimp.modules.accounts import router as accounts_router
@@ -35,6 +36,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.exception_handler(RequestValidationError)
     async def invalid_request(_: Request, __: RequestValidationError) -> JSONResponse:
         return JSONResponse({"detail": "invalid_request"}, status_code=422)
+
+    @app.exception_handler(DomainError)
+    async def domain_error(_: Request, e: DomainError) -> JSONResponse:
+        return JSONResponse({"detail": e.code}, status_code=e.status)
 
     api = APIRouter(prefix="/api")
 

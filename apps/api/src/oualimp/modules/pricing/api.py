@@ -24,19 +24,9 @@ from oualimp.modules.pricing.schemas import (
 
 router = APIRouter(tags=["pricing"])
 
-STATUS = {
-    "product_not_found": 404,
-    "admixture_not_found": 404,
-    "product_code_taken": 409,
-    "admixture_name_taken": 409,
-}
 
 DESK = Depends(require_roles(Role.COMMERCIAL_AGENT, Role.CASHIER, Role.MANAGER))
 ADMIN = Depends(require_roles())  # Admin always passes
-
-
-def http_error(e: PricingError) -> HTTPException:
-    return HTTPException(STATUS.get(e.code, 422), e.code)
 
 
 @router.get("/products")
@@ -48,10 +38,7 @@ def list_products(
 
 @router.post("/products", status_code=201, responses={409: {}, 422: {}})
 def create_product(body: ProductIn, db: Session = Depends(get_db), me: CurrentUser = ADMIN) -> ProductOut:
-    try:
-        product = catalogue.create_product(db, body, me)
-    except PricingError as e:
-        raise http_error(e) from None
+    product = catalogue.create_product(db, body, me)
     db.commit()
     return ProductOut.model_validate(product)
 
@@ -60,10 +47,7 @@ def create_product(body: ProductIn, db: Session = Depends(get_db), me: CurrentUs
 def update_product(
     product_id: uuid.UUID, body: ProductPatch, db: Session = Depends(get_db), me: CurrentUser = ADMIN
 ) -> ProductOut:
-    try:
-        product = catalogue.update_product(db, product_id, body, me)
-    except PricingError as e:
-        raise http_error(e) from None
+    product = catalogue.update_product(db, product_id, body, me)
     db.commit()
     return ProductOut.model_validate(product)
 
@@ -77,10 +61,7 @@ def list_admixtures(
 
 @router.post("/admixtures", status_code=201, responses={409: {}, 422: {}})
 def create_admixture(body: AdmixtureIn, db: Session = Depends(get_db), me: CurrentUser = ADMIN) -> AdmixtureOut:
-    try:
-        admixture = catalogue.create_admixture(db, body, me)
-    except PricingError as e:
-        raise http_error(e) from None
+    admixture = catalogue.create_admixture(db, body, me)
     db.commit()
     return AdmixtureOut.model_validate(admixture)
 
@@ -89,10 +70,7 @@ def create_admixture(body: AdmixtureIn, db: Session = Depends(get_db), me: Curre
 def update_admixture(
     admixture_id: uuid.UUID, body: AdmixturePatch, db: Session = Depends(get_db), me: CurrentUser = ADMIN
 ) -> AdmixtureOut:
-    try:
-        admixture = catalogue.update_admixture(db, admixture_id, body, me)
-    except PricingError as e:
-        raise http_error(e) from None
+    admixture = catalogue.update_admixture(db, admixture_id, body, me)
     db.commit()
     return AdmixtureOut.model_validate(admixture)
 
@@ -140,22 +118,19 @@ def create_price_list(
     get_plant(db, plant_id)
     products = {p.product_id: p.amount for p in body.products}
     admixtures = {a.admixture_id: a.amount for a in body.admixtures}
-    try:
-        if len(products) != len(body.products) or len(admixtures) != len(body.admixtures):
-            raise PricingError("duplicate_price")
-        price_list = price_lists.create_price_list(
-            db,
-            plant_id,
-            valid_from=body.valid_from,
-            transport_km=body.transport_km,
-            pump_m3=body.pump_m3,
-            pump_km=body.pump_km,
-            products=products,
-            admixtures=admixtures,
-            actor=me,
-        )
-    except PricingError as e:
-        raise http_error(e) from None
+    if len(products) != len(body.products) or len(admixtures) != len(body.admixtures):
+        raise PricingError("duplicate_price")
+    price_list = price_lists.create_price_list(
+        db,
+        plant_id,
+        valid_from=body.valid_from,
+        transport_km=body.transport_km,
+        pump_m3=body.pump_m3,
+        pump_km=body.pump_km,
+        products=products,
+        admixtures=admixtures,
+        actor=me,
+    )
     out = price_list_out(db, price_list, active_only=False)
     db.commit()
     return out

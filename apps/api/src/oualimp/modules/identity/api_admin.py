@@ -21,21 +21,8 @@ from oualimp.modules.identity.schemas import (
     UserOut,
     UserUpdateIn,
 )
-from oualimp.modules.identity.service import IdentityError
 
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(require_roles(Role.ADMIN))])
-
-STATUS = {
-    "plant_not_found": 404,
-    "user_not_found": 404,
-    "plant_code_taken": 409,
-    "username_taken": 409,
-    "last_admin": 409,
-}
-
-
-def http_error(e: IdentityError) -> HTTPException:
-    return HTTPException(STATUS.get(e.code, 422), e.code)
 
 
 def plant_out(p: Plant) -> PlantAdminOut:
@@ -51,10 +38,7 @@ def list_plants(db: Session = Depends(get_db)) -> list[PlantAdminOut]:
 def create_plant(
     body: PlantCreateIn, db: Session = Depends(get_db), me: CurrentUser = Depends(get_current_user)
 ) -> PlantAdminOut:
-    try:
-        plant = plants.create_plant(db, code=body.code, name=body.name, actor=me)
-    except IdentityError as e:
-        raise http_error(e) from None
+    plant = plants.create_plant(db, code=body.code, name=body.name, actor=me)
     db.commit()
     return plant_out(plant)
 
@@ -68,10 +52,7 @@ def update_plant(
 ) -> PlantAdminOut:
     if body.code is not None:
         raise HTTPException(422, "plant_code_immutable")
-    try:
-        plant = plants.update_plant(db, plant_id, name=body.name, active=body.active, actor=me)
-    except IdentityError as e:
-        raise http_error(e) from None
+    plant = plants.update_plant(db, plant_id, name=body.name, active=body.active, actor=me)
     db.commit()
     return plant_out(plant)
 
@@ -96,18 +77,15 @@ def list_users(db: Session = Depends(get_db)) -> list[UserOut]:
 def create_user(
     body: UserCreateIn, db: Session = Depends(get_db), me: CurrentUser = Depends(get_current_user)
 ) -> UserOut:
-    try:
-        user = users.create_user(
-            db,
-            username=body.username,
-            full_name=body.full_name,
-            password=body.password,
-            role=body.role,
-            plant_ids=body.plant_ids,
-            actor=me,
-        )
-    except IdentityError as e:
-        raise http_error(e) from None
+    user = users.create_user(
+        db,
+        username=body.username,
+        full_name=body.full_name,
+        password=body.password,
+        role=body.role,
+        plant_ids=body.plant_ids,
+        actor=me,
+    )
     db.commit()
     return user_out(user)
 
@@ -119,12 +97,9 @@ def update_user(
     db: Session = Depends(get_db),
     me: CurrentUser = Depends(get_current_user),
 ) -> UserOut:
-    try:
-        user = users.update_user(
-            db, user_id, full_name=body.full_name, role=body.role, plant_ids=body.plant_ids, active=body.active, actor=me
-        )
-    except IdentityError as e:
-        raise http_error(e) from None
+    user = users.update_user(
+        db, user_id, full_name=body.full_name, role=body.role, plant_ids=body.plant_ids, active=body.active, actor=me
+    )
     db.commit()
     return user_out(user)
 
@@ -136,10 +111,7 @@ def reset_password(
     db: Session = Depends(get_db),
     me: CurrentUser = Depends(get_current_user),
 ) -> None:
-    try:
-        users.reset_password(db, user_id, body.password, actor=me)
-    except IdentityError as e:
-        raise http_error(e) from None
+    users.reset_password(db, user_id, body.password, actor=me)
     db.commit()
 
 
@@ -156,11 +128,8 @@ def list_role_ceilings(db: Session = Depends(get_db)) -> list[RoleCeilingOut]:
 def update_role_ceiling(
     role: Role, body: RoleCeilingIn, db: Session = Depends(get_db), me: CurrentUser = Depends(get_current_user)
 ) -> RoleCeilingOut:
-    try:
-        ceiling = ceilings.update_ceiling(
-            db, role, credit_limit_max=body.credit_limit_max, discount_max_pct=body.discount_max_pct, actor=me
-        )
-    except IdentityError as e:
-        raise http_error(e) from None
+    ceiling = ceilings.update_ceiling(
+        db, role, credit_limit_max=body.credit_limit_max, discount_max_pct=body.discount_max_pct, actor=me
+    )
     db.commit()
     return ceiling_out(ceiling)

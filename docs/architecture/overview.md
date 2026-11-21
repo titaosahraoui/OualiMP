@@ -82,7 +82,7 @@ Each module lives in `apps/api/src/oualimp/modules/<name>/`. **Rule:** a module 
 | `cashdesk` | Deposits, Receipts, Payment Confirmation, Overrides, Cash Closing | — |
 | `pricing` | Price Lists per Plant, Unit Price calculation, discount ceilings | concrete |
 | `concrete` | Orders, Internal Orders, Withdrawals, Delivery Notes, Adjustments | gate, cashdesk |
-| `gate` | Exit scan → Withdrawal *Exited* | — |
+| `gate` | Exit scan API; the Gate Exit transition itself (`record_gate_exit`) lives in `concrete` | — |
 | `dashboard` | Read-only aggregates for the Admin dashboard (`GET /api/dashboard`) and the fleet figures (`GET /api/dashboard/fleet`, Manager + Admin) | — |
 | `fleet` | Lessors, Vehicles, Drivers, Out of Service | concrete, dashboard |
 
@@ -184,10 +184,10 @@ Agent: create Order ──▶ Cashier: Deposit? + Payment Confirmation ──▶
 
 ## 7. Cross-cutting
 
-- **Lock order** (to avoid deadlocks, always acquired in this order): Cashier (`lock_cashier`) → Order row (`lock_order`) → Withdrawal row → Customer account (`lock_account`) → document number counter (`next_number`) → audit. Never lock an Order after an account.
+- **Lock order** (to avoid deadlocks, always acquired in this order): Cashier (`lock_cashier`) → Order row (concrete's `lock_order`, reached from other modules only through concrete operations such as the pending charge `open_charge`) → Withdrawal row → Customer account (`lock_account`) → document number counter (`next_number`) → audit. Never lock an Order after an account.
 - **Audit:** Overrides, Credit Limit changes, discounts beyond ceiling, Adjustments, cancellations, user/role changes, Vehicle put out of service / back in service, Vehicle / Driver / Lessor deactivation.
 - **Fleet rows are read without locks:** a Withdrawal reads its Vehicle and Driver (active, Out of Service, capacity) without locking them, so a truck put Out of Service at the same moment may still be picked once.
-- **Errors:** API returns `{"detail": "<snake_case_code>"}`; French text lives only in the web i18n files.
+- **Errors:** API returns `{"detail": "<snake_case_code>"}`; French text lives only in the web i18n files. Services raise their module's error class, a subclass of `oualimp.errors.DomainError` that declares the HTTP status of its own codes (`STATUS`; undeclared codes answer 422). One handler registered in `main.create_app` turns any domain error into the response: routes do not catch domain errors, and an error surfaced through another module's endpoint keeps its code and status.
 - **Logging:** standard-library `logging`, one JSON object per line on stdout (`oualimp/logs.py`; level `OUALIMP_LOG_LEVEL`, default `INFO`). Every request gets an ID — the incoming `X-Request-ID` if it is short and safe, otherwise a new one — echoed in the response and attached to every line logged while it runs. One `request` line per request (method, path, status, duration; successful `/api/health*` checks are not logged); an unhandled error logs `unhandled_error` with its traceback and answers 500 `internal_error`. Bodies, query strings, headers and cookies are never logged, so passwords and session cookies stay out of the logs.
 - **Time:** stored UTC (`timestamptz`), displayed in `Africa/Algiers`. Money: `numeric(14,2)` DZD.
 - **Database roles:** migrations run as the schema owner (`oualimp`), in the one-shot `migrate` service, the only container besides `db` given the owner password; the application connects as the non-owner role `oualimp_app`, which cannot alter tables, disable triggers or truncate, and has no UPDATE/DELETE on append-only tables ([ADR 0003](../adr/0003-audit-trail-tamper-evidence.md)).

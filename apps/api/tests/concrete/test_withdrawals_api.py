@@ -18,9 +18,8 @@ from oualimp.modules.concrete import (
     Order,
     WithdrawalStatus,
     create_withdrawal,
-    get_withdrawal,
-    mark_exited,
 )
+from conftest import client_as
 from oualimp.modules.customers import Customer, CustomerKind
 from oualimp.modules.identity import CurrentUser, Plant, Role
 from oualimp.modules.pricing import Product
@@ -86,11 +85,8 @@ def test_cancel_after_exit_refused(agent_client, cashier_client, db, customer):
         f"/api/orders/{o['id']}/withdrawals",
         json={"quantity_m3": "1.00", "truck": "12345-120-16", "driver": "Karim"},
     ).json()
-    # Mark exited via service
-    actor = CurrentUser(id=uuid.uuid4(), username="admin", full_name="Admin", role=Role.ADMIN, plant_ids=frozenset())
-    withdr = get_withdrawal(db, uuid.UUID(w["id"]), actor)
-    mark_exited(db, withdr, actor)
-    db.flush()
+    guard = client_as(db, Role.GATE_GUARD)
+    assert guard.post("/api/gate/exits", json={"number": w["number"]}).status_code == 200
     r = agent_client.post(f"/api/withdrawals/{w['id']}/cancel", json={"reason": "Retour"})
     assert (r.status_code, r.json()) == (409, {"detail": "already_exited"})
 

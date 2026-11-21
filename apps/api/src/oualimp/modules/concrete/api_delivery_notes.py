@@ -7,8 +7,7 @@ from sqlalchemy.orm import Session
 
 from oualimp.db import get_db
 from oualimp.modules.concrete import withdrawals as withdrawal_service
-from oualimp.modules.concrete.api_common import NOTE_VIEWERS, http_error
-from oualimp.modules.concrete.errors import ConcreteError
+from oualimp.modules.concrete.api_common import NOTE_VIEWERS
 from oualimp.modules.concrete.models import Withdrawal
 from oualimp.modules.concrete.schemas import (
     DeliveryNoteAdmixtureOut,
@@ -65,8 +64,5 @@ def get_delivery_note(
     db: Session = Depends(get_db),
     me: CurrentUser = NOTE_VIEWERS,
 ) -> DeliveryNoteOut:
-    try:
-        w = withdrawal_service.get_withdrawal(db, id, me)
-    except ConcreteError as e:
-        raise http_error(e) from None
+    w = withdrawal_service.get_withdrawal(db, id, me)
     return delivery_note_out(w, request.app.state.settings.company_name)

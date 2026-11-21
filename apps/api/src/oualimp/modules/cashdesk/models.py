@@ -78,7 +78,8 @@ class Override(UUIDPk, Base):
     """A Manager's (or Admin's) one-off approval letting one Order's Payment Confirmation exceed the
     Customer's Credit Limit. The next confirmation of that Order consumes it (`used_at`), needed or not.
 
-    No foreign key to `concrete_order`: cashdesk never reads concrete's tables; the id comes from `lock_order`."""
+    No foreign key to `concrete_order`: cashdesk never reads concrete's tables; the id comes from concrete's
+    pending charge (`current_charge`)."""
 
     __tablename__ = "override"
     __table_args__ = (
