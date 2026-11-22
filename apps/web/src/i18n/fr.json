@@ -541,7 +541,17 @@
       "admixture": "Adjuvant {{name}}",
       "price_list": "Tarif",
       "order": "Commande {{number}}",
-      "override": "Dérogation"
+      "override": "Dérogation",
+      "withdrawal": "Bon {{number}}",
+      "withdrawalAny": "Bon",
+      "adjustment": "Régularisation du bon {{number}}",
+      "adjustmentAny": "Régularisation",
+      "vehicle": "Véhicule {{plate}}",
+      "vehicleAny": "Véhicule",
+      "driver": "Chauffeur {{name}}",
+      "driverAny": "Chauffeur",
+      "lessor": "Loueur {{name}}",
+      "lessorAny": "Loueur"
     },
     "action": {
       "plant.created": "Site créé",
@@ -565,7 +575,20 @@
       "order.cancelled": "Commande annulée",
       "order.internal_approved": "Commande interne approuvée",
       "override.granted": "Dérogation accordée",
-      "override.used": "Dérogation utilisée"
+      "override.used": "Dérogation utilisée",
+      "adjustment.created": "Régularisation enregistrée",
+      "customer.imported": "Client importé",
+      "customers.imported": "Import de clients",
+      "driver.deactivated": "Chauffeur désactivé",
+      "lessor.deactivated": "Loueur désactivé",
+      "order.closed_early": "Commande clôturée avant terme",
+      "order.quantity_reduced": "Quantité réduite",
+      "override.voided": "Dérogation annulée",
+      "vehicle.back_in_service": "Véhicule remis en service",
+      "vehicle.deactivated": "Véhicule désactivé",
+      "vehicle.out_of_service": "Véhicule mis hors service",
+      "withdrawal.cancelled": "Bon annulé",
+      "withdrawal.paper_entered": "Bon papier saisi"
     },
     "field": {
       "name": "Nom",

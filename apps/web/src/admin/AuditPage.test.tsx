@@ -204,3 +204,42 @@ it("shows an empty state", async () => {
   renderApp("/admin/audit");
   expect(await screen.findByText("Aucun événement enregistré")).toBeInTheDocument();
 });
+
+it("names withdrawals, adjustments, vehicles, drivers and lessors in French", async () => {
+  auditApi([
+    {
+      items: [
+        event(9, { action: "withdrawal.paper_entered", entity_type: "withdrawal", data: { number: "BLP-ORN-000001", order_number: "CMD-P1-2026-000001" } }),
+        event(8, { action: "adjustment.created", entity_type: "adjustment", data: { order_number: "CMD-P1-2026-000001", withdrawal_number: "BL-P1-2026-000004" } }),
+        event(7, { action: "vehicle.out_of_service", entity_type: "vehicle", data: { plate: "10236-317-09", label: "Toupie 3", reason: "Panne" } }),
+        event(6, { action: "vehicle.back_in_service", entity_type: "vehicle", data: {} }),
+        event(5, { action: "driver.deactivated", entity_type: "driver", data: { full_name: "Karim B" } }),
+        event(4, { action: "lessor.deactivated", entity_type: "lessor", data: { name: "Transports Amine" } }),
+      ],
+      next_before: null,
+    },
+  ]);
+  renderApp("/admin/audit");
+  const table = await screen.findByRole("table");
+  for (const text of [
+    "Bon papier saisi",
+    "Bon BLP-ORN-000001",
+    "Régularisation enregistrée",
+    "Régularisation du bon BL-P1-2026-000004",
+    "Véhicule mis hors service",
+    "Véhicule 10236-317-09",
+    "Véhicule remis en service",
+    "Véhicule", // an older event recorded without a plate
+    "Chauffeur désactivé",
+    "Chauffeur Karim B",
+    "Loueur désactivé",
+    "Loueur Transports Amine",
+  ]) {
+    expect(await within(table).findAllByText(text)).not.toHaveLength(0);
+  }
+  for (const cell of within(table).getAllByRole("cell")) {
+    const text = cell.textContent ?? "";
+    expect(text).not.toMatch(/^[a-z_]+\.[a-z_]+$/); // a raw action code
+    expect(["withdrawal", "adjustment", "vehicle", "driver", "lessor"]).not.toContain(text); // a raw object type
+  }
+});

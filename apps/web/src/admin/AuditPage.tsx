@@ -66,6 +66,14 @@ function itemLabel(t: TFunction, e: Event): string {
   if (e.entity_type === "price_list") return t("audit.item.price_list");
   if (e.entity_type === "order") return t("audit.item.order", { number: d.number ?? "" });
   if (e.entity_type === "override") return t("audit.item.override");
+  // Older events may lack the name: they still read as their kind ("Véhicule").
+  const named = (kind: string, value: unknown, key: string) =>
+    value ? t(`audit.item.${kind}`, { [key]: value }) : t(`audit.item.${kind}Any`);
+  if (e.entity_type === "withdrawal") return named("withdrawal", d.number, "number");
+  if (e.entity_type === "adjustment") return named("adjustment", d.withdrawal_number, "number");
+  if (e.entity_type === "vehicle") return named("vehicle", d.plate, "plate");
+  if (e.entity_type === "driver") return named("driver", d.full_name, "name");
+  if (e.entity_type === "lessor") return named("lessor", d.name, "name");
   return e.entity_type;
 }
 
