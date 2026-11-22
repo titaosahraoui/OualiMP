@@ -121,113 +121,117 @@ export function FleetFiguresPage() {
             <Total id="total-rented" label={t("fleet.figures.rented")} m3={f.totals.rented_m3} loads={f.totals.rented_loads} />
           </SimpleGrid>
 
-          {empty && <Text c="dimmed">{t("fleet.figures.empty")}</Text>}
+          {empty ? (
+            <Text c="dimmed">{t("fleet.figures.empty")}</Text>
+          ) : (
+            <>
+              <Section title={t("fleet.figures.trucks")}>
+                <Table.Thead>
+                  <Table.Tr>
+                    <Table.Th>{t("fleet.vehicles.label")}</Table.Th>
+                    <Table.Th>{t("fleet.vehicles.plate")}</Table.Th>
+                    <Table.Th>{t("fleet.vehicles.ownership")}</Table.Th>
+                    <Table.Th>{t("dashboard.loadsColumn")}</Table.Th>
+                    <Table.Th>{t("dashboard.deliveredM3")}</Table.Th>
+                    <KmHead />
+                    <Table.Th>{t("fleet.figures.daysUsed")}</Table.Th>
+                  </Table.Tr>
+                </Table.Thead>
+                <Table.Tbody>
+                  {f.trucks.map((v) => (
+                    <Table.Tr key={v.vehicle_id}>
+                      <Table.Td>{v.label}</Table.Td>
+                      <Table.Td>{v.plate}</Table.Td>
+                      <Table.Td>
+                        <VehicleOwnership ownership={v.ownership} lessor={v.lessor_name} />
+                      </Table.Td>
+                      <Table.Td>{v.loads}</Table.Td>
+                      <Table.Td>{formatM3(v.m3)}</Table.Td>
+                      <Table.Td>{km(v.est_km)}</Table.Td>
+                      <Table.Td>{v.days_used}</Table.Td>
+                    </Table.Tr>
+                  ))}
+                </Table.Tbody>
+              </Section>
 
-          <Section title={t("fleet.figures.trucks")}>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>{t("fleet.vehicles.label")}</Table.Th>
-                <Table.Th>{t("fleet.vehicles.plate")}</Table.Th>
-                <Table.Th>{t("fleet.vehicles.ownership")}</Table.Th>
-                <Table.Th>{t("dashboard.loadsColumn")}</Table.Th>
-                <Table.Th>{t("dashboard.deliveredM3")}</Table.Th>
-                <KmHead />
-                <Table.Th>{t("fleet.figures.daysUsed")}</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {f.trucks.map((v) => (
-                <Table.Tr key={v.vehicle_id}>
-                  <Table.Td>{v.label}</Table.Td>
-                  <Table.Td>{v.plate}</Table.Td>
-                  <Table.Td>
-                    <VehicleOwnership ownership={v.ownership} lessor={v.lessor_name} />
-                  </Table.Td>
-                  <Table.Td>{v.loads}</Table.Td>
-                  <Table.Td>{formatM3(v.m3)}</Table.Td>
-                  <Table.Td>{km(v.est_km)}</Table.Td>
-                  <Table.Td>{v.days_used}</Table.Td>
-                </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Section>
+              <Section title={t("fleet.figures.drivers")}>
+                <Table.Thead>
+                  <Table.Tr>
+                    <Table.Th>{t("fleet.figures.driver")}</Table.Th>
+                    <Table.Th>{t("fleet.vehicles.ownership")}</Table.Th>
+                    <Table.Th>{t("dashboard.loadsColumn")}</Table.Th>
+                    <Table.Th>{t("dashboard.deliveredM3")}</Table.Th>
+                    <KmHead />
+                  </Table.Tr>
+                </Table.Thead>
+                <Table.Tbody>
+                  {f.drivers.map((d) => (
+                    <Table.Tr key={d.driver_id}>
+                      <Table.Td>{d.full_name}</Table.Td>
+                      <Table.Td>
+                        <DriverOwnership lessor={d.lessor_name} />
+                      </Table.Td>
+                      <Table.Td>{d.loads}</Table.Td>
+                      <Table.Td>{formatM3(d.m3)}</Table.Td>
+                      <Table.Td>{km(d.est_km)}</Table.Td>
+                    </Table.Tr>
+                  ))}
+                </Table.Tbody>
+              </Section>
 
-          <Section title={t("fleet.figures.drivers")}>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>{t("fleet.figures.driver")}</Table.Th>
-                <Table.Th>{t("fleet.vehicles.ownership")}</Table.Th>
-                <Table.Th>{t("dashboard.loadsColumn")}</Table.Th>
-                <Table.Th>{t("dashboard.deliveredM3")}</Table.Th>
-                <KmHead />
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {f.drivers.map((d) => (
-                <Table.Tr key={d.driver_id}>
-                  <Table.Td>{d.full_name}</Table.Td>
-                  <Table.Td>
-                    <DriverOwnership lessor={d.lessor_name} />
-                  </Table.Td>
-                  <Table.Td>{d.loads}</Table.Td>
-                  <Table.Td>{formatM3(d.m3)}</Table.Td>
-                  <Table.Td>{km(d.est_km)}</Table.Td>
-                </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Section>
+              <Section title={t("fleet.figures.pumps")}>
+                <Table.Thead>
+                  <Table.Tr>
+                    <Table.Th>{t("fleet.vehicles.label")}</Table.Th>
+                    <Table.Th>{t("fleet.vehicles.plate")}</Table.Th>
+                    <Table.Th>{t("fleet.vehicles.ownership")}</Table.Th>
+                    <Table.Th>{t("fleet.figures.orders")}</Table.Th>
+                    <Table.Th>{t("dashboard.deliveredM3")}</Table.Th>
+                  </Table.Tr>
+                </Table.Thead>
+                <Table.Tbody>
+                  {f.pumps.map((p) => (
+                    <Table.Tr key={p.vehicle_id}>
+                      <Table.Td>{p.label}</Table.Td>
+                      <Table.Td>{p.plate}</Table.Td>
+                      <Table.Td>
+                        <VehicleOwnership ownership={p.ownership} lessor={p.lessor_name} />
+                      </Table.Td>
+                      <Table.Td>{p.orders}</Table.Td>
+                      <Table.Td>{formatM3(p.m3)}</Table.Td>
+                    </Table.Tr>
+                  ))}
+                </Table.Tbody>
+              </Section>
 
-          <Section title={t("fleet.figures.pumps")}>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>{t("fleet.vehicles.label")}</Table.Th>
-                <Table.Th>{t("fleet.vehicles.plate")}</Table.Th>
-                <Table.Th>{t("fleet.vehicles.ownership")}</Table.Th>
-                <Table.Th>{t("fleet.figures.orders")}</Table.Th>
-                <Table.Th>{t("dashboard.deliveredM3")}</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {f.pumps.map((p) => (
-                <Table.Tr key={p.vehicle_id}>
-                  <Table.Td>{p.label}</Table.Td>
-                  <Table.Td>{p.plate}</Table.Td>
-                  <Table.Td>
-                    <VehicleOwnership ownership={p.ownership} lessor={p.lessor_name} />
-                  </Table.Td>
-                  <Table.Td>{p.orders}</Table.Td>
-                  <Table.Td>{formatM3(p.m3)}</Table.Td>
-                </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Section>
-
-          <Section title={t("fleet.figures.lessors")}>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>{t("fleet.figures.lessor")}</Table.Th>
-                <Table.Th>{t("fleet.vehicles.ownership")}</Table.Th>
-                <Table.Th>{t("fleet.figures.truckLoads")}</Table.Th>
-                <Table.Th>{t("fleet.figures.truckM3")}</Table.Th>
-                <KmHead />
-                <Table.Th>{t("fleet.figures.pumpOrders")}</Table.Th>
-                <Table.Th>{t("fleet.figures.pumpM3")}</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {f.lessors.map((l) => (
-                <Table.Tr key={l.lessor_id}>
-                  <Table.Td>{l.name}</Table.Td>
-                  <Table.Td>{t("fleet.vehicles.rented")}</Table.Td>
-                  <Table.Td>{l.truck_loads}</Table.Td>
-                  <Table.Td>{formatM3(l.truck_m3)}</Table.Td>
-                  <Table.Td>{km(l.truck_est_km)}</Table.Td>
-                  <Table.Td>{l.pump_orders}</Table.Td>
-                  <Table.Td>{formatM3(l.pump_m3)}</Table.Td>
-                </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Section>
+              <Section title={t("fleet.figures.lessors")}>
+                <Table.Thead>
+                  <Table.Tr>
+                    <Table.Th>{t("fleet.figures.lessor")}</Table.Th>
+                    <Table.Th>{t("fleet.vehicles.ownership")}</Table.Th>
+                    <Table.Th>{t("fleet.figures.truckLoads")}</Table.Th>
+                    <Table.Th>{t("fleet.figures.truckM3")}</Table.Th>
+                    <KmHead />
+                    <Table.Th>{t("fleet.figures.pumpOrders")}</Table.Th>
+                    <Table.Th>{t("fleet.figures.pumpM3")}</Table.Th>
+                  </Table.Tr>
+                </Table.Thead>
+                <Table.Tbody>
+                  {f.lessors.map((l) => (
+                    <Table.Tr key={l.lessor_id}>
+                      <Table.Td>{l.name}</Table.Td>
+                      <Table.Td>{t("fleet.vehicles.rented")}</Table.Td>
+                      <Table.Td>{l.truck_loads}</Table.Td>
+                      <Table.Td>{formatM3(l.truck_m3)}</Table.Td>
+                      <Table.Td>{km(l.truck_est_km)}</Table.Td>
+                      <Table.Td>{l.pump_orders}</Table.Td>
+                      <Table.Td>{formatM3(l.pump_m3)}</Table.Td>
+                    </Table.Tr>
+                  ))}
+                </Table.Tbody>
+              </Section>
+            </>
+          )}
         </>
       )}
     </Stack>

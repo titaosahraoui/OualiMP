@@ -2,17 +2,22 @@ import { Button, Group } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 
 import { DayInput } from "../ui/DayInput";
-import { presetPeriod, type Period, type Preset } from "./period";
-
-const PRESETS: Preset[] = ["today", "yesterday", "last7", "month"];
+import { matchingPreset, presetPeriod, PRESETS, type Period } from "./period";
 
 /** The period presets and the two date inputs, shared by the Dashboard and the fleet figures. */
 export function PeriodPicker({ period, onChange }: { period: Period; onChange: (p: Period) => void }) {
   const { t } = useTranslation();
+  const active = matchingPreset(period);
   return (
     <Group gap="xs" align="flex-end" wrap="wrap">
       {PRESETS.map((p) => (
-        <Button key={p} size="xs" variant="default" onClick={() => onChange(presetPeriod(p))}>
+        <Button
+          key={p}
+          size="xs"
+          variant={p === active ? "filled" : "default"}
+          aria-pressed={p === active}
+          onClick={() => onChange(presetPeriod(p))}
+        >
           {t(`dashboard.preset.${p}`)}
         </Button>
       ))}

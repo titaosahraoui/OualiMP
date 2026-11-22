@@ -35,10 +35,24 @@ export function presetPeriod(preset: Preset, now: Date = new Date()): Period {
   }
 }
 
-/** The period in the URL (`?from=&to=`), or today when either value is missing or malformed. */
+/** In this order, so a period that is several presets at once (the 1st: today and this month) names the shortest. */
+export const PRESETS: Preset[] = ["today", "yesterday", "last7", "month"];
+
+/**
+ * The period in the URL (`?from=&to=`), or the last 7 days when either value is missing or malformed:
+ * a single day usually shows empty figures, a week shows a trend on arrival.
+ */
 export function periodFromSearch(params: URLSearchParams, now: Date = new Date()): Period {
   const from = params.get("from") ?? "";
   const to = params.get("to") ?? "";
   if (ISO_DAY.test(from) && ISO_DAY.test(to)) return { from, to };
-  return presetPeriod("today", now);
+  return presetPeriod("last7", now);
+}
+
+/** The preset this period is right now, or null for a custom period. */
+export function matchingPreset(period: Period, now: Date = new Date()): Preset | null {
+  return PRESETS.find((p) => {
+    const candidate = presetPeriod(p, now);
+    return candidate.from === period.from && candidate.to === period.to;
+  }) ?? null;
 }
