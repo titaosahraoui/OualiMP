@@ -787,6 +787,7 @@
     "scanButton": "Valider",
     "exitRecorded": "Sortie enregistrée à {{time}}",
     "alreadyExited": "Déjà sortie à {{time}}",
+    "alreadyExitedOn": "Déjà sortie le {{date}} à {{time}}",
     "todaysExits": "Sorties du jour",
     "empty": "Aucune sortie aujourd'hui",
     "time": "Heure",
@@ -795,7 +796,8 @@
     "truck": "Camion",
     "quantity": "Quantité",
     "todayCount": "Sorties aujourd'hui",
-    "todayVolume": "Volume sorti"
+    "todayVolume": "Volume sorti",
+    "notFoundHelp": "Vérifiez le numéro ou rescannez le code-barres. Si le bon reste introuvable, appelez le bureau commercial."
   },
   "fleet": {
     "figures": {
