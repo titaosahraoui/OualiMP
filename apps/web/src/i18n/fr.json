@@ -481,7 +481,8 @@
   "common": {
     "save": "Enregistrer",
     "cancel": "Annuler",
-    "close": "Fermer"
+    "close": "Fermer",
+    "dayPlaceholder": "JJ/MM/AAAA"
   },
   "plants": {
     "new": "Nouveau site",

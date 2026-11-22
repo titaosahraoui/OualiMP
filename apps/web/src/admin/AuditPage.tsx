@@ -17,6 +17,10 @@ type Change = { from: unknown; to: unknown };
 type Filters = { actor: string | null; entityType: string | null; from: string; to: string };
 
 const NO_FILTERS: Filters = { actor: null, entityType: null, from: "", to: "" };
+
+function isFiltered(f: Filters): boolean {
+  return f.actor !== null || f.entityType !== null || f.from !== "" || f.to !== "";
+}
 /** The object kinds an investigation filters on, in menu order. */
 const ENTITY_TYPES = ["order", "withdrawal", "deposit", "customer", "vehicle", "driver", "user", "price_list", "override"];
 
@@ -158,7 +162,7 @@ export function AuditPage() {
         />
         <DayInput label={t("audit.filter.from")} value={filters.from} max={filters.to || undefined} onChange={(from) => set({ from })} maw={160} />
         <DayInput label={t("audit.filter.to")} value={filters.to} min={filters.from || undefined} onChange={(to) => set({ to })} maw={160} />
-        {filters !== NO_FILTERS && (
+        {isFiltered(filters) && (
           <Button variant="subtle" onClick={() => setFilters(NO_FILTERS)}>
             {t("audit.filter.reset")}
           </Button>
@@ -170,7 +174,7 @@ export function AuditPage() {
         </Alert>
       )}
       {events.isSuccess && rows.length === 0 && (
-        <Text c="dimmed">{filters === NO_FILTERS ? t("audit.empty") : t("audit.emptyFiltered")}</Text>
+        <Text c="dimmed">{isFiltered(filters) ? t("audit.emptyFiltered") : t("audit.empty")}</Text>
       )}
       {rows.length > 0 && (
         <Table.ScrollContainer minWidth={720}>

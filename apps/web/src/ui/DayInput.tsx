@@ -1,5 +1,6 @@
 import type { MantineSize } from "@mantine/core";
 import { DateInput } from "@mantine/dates";
+import { useTranslation } from "react-i18next";
 
 /**
  * A calendar day field shown as JJ/MM/AAAA, with a French calendar.
@@ -19,6 +20,7 @@ export function DayInput(props: {
   id?: string;
   maw?: number;
 }) {
+  const { t } = useTranslation();
   return (
     <DateInput
       id={props.id}
@@ -30,7 +32,7 @@ export function DayInput(props: {
       minDate={props.min ? toDate(props.min) ?? undefined : undefined}
       maxDate={props.max ? toDate(props.max) ?? undefined : undefined}
       valueFormat="DD/MM/YYYY"
-      placeholder="JJ/MM/AAAA"
+      placeholder={t("common.dayPlaceholder")}
       dateParser={parseFrenchDay}
       clearable={false}
       onChange={(d) => {

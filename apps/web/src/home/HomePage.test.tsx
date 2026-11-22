@@ -14,7 +14,9 @@ function ordersApi(byStatus: Record<string, unknown[]>, internalAwaiting: unknow
       const p = new URL(request.url).searchParams;
       seen.push(p);
       if (p.get("kind") === "internal") return HttpResponse.json(internalAwaiting);
-      return HttpResponse.json(byStatus[p.get("status") ?? ""] ?? []);
+      const sales = byStatus[p.get("status") ?? ""] ?? [];
+      // Without a kind filter the API returns sales and internal Orders together.
+      return HttpResponse.json(p.get("kind") === "sale" ? sales : [...sales, ...internalAwaiting]);
     }),
   );
   return seen;
@@ -54,10 +56,13 @@ it("an agent's cards link to the filtered order lists", async () => {
 
 it("a manager also sees the Internal Orders awaiting approval", async () => {
   mockMe(MANAGER);
-  const seen = ordersApi({}, [order(7)]);
+  const seen = ordersApi({ awaiting_confirmation: [order(1), order(2)] }, [order(7)]);
   renderApp("/");
   const internal = await card("Commandes internes à approuver");
   await waitFor(() => expect(within(internal).getByText("1")).toBeInTheDocument());
+  // The cashier's queue holds sales only: the internal Order is not counted twice.
+  const cashierQueue = await card("Commandes à confirmer par la caisse");
+  await waitFor(() => expect(within(cashierQueue).getByText("2")).toBeInTheDocument());
   expect(seen.some((p) => p.get("kind") === "internal" && p.get("status") === "awaiting_confirmation")).toBe(true);
   expect(screen.getByText("Commandes à confirmer par la caisse")).toBeInTheDocument();
 });

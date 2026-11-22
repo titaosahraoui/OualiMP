@@ -30,7 +30,8 @@ function countOf(list: UseQueryResult<unknown[]>): number | string | null {
 /** The Commercial Agent's follow-ups, which the Manager shares. */
 function SalesTasks({ manager }: { manager: boolean }) {
   const { t } = useTranslation();
-  const awaiting = useOrders({ status: "awaiting_confirmation", limit: ORDERS_MAX });
+  // Sales only: Internal Orders wait for a Manager, not the cash desk (and get their own card).
+  const awaiting = useOrders({ status: "awaiting_confirmation", kind: "sale", limit: ORDERS_MAX });
   const delivering = useOrders({ status: "in_progress", limit: ORDERS_MAX });
   return (
     <>

@@ -37,7 +37,8 @@ export function OrdersPage() {
   const [text, setText] = useState("");
   const [q] = useDebouncedValue(text.trim(), 250);
   const orders = useOrders({ status, plant_id: plantId, q, limit: ORDERS_PAGE });
-  const phone = useMediaQuery("(max-width: 48em)");
+  // Read on the first render, so a phone never flashes the wide table before the cards.
+  const phone = useMediaQuery("(max-width: 48em)", undefined, { getInitialValueInEffect: false });
 
   return (
     <Stack>
