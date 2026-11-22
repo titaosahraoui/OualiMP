@@ -7,7 +7,7 @@ import { Link } from "react-router-dom";
 import { ApiError, errorMessage } from "../api/errors";
 import { formatDateTime, formatDzd, formatM3 } from "../format";
 import { ORDERS_PAGE, useMyPlants, useOrders, type OrderStatus } from "./queries";
-import { StatusBadge } from "./StatusBadge";
+import { displayStatus, StatusBadge } from "./StatusBadge";
 
 const STATUSES: OrderStatus[] = ["awaiting_confirmation", "open", "in_progress", "completed", "closed_early"];
 
@@ -81,7 +81,7 @@ export function OrdersPage() {
                   <Table.Td ta="right">{formatM3(o.quantity_m3)}</Table.Td>
                   <Table.Td ta="right">{o.total_ttc === null ? "" : formatDzd(o.total_ttc)}</Table.Td>
                   <Table.Td>
-                    <StatusBadge status={o.status} />
+                    <StatusBadge status={displayStatus(o)} />
                   </Table.Td>
                 </Table.Tr>
               ))}

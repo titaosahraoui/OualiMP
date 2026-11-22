@@ -77,3 +77,18 @@ it("shows quantities with French decimals", async () => {
   renderApp("/orders");
   expect(await screen.findByText("10,50 m³")).toBeInTheDocument();
 });
+
+it("labels an order cancelled before confirmation Annulée, and one closed early Clôturée", async () => {
+  server.use(
+    http.get("*/api/orders", () =>
+      HttpResponse.json([
+        { ...ORDER, status: "closed_early", cancel_reason: "Client a reporté" },
+        { ...INTERNAL, status: "closed_early", cancel_reason: null },
+      ]),
+    ),
+  );
+  renderApp("/orders");
+  const table = await screen.findByRole("table");
+  expect(await within(table).findByText("Annulée")).toBeInTheDocument();
+  expect(within(table).getByText("Clôturée")).toBeInTheDocument();
+});

@@ -22,7 +22,7 @@ import {
   type Order,
 } from "./queries";
 import { QuoteCard } from "./QuoteCard";
-import { StatusBadge } from "./StatusBadge";
+import { displayStatus, StatusBadge } from "./StatusBadge";
 import { WithdrawalsCard } from "./WithdrawalsCard";
 import { QuantityActions } from "./QuantityActions";
 
@@ -258,7 +258,7 @@ export function OrderPage() {
       <Group justify="space-between">
         <Group>
           <Title order={2}>{order.number}</Title>
-          <StatusBadge status={order.status} />
+          <StatusBadge status={displayStatus(order)} />
         </Group>
         <Group>
           {awaiting && canCreate && (

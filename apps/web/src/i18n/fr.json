@@ -334,7 +334,8 @@
     "open": "Ouverte",
     "in_progress": "En cours",
     "completed": "Terminée",
-    "closed_early": "Clôturée"
+    "closed_early": "Clôturée",
+    "cancelled": "Annulée"
   },
   "withdrawalStatus": {
     "created": "Créé",

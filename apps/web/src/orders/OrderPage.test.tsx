@@ -256,3 +256,16 @@ describe("Pump on the Order", () => {
     expect(calls).toHaveLength(0);
   });
 });
+
+it("an order cancelled before confirmation reads Annulée, shows its reason and offers no actions", async () => {
+  mockMe(manager);
+  mockOrder({ ...BASE, status: "closed_early", cancel_reason: "Client a reporté", withdrawn_m3: "0.00", remaining_m3: "10.50" });
+  server.use(http.get("*/api/orders/o1/withdrawals", () => HttpResponse.json([])));
+  renderApp("/orders/o1");
+  expect(await screen.findByText("Annulée")).toBeInTheDocument();
+  expect(screen.queryByText("Clôturée")).toBeNull();
+  expect(screen.getByText("Motif d'annulation : Client a reporté")).toBeInTheDocument();
+  for (const name of [/Clôturer/, /Réduire/, /Augmenter/, "Nouveau bon", "Annuler", "Modifier la remise"]) {
+    expect(screen.queryByRole("button", { name })).toBeNull();
+  }
+});
