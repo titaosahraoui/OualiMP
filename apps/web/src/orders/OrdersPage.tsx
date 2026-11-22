@@ -1,11 +1,12 @@
-import { Alert, Anchor, Group, Select, Stack, Table, Text, TextInput, Title } from "@mantine/core";
-import { useDebouncedValue } from "@mantine/hooks";
+import { Alert, Anchor, Select, SimpleGrid, Stack, Table, Text, TextInput, Title } from "@mantine/core";
+import { useDebouncedValue, useMediaQuery } from "@mantine/hooks";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { ApiError, errorMessage } from "../api/errors";
 import { formatDateTime, formatDzd, formatM3 } from "../format";
+import { OrderCardList } from "./OrderCardList";
 import { ORDERS_PAGE, useMyPlants, useOrders, type OrderStatus } from "./queries";
 import { displayStatus, StatusBadge } from "./StatusBadge";
 
@@ -36,11 +37,12 @@ export function OrdersPage() {
   const [text, setText] = useState("");
   const [q] = useDebouncedValue(text.trim(), 250);
   const orders = useOrders({ status, plant_id: plantId, q, limit: ORDERS_PAGE });
+  const phone = useMediaQuery("(max-width: 48em)");
 
   return (
     <Stack>
       <Title order={2}>{t("orders.title")}</Title>
-      <Group align="flex-end">
+      <SimpleGrid cols={{ base: 1, sm: 3 }}>
         <Select
           label={t("orders.status")}
           placeholder={t("orders.allStatuses")}
@@ -58,7 +60,7 @@ export function OrdersPage() {
           onChange={setPlantId}
         />
         <TextInput label={t("orders.searchNumber")} value={text} onChange={(e) => setText(e.currentTarget.value)} />
-      </Group>
+      </SimpleGrid>
       {orders.isError && (
         <Alert color="red" role="alert">
           {errorMessage(orders.error instanceof ApiError ? orders.error.code : "network")}
@@ -68,7 +70,8 @@ export function OrdersPage() {
       {orders.data && orders.data.length >= ORDERS_PAGE && (
         <Text c="dimmed">{t("orders.truncated", { count: ORDERS_PAGE })}</Text>
       )}
-      {orders.data && orders.data.length > 0 && (
+      {orders.data && orders.data.length > 0 && phone && <OrderCardList orders={orders.data} />}
+      {orders.data && orders.data.length > 0 && !phone && (
         <Table.ScrollContainer minWidth={800}>
           <Table striped>
             <Table.Thead>

@@ -119,3 +119,27 @@ it("ignores an unknown status in the address", async () => {
   await screen.findByText("Aucune commande");
   expect(seen[0].get("status")).toBeNull();
 });
+
+describe("on a phone", () => {
+  let original: typeof window.matchMedia;
+  beforeEach(() => {
+    original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({ ...original(query), matches: query.includes("max-width: 48em") })) as typeof window.matchMedia;
+  });
+  afterEach(() => {
+    window.matchMedia = original;
+  });
+
+  it("shows orders as cards instead of a table", async () => {
+    server.use(http.get("*/api/orders", () => HttpResponse.json([ORDER, INTERNAL])));
+    renderApp("/orders");
+    const cards = await screen.findAllByRole("article");
+    expect(cards).toHaveLength(2);
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(within(cards[0]).getByRole("link", { name: "CMD-P1-2026-000001" })).toHaveAttribute("href", "/orders/o1");
+    expect(within(cards[0]).getByText("10,50 m³", { exact: false })).toBeInTheDocument();
+    expect(within(cards[0]).getByText("En attente de confirmation")).toBeInTheDocument();
+    expect(within(cards[0]).getByText(/Sarl Batir/)).toBeInTheDocument();
+    expect(within(cards[1]).getByText(/Sarl Ouali/)).toBeInTheDocument();
+  });
+});
