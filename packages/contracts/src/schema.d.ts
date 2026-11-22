@@ -2794,6 +2794,14 @@ export interface operations {
                 limit?: number;
                 /** @description Return events older than this seq (cursor) */
                 before?: number | null;
+                /** @description Exact username of who did it */
+                actor?: string | null;
+                /** @description Kind of object, e.g. order, vehicle */
+                entity_type?: string | null;
+                /** @description First Algiers calendar day, inclusive */
+                from?: string | null;
+                /** @description Last Algiers calendar day, inclusive */
+                to?: string | null;
             };
             header?: never;
             path?: never;

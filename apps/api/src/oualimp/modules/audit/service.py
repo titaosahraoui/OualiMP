@@ -20,12 +20,13 @@ import hashlib
 import json
 import uuid
 from collections.abc import Iterator
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
+from oualimp.clock import day_bounds_utc
 from oualimp.modules.audit.models import AuditEvent
 
 GENESIS = "0" * 64
@@ -120,11 +121,31 @@ def count_events(db: Session) -> int:
     return db.scalar(select(func.count()).select_from(AuditEvent)) or 0
 
 
-def list_events(db: Session, *, limit: int, before: int | None) -> tuple[list[AuditEvent], int | None]:
-    """Newest first. Returns the page and the cursor for the next (older) page, if any."""
+def list_events(
+    db: Session,
+    *,
+    limit: int,
+    before: int | None,
+    actor: str | None = None,
+    entity_type: str | None = None,
+    day_from: date | None = None,
+    day_to: date | None = None,
+) -> tuple[list[AuditEvent], int | None]:
+    """Newest first. Returns the page and the cursor for the next (older) page, if any.
+
+    `actor` is the exact username; `day_from` / `day_to` are Algiers calendar days, both inclusive.
+    """
     q = select(AuditEvent).order_by(AuditEvent.seq.desc()).limit(limit + 1)
     if before is not None:
         q = q.where(AuditEvent.seq < before)
+    if actor is not None:
+        q = q.where(AuditEvent.actor_name == actor)
+    if entity_type is not None:
+        q = q.where(AuditEvent.entity_type == entity_type)
+    if day_from is not None:
+        q = q.where(AuditEvent.at >= day_bounds_utc(day_from)[0])
+    if day_to is not None:
+        q = q.where(AuditEvent.at < day_bounds_utc(day_to)[1])
     rows = list(db.scalars(q))
     page = rows[:limit]
     return page, (page[-1].seq if len(rows) > limit else None)

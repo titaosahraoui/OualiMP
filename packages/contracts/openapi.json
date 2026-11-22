@@ -4992,6 +4992,82 @@
               "description": "Return events older than this seq (cursor)",
               "title": "Before"
             }
+          },
+          {
+            "description": "Exact username of who did it",
+            "in": "query",
+            "name": "actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Exact username of who did it",
+              "title": "Actor"
+            }
+          },
+          {
+            "description": "Kind of object, e.g. order, vehicle",
+            "in": "query",
+            "name": "entity_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 32,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Kind of object, e.g. order, vehicle",
+              "title": "Entity Type"
+            }
+          },
+          {
+            "description": "First Algiers calendar day, inclusive",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First Algiers calendar day, inclusive",
+              "title": "From"
+            }
+          },
+          {
+            "description": "Last Algiers calendar day, inclusive",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last Algiers calendar day, inclusive",
+              "title": "To"
+            }
           }
         ],
         "responses": {

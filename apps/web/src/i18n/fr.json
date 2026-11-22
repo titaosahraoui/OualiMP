@@ -611,7 +611,26 @@
       "expected_cash": "Espèces attendues",
       "counted_cash": "Espèces comptées",
       "difference": "Écart"
-    }
+    },
+    "filter": {
+      "user": "Utilisateur",
+      "all": "Tous",
+      "from": "Du",
+      "to": "Au",
+      "reset": "Réinitialiser les filtres",
+      "type": {
+        "order": "Commande",
+        "withdrawal": "Bon",
+        "deposit": "Versement",
+        "customer": "Client",
+        "vehicle": "Véhicule",
+        "driver": "Chauffeur",
+        "user": "Utilisateur",
+        "price_list": "Tarif",
+        "override": "Dérogation"
+      }
+    },
+    "emptyFiltered": "Aucun événement ne correspond à ces filtres"
   },
   "ceilings": {
     "intro": "Montant maximal de Plafond de crédit qu'un rôle peut accorder à un client, et remise maximale qu'il peut consentir sur une commande.",

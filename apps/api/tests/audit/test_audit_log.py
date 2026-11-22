@@ -196,3 +196,62 @@ def test_non_admins_get_forbidden_role(db, role):
 
 def test_anonymous_gets_401(client):
     assert client.get("/api/admin/audit").json() == {"detail": "not_authenticated"}
+
+
+# --- filters ---------------------------------------------------------------------------------
+
+
+def _event(db, actor, action, entity_type):
+    record_event(db, actor_id=None, actor_name=actor, action=action, entity_type=entity_type, entity_id=None, data={})
+    db.flush()
+
+
+def test_filters_by_actor_and_object_type(admin_client, db):
+    _event(db, "manager", "order.cancelled", "order")
+    _event(db, "manager", "withdrawal.cancelled", "withdrawal")
+    _event(db, "agent.bld", "order.cancelled", "order")
+    r = admin_client.get("/api/admin/audit", params={"actor": "manager", "entity_type": "order"})
+    assert r.status_code == 200
+    assert [(e["actor_name"], e["entity_type"]) for e in r.json()["items"]] == [("manager", "order")]
+    assert {e["actor_name"] for e in admin_client.get("/api/admin/audit", params={"actor": "manager"}).json()["items"]} == {
+        "manager"
+    }
+
+
+def test_filters_by_algiers_day_both_ends_inclusive(db, freezer):
+    freezer.move_to("2026-11-21T22:30:00Z")  # 23:30 on the 21st in Algiers
+    _event(db, "manager", "order.cancelled", "order")
+    freezer.move_to("2026-11-21T23:30:00Z")  # already 00:30 on the 22nd in Algiers
+    _event(db, "manager", "withdrawal.cancelled", "withdrawal")
+    freezer.move_to("2026-11-23T22:59:00Z")  # 23:59 on the 23rd
+    _event(db, "manager", "deposit.cancelled", "deposit")
+    freezer.move_to("2026-11-24T08:00:00Z")  # log in after the clock jumps, so the session is fresh
+    make_user(db, username="admin", role=Role.ADMIN)
+    with make_test_client(db) as admin_client:
+        login(admin_client, "admin")
+
+        def actions(**params):
+            r = admin_client.get("/api/admin/audit", params=params)
+            assert r.status_code == 200, r.text
+            return [e["action"] for e in r.json()["items"]]
+
+        assert actions(**{"from": "2026-11-22", "to": "2026-11-22"}) == ["withdrawal.cancelled"]
+        assert actions(**{"from": "2026-11-21", "to": "2026-11-21"}) == ["order.cancelled"]
+        assert actions(**{"from": "2026-11-22"}) == ["deposit.cancelled", "withdrawal.cancelled"]
+        assert actions(to="2026-11-21") == ["order.cancelled"]
+
+
+def test_filters_keep_cursor_paging(admin_client, db):
+    for _ in range(3):
+        _event(db, "manager", "order.cancelled", "order")
+        _event(db, "other", "order.cancelled", "order")
+    page1 = admin_client.get("/api/admin/audit", params={"actor": "manager", "limit": 2}).json()
+    assert len(page1["items"]) == 2 and page1["next_before"] is not None
+    page2 = admin_client.get(
+        "/api/admin/audit", params={"actor": "manager", "limit": 2, "before": page1["next_before"]}
+    ).json()
+    assert [e["actor_name"] for e in page2["items"]] == ["manager"] and page2["next_before"] is None
+
+
+def test_a_bad_day_is_422(admin_client):
+    assert admin_client.get("/api/admin/audit", params={"from": "22/11/2026"}).status_code == 422
