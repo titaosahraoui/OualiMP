@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ApiError, errorMessage } from "../api/errors";
+import { formatM3 } from "../format";
 import { useBackInService, useCanManage, useSetOutOfService, useUpdateVehicle, useVehicles, type Vehicle } from "./queries";
 import { VehicleForm } from "./VehicleForm";
 
@@ -94,7 +95,7 @@ function VehicleRow({ vehicle, onEdit, onOutOfService, onError }: RowProps) {
       </Table.Td>
       <Table.Td>{vehicle.label}</Table.Td>
       <Table.Td>{t(`fleet.vehicles.${vehicle.kind}`)}</Table.Td>
-      <Table.Td>{vehicle.capacity_m3 ? `${Number(vehicle.capacity_m3)} m³` : ""}</Table.Td>
+      <Table.Td>{vehicle.capacity_m3 ? formatM3(vehicle.capacity_m3) : ""}</Table.Td>
       <Table.Td>{vehicle.home_plant_code}</Table.Td>
       <Table.Td>
         <Group gap={4}>

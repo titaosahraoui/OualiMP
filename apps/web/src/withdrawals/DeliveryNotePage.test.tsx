@@ -44,7 +44,7 @@ describe("DeliveryNotePage", () => {
     expect(screen.getByText("Chantier Nord")).toBeInTheDocument();
     expect(screen.getByText("B25 — Béton B25")).toBeInTheDocument();
     expect(screen.getByText("Retardateur 1%")).toBeInTheDocument();
-    expect(screen.getByText("5.00 m³")).toBeInTheDocument();
+    expect(screen.getByText("5,00 m³")).toBeInTheDocument();
     expect(screen.getByText("12345-116-16")).toBeInTheDocument();
     expect(screen.getByText("Mourad")).toBeInTheDocument();
 

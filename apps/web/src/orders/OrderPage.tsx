@@ -7,7 +7,7 @@ import { ApiError, errorMessage } from "../api/errors";
 import { useAuth } from "../auth/AuthProvider";
 import { FleetPicker } from "../fleet/FleetPicker";
 import { PaymentPanel } from "../cash/PaymentPanel";
-import { formatDateTime, formatDzd, formatPct } from "../format";
+import { formatDateTime, formatDzd, formatM3, formatPct } from "../format";
 import { parseDiscount } from "./parse";
 import { useIncreasePaymentPreview } from "./increaseQueries";
 import {
@@ -309,7 +309,7 @@ export function OrderPage() {
                 <Row label={t("orders.destination")} value={order.destination} />
                 <Row label={t("orders.product")} value={`${order.product.code} — ${order.product.name}`} />
                 {order.admixture && <Row label={t("orders.admixture")} value={order.admixture.name} />}
-                <Row label={t("orders.quantityM3")} value={order.quantity_m3} />
+                <Row label={t("orders.quantityM3")} value={formatM3(order.quantity_m3)} />
                 {order.collected && <Row label={t("orders.collected")} value="✓" />}
                 {order.with_pump && <Row label={t("orders.pump")} value="✓" />}
                 {(!order.collected || order.with_pump) && <Row label={t("orders.km")} value={String(order.km)} />}

@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useParams } from "react-router-dom";
 
 import { ApiError, errorMessage } from "../api/errors";
-import { formatDateTime } from "../format";
+import { formatDateTime, formatM3 } from "../format";
 import { useDeliveryNote } from "./queries";
 import { Barcode } from "./Barcode";
 import "./deliveryNote.css";
@@ -73,7 +73,7 @@ export function DeliveryNotePage() {
                   value={`${w.admixture.name}${w.admixture.dosage ? ` ${w.admixture.dosage}` : ""}`}
                 />
               )}
-              <Line label={t("deliveryNote.quantity")} value={`${w.quantity_m3} m³`} />
+              <Line label={t("deliveryNote.quantity")} value={formatM3(w.quantity_m3)} />
               <Line label={t("deliveryNote.truck")} value={w.truck} />
               <Line label={t("deliveryNote.driver")} value={w.driver} />
               <Line

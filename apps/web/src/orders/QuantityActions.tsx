@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { ApiError, errorMessage } from "../api/errors";
 import { useAuth } from "../auth/AuthProvider";
-import { formatDzd, looksLikeGroupedThousands } from "../format";
+import { formatDzd, formatM3, looksLikeGroupedThousands } from "../format";
 import { parseQuantity } from "./parse";
 import { useApproveIncrease, useCancelIncrease, useRequestIncrease } from "./increaseQueries";
 import { useCloseEarlyOrder, useReduceOrder, type Order } from "./queries";
@@ -109,7 +109,7 @@ function ReduceModal({ order, onClose }: { order: Order; onClose: () => void }) 
             </Alert>
           )}
           <Text size="sm">
-            {t("orders.reduceExplanation", { withdrawn: order.withdrawn_m3, quantity: order.quantity_m3 })}
+            {t("orders.reduceExplanation", { withdrawn: formatM3(order.withdrawn_m3), quantity: formatM3(order.quantity_m3) })}
           </Text>
           {order.kind === "sale" && (
             <Text size="sm" c="dimmed">
@@ -173,7 +173,7 @@ function CloseEarlyModal({ order, onClose }: { order: Order; onClose: () => void
             </Alert>
           )}
           <Text size="sm">
-            {t("orders.closeExplanation", { withdrawn: order.withdrawn_m3, remaining: order.remaining_m3 })}
+            {t("orders.closeExplanation", { withdrawn: formatM3(order.withdrawn_m3), remaining: formatM3(order.remaining_m3) })}
           </Text>
           {order.kind === "sale" && (
             <Text size="sm" c="dimmed">
@@ -225,7 +225,7 @@ export function QuantityActions({ order }: { order: Order }) {
           <Group justify="space-between" align="center">
             <Text size="sm" fw={500}>
               {t("orders.pendingIncreaseBanner", {
-                quantity: order.pending_increase!.quantity_m3,
+                quantity: formatM3(order.pending_increase!.quantity_m3),
                 amount: order.pending_increase!.amount_ttc
                   ? ` — ${formatDzd(order.pending_increase!.amount_ttc)}`
                   : "",

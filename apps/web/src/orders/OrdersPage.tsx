@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
 import { ApiError, errorMessage } from "../api/errors";
-import { formatDateTime, formatDzd } from "../format";
+import { formatDateTime, formatDzd, formatM3 } from "../format";
 import { ORDERS_PAGE, useMyPlants, useOrders, type OrderStatus } from "./queries";
 import { StatusBadge } from "./StatusBadge";
 
@@ -78,7 +78,7 @@ export function OrdersPage() {
                   <Table.Td>{o.plant.code}</Table.Td>
                   <Table.Td>{o.customer_name ?? o.internal_recipient}</Table.Td>
                   <Table.Td>{o.product.code}</Table.Td>
-                  <Table.Td ta="right">{o.quantity_m3} m³</Table.Td>
+                  <Table.Td ta="right">{formatM3(o.quantity_m3)}</Table.Td>
                   <Table.Td ta="right">{o.total_ttc === null ? "" : formatDzd(o.total_ttc)}</Table.Td>
                   <Table.Td>
                     <StatusBadge status={o.status} />

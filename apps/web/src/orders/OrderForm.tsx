@@ -21,7 +21,7 @@ import { ApiError, errorMessage } from "../api/errors";
 import { toCents } from "../cash/cents";
 import { CustomerAccountSummary } from "../customers/CustomerAccountSummary";
 import { CustomerPicker } from "../customers/CustomerPicker";
-import { formatDzd, looksLikeGroupedThousands } from "../format";
+import { formatDzd, formatPct, looksLikeGroupedThousands } from "../format";
 import { parseDiscount, parseKm, parseQuantity } from "./parse";
 import { QuoteCard } from "./QuoteCard";
 import {
@@ -226,7 +226,7 @@ export function OrderForm() {
                     label={t("orders.discount")}
                     inputMode="decimal"
                     value={discount}
-                    description={ceiling?.discount_max_pct ? t("orders.discountCeiling", { max: ceiling.discount_max_pct }) : undefined}
+                    description={ceiling?.discount_max_pct ? t("orders.discountCeiling", { max: formatPct(ceiling.discount_max_pct) }) : undefined}
                     error={discountValue === null ? t("orders.discountInvalid") : undefined}
                     onChange={(e) => setDiscount(e.currentTarget.value)}
                   />

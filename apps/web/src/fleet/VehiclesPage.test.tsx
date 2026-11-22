@@ -93,6 +93,7 @@ it("lists vehicles with plate, label, rented badge and out-of-service badge", as
   expect(within(row("22222-100-16")).getByText("Loué — Transports Amine")).toBeInTheDocument();
   expect(within(row("22222-100-16")).getByText("Hors service")).toBeInTheDocument();
   expect(within(row("12345-100-16")).queryByText("Hors service")).toBeNull();
+  expect(within(row("12345-100-16")).getByText("8,00 m³")).toBeInTheDocument();
 });
 
 it("hides the actions on vehicles of other Plants for a Manager", async () => {

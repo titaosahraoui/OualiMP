@@ -71,3 +71,9 @@ it("shows no warning below the page size", async () => {
   await screen.findByRole("link", { name: "CMD-P1-2026-000001" });
   expect(screen.queryByText(/premières commandes/)).toBeNull();
 });
+
+it("shows quantities with French decimals", async () => {
+  server.use(http.get("*/api/orders", () => HttpResponse.json([ORDER])));
+  renderApp("/orders");
+  expect(await screen.findByText("10,50 m³")).toBeInTheDocument();
+});

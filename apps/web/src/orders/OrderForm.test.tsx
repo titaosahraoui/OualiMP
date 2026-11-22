@@ -225,7 +225,7 @@ it("order form shows the discount ceiling hint", async () => {
     ),
   );
   renderApp("/orders/new");
-  expect(await screen.findByText("Remise max : 5.00 %")).toBeInTheDocument();
+  expect(await screen.findByText("Remise max : 5,00 %")).toBeInTheDocument();
 });
 
 describe("Customer account beside the form", () => {
