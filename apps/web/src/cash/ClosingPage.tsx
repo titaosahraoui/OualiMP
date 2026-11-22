@@ -9,6 +9,7 @@ import { api } from "../api/client";
 import { ApiError, errorCode, errorMessage } from "../api/errors";
 import { formatDateTime, formatDzd, looksLikeGroupedThousands, parseDecimalInput, todayAlgiers } from "../format";
 import { StatCard } from "../layout/StatCard";
+import { DayInput } from "../ui/DayInput";
 import { fromCents, toCents } from "./cents";
 
 type Closing = components["schemas"]["ClosingOut"];
@@ -93,19 +94,16 @@ export function ClosingPage() {
   return (
     <Stack maw={640}>
       <Title order={2}>{t("closing.title")}</Title>
-      <TextInput
-        type="date"
+      <DayInput
         label={t("cash.day")}
         value={day}
         max={todayAlgiers()}
-        onChange={(e) => {
-          if (e.currentTarget.value) {
-            setDay(e.currentTarget.value);
-            setDone(null);
-            setCounted("");
-            setNote("");
-            close.reset();
-          }
+        onChange={(next) => {
+          setDay(next);
+          setDone(null);
+          setCounted("");
+          setNote("");
+          close.reset();
         }}
         maw={220}
       />

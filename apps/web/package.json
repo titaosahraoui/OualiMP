@@ -13,10 +13,12 @@
   "dependencies": {
     "@mantine/charts": "7.17.8",
     "@mantine/core": "^7.17.8",
+    "@mantine/dates": "7.17.8",
     "@mantine/hooks": "^7.17.8",
     "@oualimp/contracts": "workspace:*",
     "@tabler/icons-react": "3.31.0",
     "@tanstack/react-query": "^5.107.2",
+    "dayjs": "1.11.13",
     "i18next": "^27.1.4",
     "jsbarcode": "3.11.6",
     "react": "18.3.1",

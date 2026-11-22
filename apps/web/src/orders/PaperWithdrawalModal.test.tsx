@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
-import { renderApp } from "../test/render";
+import { pickDay, renderApp } from "../test/render";
 import { DRIVER, fleetLists, INACTIVE_DRIVER, OOS_TRUCK, TRUCK } from "../test/fleetFixtures";
 import { AGENT, mockMe, server } from "../test/server";
 
@@ -81,9 +81,7 @@ async function fill(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText(/Quantité/), "2.00");
   await user.type(screen.getByLabelText(/Camion/), "T1");
   await user.type(screen.getByLabelText(/Chauffeur/), "Mourad");
-  const date = screen.getByLabelText(/Date de sortie/);
-  await user.clear(date);
-  await user.type(date, "2026-01-05");
+  await pickDay(user, /Date de sortie/, "2026-01-05");
   const time = screen.getByLabelText(/Heure de sortie/);
   await user.clear(time);
   await user.type(time, "15:30");
@@ -129,7 +127,7 @@ describe("PaperWithdrawalModal", () => {
     expect(screen.getByLabelText(/Heure de sortie/)).toHaveValue("");
     const save = screen.getByRole("button", { name: "Enregistrer le BL papier" });
     expect(save).toBeDisabled();
-    await user.type(screen.getByLabelText(/Date de sortie/), "2026-01-05");
+    await pickDay(user, /Date de sortie/, "2026-01-05");
     expect(save).toBeDisabled();
     await user.type(screen.getByLabelText(/Heure de sortie/), "15:30");
     expect(save).toBeEnabled();
@@ -162,7 +160,7 @@ describe("PaperWithdrawalModal", () => {
     expect(calls.some((q) => q.get("kind") === "mixer_truck")).toBe(true);
     expect(calls.some((q) => q.get("kind") === "mixer_truck" && q.has("pickable"))).toBe(false);
     expect(calls.some((q) => q.has("active"))).toBe(false);
-    await user.type(screen.getByLabelText(/Date de sortie/), "2026-01-05");
+    await pickDay(user, /Date de sortie/, "2026-01-05");
     await user.type(screen.getByLabelText(/Heure de sortie/), "15:30");
     await user.click(screen.getByRole("button", { name: "Enregistrer le BL papier" }));
     await waitFor(() => expect(bodies).toHaveLength(1));
@@ -188,7 +186,7 @@ describe("PaperWithdrawalModal", () => {
     await user.click(await screen.findByRole("option", { name: /Toupie 1/ }));
     await user.click(screen.getByRole("textbox", { name: /Chauffeur/ }));
     await user.click(await screen.findByRole("option", { name: /Mourad Benali/ }));
-    await user.type(screen.getByLabelText(/Date de sortie/), "2026-01-05");
+    await pickDay(user, /Date de sortie/, "2026-01-05");
     await user.type(screen.getByLabelText(/Heure de sortie/), "15:30");
     expect(await screen.findByText(/dépasse la capacité du camion/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Enregistrer le BL papier" })).toBeDisabled();

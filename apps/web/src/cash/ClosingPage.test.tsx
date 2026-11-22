@@ -1,9 +1,9 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 
 import type { components } from "@oualimp/contracts";
 
-import { renderApp } from "../test/render";
+import { pickDay, renderApp } from "../test/render";
 import { CASHIER, mockMe, server } from "../test/server";
 
 type Closing = components["schemas"]["ClosingOut"];
@@ -111,8 +111,7 @@ it("changing the day clears the counted amount and the note", async () => {
   const counted = await screen.findByLabelText("Espèces comptées");
   await user.type(counted, "990");
   await user.type(screen.getByLabelText(/^Note/), "x");
-  const day = screen.getByLabelText("Jour");
-  fireEvent.change(day, { target: { value: "2026-11-17" } });
+  await pickDay(user, "Jour", "2026-11-17");
   expect(await screen.findByLabelText("Espèces comptées")).toHaveValue("");
   expect(screen.getByLabelText(/^Note/)).toHaveValue("");
 });

@@ -8,6 +8,7 @@ import type { components } from "@oualimp/contracts";
 import { api } from "../api/client";
 import { ApiError, errorCode, errorMessage } from "../api/errors";
 import { formatDzd, looksLikeGroupedThousands, parseDecimalInput, todayAlgiers } from "../format";
+import { DayInput } from "../ui/DayInput";
 
 type PriceList = components["schemas"]["PriceListOut"];
 type Plant = components["schemas"]["PlantAdminOut"];
@@ -201,13 +202,7 @@ function PriceListForm({
               {messageOf(save.error)}
             </Alert>
           )}
-          <TextInput
-            type="date"
-            label={t("priceLists.validFrom")}
-            value={validFrom}
-            min={today}
-            onChange={(e) => setValidFrom(e.currentTarget.value)}
-          />
+          <DayInput label={t("priceLists.validFrom")} value={validFrom} min={today} onChange={setValidFrom} />
           <SimpleGrid cols={{ base: 1, sm: 3 }}>
             {amountInput(t("priceLists.transport"), transport, setTransport)}
             {amountInput(t("priceLists.pump"), pump, setPump)}

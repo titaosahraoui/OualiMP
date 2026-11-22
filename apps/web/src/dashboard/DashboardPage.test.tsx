@@ -1,8 +1,8 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 
 import { dashboardFixture, EMPTY_DASHBOARD } from "../test/dashboardFixture";
-import { renderApp } from "../test/render";
+import { pickDay, renderApp } from "../test/render";
 import { ADMIN, MANAGER, mockMe, server } from "../test/server";
 import { algiersToday, presetPeriod } from "./period";
 
@@ -59,12 +59,10 @@ describe("DashboardPage", () => {
   it("typing the dates refetches", async () => {
     mockMe(ADMIN);
     const urls = serve(() => HttpResponse.json(dashboardFixture()));
-    renderApp("/admin/dashboard?from=2026-11-01&to=2026-11-10");
+    const { user } = renderApp("/admin/dashboard?from=2026-11-01&to=2026-11-10");
     await screen.findAllByText("12,50 m³");
-    const from = screen.getByLabelText("Du");
-    expect(from).toHaveValue("2026-11-01");
-    // A date input is set as a whole (as its picker does), not typed character by character.
-    fireEvent.change(from, { target: { value: "2026-11-05" } });
+    expect(screen.getByLabelText("Du")).toHaveValue("01/11/2026");
+    await pickDay(user, "Du", "2026-11-05");
     await waitFor(() => expect(urls.some((u) => u.searchParams.get("from") === "2026-11-05")).toBe(true));
   });
 
@@ -88,13 +86,12 @@ describe("DashboardPage", () => {
   it("ignores a year still being typed instead of asking for it", async () => {
     mockMe(ADMIN);
     const urls = serve(() => HttpResponse.json(dashboardFixture()));
-    renderApp("/admin/dashboard?from=2026-11-01&to=2026-11-10");
+    const { user } = renderApp("/admin/dashboard?from=2026-11-01&to=2026-11-10");
     await screen.findAllByText("12,50 m³");
     const from = screen.getByLabelText("Du");
-    for (const partial of ["0002-11-05", "0020-11-05", "0202-11-05"]) {
-      fireEvent.change(from, { target: { value: partial } });
-    }
-    fireEvent.change(from, { target: { value: "2026-11-05" } });
+    await user.clear(from);
+    await user.type(from, "05/11/0020");
+    await pickDay(user, "Du", "2026-11-05");
     await waitFor(() => expect(urls.some((u) => u.searchParams.get("from") === "2026-11-05")).toBe(true));
     expect(urls.some((u) => (u.searchParams.get("from") ?? "").startsWith("0"))).toBe(false);
     expect(screen.queryByRole("alert")).toBeNull();
