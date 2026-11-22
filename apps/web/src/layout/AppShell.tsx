@@ -4,6 +4,7 @@ import {
   Box,
   Burger,
   Button,
+  Collapse,
   Group,
   AppShell as MantineShell,
   NavLink,
@@ -13,17 +14,19 @@ import {
   ThemeIcon,
   Title,
   Tooltip,
+  UnstyledButton,
   useComputedColorScheme,
   useMantineColorScheme,
 } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
-import { IconBuildingFactory, IconLogout, IconMoon, IconRefresh, IconSun } from "../icons";
+import { IconBuildingFactory, IconChevronRight, IconLogout, IconMoon, IconRefresh, IconSun } from "../icons";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Link, Outlet, useLocation } from "react-router-dom";
 
 import { useAuth } from "../auth/AuthProvider";
-import { navSectionsFor } from "./nav";
+import { COLLAPSE_FROM, navSectionsFor, type NavItem } from "./nav";
+import { useOpenSections } from "./useOpenSections";
 import "./shell.css";
 
 function initials(name: string): string {
@@ -59,6 +62,27 @@ export function AppShell() {
     .map((i) => i.to)
     .filter((to) => location.pathname === to || location.pathname.startsWith(`${to}/`))
     .sort((a, b) => b.length - a.length)[0];
+  const sectionState = useOpenSections(user?.id ?? "", sections, activeTo);
+  const collapsible = sections.filter((s) => s.label).length >= COLLAPSE_FROM;
+
+  const links = (list: NavItem[]) => (
+    <Stack gap={1}>
+      {list.map((item) => (
+        <NavLink
+          key={item.to}
+          component={Link}
+          to={item.to}
+          label={t(item.label)}
+          leftSection={<item.icon size={18} stroke={1.6} />}
+          active={item.to === activeTo}
+          variant="light"
+          fw={500}
+          py={7}
+          onClick={close}
+        />
+      ))}
+    </Stack>
+  );
 
   return (
     <MantineShell
@@ -108,33 +132,50 @@ export function AppShell() {
       </MantineShell.Header>
       {hasMenu && (
         <MantineShell.Navbar className="shell-navbar">
-          <MantineShell.Section grow component={ScrollArea} px="sm" py="md">
-            <Stack gap="md">
-              {sections.map((section, i) => (
-                <Box key={section.label ?? i}>
-                  {section.label && (
-                    <Text size="xs" fw={600} c="dimmed" tt="uppercase" lts="0.06em" px="sm" mb={4}>
-                      {t(section.label)}
-                    </Text>
-                  )}
-                  <Stack gap={1}>
-                    {section.items.map((item) => (
-                      <NavLink
-                        key={item.to}
-                        component={Link}
-                        to={item.to}
-                        label={t(item.label)}
-                        leftSection={<item.icon size={18} stroke={1.6} />}
-                        active={item.to === activeTo}
-                        variant="light"
-                        fw={500}
-                        py={7}
-                        onClick={close}
-                      />
-                    ))}
-                  </Stack>
-                </Box>
-              ))}
+          <MantineShell.Section grow component={ScrollArea} type="auto" px="sm" py="md">
+            <Stack gap={collapsible ? "xs" : "md"}>
+              {sections.map((section, i) => {
+                if (!section.label) return <Box key={i}>{links(section.items)}</Box>;
+                const title = (
+                  <Text size="xs" fw={600} c="dimmed" tt="uppercase" lts="0.06em">
+                    {t(section.label)}
+                  </Text>
+                );
+                if (!collapsible) {
+                  return (
+                    <Box key={section.label}>
+                      <Box px="sm" mb={4}>
+                        {title}
+                      </Box>
+                      {links(section.items)}
+                    </Box>
+                  );
+                }
+                const open = sectionState.isOpen(section.label);
+                return (
+                  <Box key={section.label}>
+                    <UnstyledButton
+                      className="shell-section-toggle"
+                      aria-expanded={open}
+                      onClick={() => sectionState.toggle(section.label!)}
+                      px="sm"
+                      py={6}
+                      w="100%"
+                    >
+                      <Group justify="space-between" wrap="nowrap">
+                        {title}
+                        <IconChevronRight
+                          size={14}
+                          stroke={1.8}
+                          aria-hidden
+                          style={{ transform: open ? "rotate(90deg)" : undefined, transition: "transform 150ms ease" }}
+                        />
+                      </Group>
+                    </UnstyledButton>
+                    <Collapse in={open}>{links(section.items)}</Collapse>
+                  </Box>
+                );
+              })}
             </Stack>
           </MantineShell.Section>
           {user && (

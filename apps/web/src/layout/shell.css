@@ -9,3 +9,10 @@
 .shell-user {
   border-top: 1px solid var(--mantine-color-default-border);
 }
+
+.shell-section-toggle {
+  border-radius: var(--mantine-radius-sm);
+}
+.shell-section-toggle:hover {
+  background: var(--mantine-color-default-hover);
+}

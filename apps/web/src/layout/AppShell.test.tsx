@@ -6,6 +6,12 @@ import { ADMIN, AGENT, CASHIER, GUARD, MANAGER, mockMe, server } from "../test/s
 
 const ADMIN_MENU = ["Sites", "Utilisateurs", "Catalogue", "Tarifs", "Plafonds", "Journal"];
 
+/** Opens a collapsed menu section (roles with many sections). */
+async function openSection(user: ReturnType<typeof renderApp>["user"], name: string) {
+  const header = await screen.findByRole("button", { name });
+  if (header.getAttribute("aria-expanded") === "false") await user.click(header);
+}
+
 it("a commercial agent sees neither Catalogue nor Tarifs", async () => {
   mockMe(AGENT);
   renderApp("/");
@@ -16,7 +22,8 @@ it("a commercial agent sees neither Catalogue nor Tarifs", async () => {
 
 it("an admin sees the admin menu", async () => {
   mockMe(ADMIN);
-  renderApp("/");
+  const { user } = renderApp("/");
+  await openSection(user, "Administration");
   for (const label of ADMIN_MENU) {
     expect(await screen.findByRole("link", { name: label })).toBeInTheDocument();
   }
@@ -123,12 +130,15 @@ it("a commercial agent sees Commandes, Nouvelle commande and Clients; a manager 
   first.unmount();
   mockMe(MANAGER);
   const second = renderApp("/");
+  await openSection(second.user, "Ventes");
+  await openSection(second.user, "Trésorerie");
   for (const label of ["Clients", "Versements", "Clôtures", "Commandes", "Nouvelle commande"]) {
     expect(await screen.findByRole("link", { name: label })).toBeInTheDocument();
   }
   second.unmount();
   mockMe(ADMIN);
-  renderApp("/");
+  const third = renderApp("/");
+  await openSection(third.user, "Ventes");
   expect(await screen.findByRole("link", { name: "Commandes" })).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Nouvelle commande" })).toBeInTheDocument();
 });
@@ -137,10 +147,56 @@ it("managers and admins get a Flotte section; other roles do not", async () => {
   for (const [me, expected] of [[MANAGER, true], [ADMIN, true], [AGENT, false]] as const) {
     mockMe(me);
     const view = renderApp("/");
-    await screen.findByRole("link", { name: "Commandes" });
+    await screen.findByRole("link", { name: "Clients", hidden: true }); // the menu is there (Clients may sit in a closed section)
+    if (expected) await openSection(view.user, "Flotte");
     for (const label of ["Véhicules", "Chauffeurs", "Loueurs"]) {
       expect(screen.queryByRole("link", { name: label }) !== null).toBe(expected);
     }
     view.unmount();
   }
+});
+
+describe("collapsible menu sections", () => {
+  it("an admin sees every section header without scrolling", async () => {
+    mockMe(ADMIN);
+    renderApp("/admin/dashboard");
+    for (const name of ["Ventes", "Trésorerie", "Usine", "Flotte", "Administration"]) {
+      expect(await screen.findByRole("button", { name })).toHaveAttribute("aria-expanded", "false");
+    }
+    expect(screen.getByRole("link", { name: "Tableau de bord" })).toBeVisible();
+    expect(screen.queryByRole("link", { name: "Utilisateurs" })).toBeNull();
+  });
+
+  it("opening a section shows its links", async () => {
+    mockMe(ADMIN);
+    const { user } = renderApp("/admin/dashboard");
+    const header = await screen.findByRole("button", { name: "Administration" });
+    await user.click(header);
+    expect(header).toHaveAttribute("aria-expanded", "true");
+    expect(await screen.findByRole("link", { name: "Utilisateurs" })).toBeVisible();
+  });
+
+  it("the section of the current page starts open", async () => {
+    mockMe(ADMIN);
+    server.use(http.get("*/api/admin/users", () => HttpResponse.json([])));
+    renderApp("/admin/users");
+    expect(await screen.findByRole("button", { name: "Administration" })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: "Ventes" })).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("a section opened before stays open on the next visit", async () => {
+    mockMe(ADMIN);
+    const first = renderApp("/admin/dashboard");
+    await first.user.click(await screen.findByRole("button", { name: "Flotte" }));
+    first.unmount();
+    renderApp("/admin/dashboard");
+    expect(await screen.findByRole("button", { name: "Flotte" })).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("the cashier menu is not collapsible and lists Clôtures", async () => {
+    mockMe(CASHIER);
+    renderApp("/");
+    expect(await screen.findByRole("link", { name: "Clôtures" })).toHaveAttribute("href", "/cash/closings");
+    expect(document.querySelector("[aria-expanded]")).toBeNull();
+  });
 });

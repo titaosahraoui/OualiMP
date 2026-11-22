@@ -35,6 +35,7 @@ Element.prototype.scrollIntoView ??= () => {};
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterEach(() => {
   cleanup();
+  window.localStorage.clear(); // remembered menu sections and the like stay with their test
   server.resetHandlers();
 });
 afterAll(() => server.close());

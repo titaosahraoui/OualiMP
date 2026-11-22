@@ -60,12 +60,15 @@ const ADMIN_ONLY: NavItem[] = [
 const SALES: NavSection = { label: "navSection.sales", items: [ORDERS, NEW_ORDER, CLIENTS] };
 
 /** Menu sections for a role; an empty list means no menu is shown. */
+/** From this many titled sections on, titled sections collapse so the whole menu fits a laptop screen. */
+export const COLLAPSE_FROM = 3;
+
 export function navSectionsFor(role: Role): NavSection[] {
   switch (role) {
     case "commercial_agent":
       return [SALES];
     case "cashier":
-      return [{ label: "navSection.cash", items: [CASH_DESK, CONFIRMATIONS, DEPOSITS_TODAY, CASH_CLOSING] }, { label: "navSection.sales", items: [CLIENTS] }];
+      return [{ label: "navSection.cash", items: [CASH_DESK, CONFIRMATIONS, DEPOSITS_TODAY, CASH_CLOSING, CLOSINGS] }, { label: "navSection.sales", items: [CLIENTS] }];
     case "manager":
       return [SALES, { label: "navSection.cash", items: [DEPOSITS, CLOSINGS] }, FLEET];
     case "gate_guard":
