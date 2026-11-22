@@ -92,3 +92,30 @@ it("labels an order cancelled before confirmation Annulée, and one closed early
   expect(await within(table).findByText("Annulée")).toBeInTheDocument();
   expect(within(table).getByText("Clôturée")).toBeInTheDocument();
 });
+
+it("starts filtered by the status in the address", async () => {
+  const seen: URLSearchParams[] = [];
+  server.use(
+    http.get("*/api/orders", ({ request }) => {
+      seen.push(new URL(request.url).searchParams);
+      return HttpResponse.json([]);
+    }),
+  );
+  renderApp("/orders?status=in_progress");
+  await screen.findByText("Aucune commande");
+  expect(seen[0].get("status")).toBe("in_progress");
+  expect(screen.getByRole("textbox", { name: "Statut" })).toHaveValue("En cours");
+});
+
+it("ignores an unknown status in the address", async () => {
+  const seen: URLSearchParams[] = [];
+  server.use(
+    http.get("*/api/orders", ({ request }) => {
+      seen.push(new URL(request.url).searchParams);
+      return HttpResponse.json([]);
+    }),
+  );
+  renderApp("/orders?status=bogus");
+  await screen.findByText("Aucune commande");
+  expect(seen[0].get("status")).toBeNull();
+});

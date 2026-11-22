@@ -877,5 +877,13 @@
       "empty": "Aucun loueur pour l'instant",
       "name": "Nom"
     }
+  },
+  "home": {
+    "awaitingCashier": "Commandes à confirmer par la caisse",
+    "delivering": "Commandes en cours de livraison",
+    "internalToApprove": "Commandes internes à approuver",
+    "ordersToConfirm": "Commandes à confirmer",
+    "increasesToConfirm": "Augmentations à confirmer",
+    "recordDeposit": "Encaisser un versement"
   }
 }

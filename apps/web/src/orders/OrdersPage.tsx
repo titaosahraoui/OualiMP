@@ -2,7 +2,7 @@ import { Alert, Anchor, Group, Select, Stack, Table, Text, TextInput, Title } fr
 import { useDebouncedValue } from "@mantine/hooks";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 import { ApiError, errorMessage } from "../api/errors";
 import { formatDateTime, formatDzd, formatM3 } from "../format";
@@ -11,10 +11,27 @@ import { displayStatus, StatusBadge } from "./StatusBadge";
 
 const STATUSES: OrderStatus[] = ["awaiting_confirmation", "open", "in_progress", "completed", "closed_early"];
 
+function isStatus(value: string | null): value is OrderStatus {
+  return STATUSES.includes(value as OrderStatus);
+}
+
 export function OrdersPage() {
   const { t } = useTranslation();
   const { plants } = useMyPlants();
-  const [status, setStatus] = useState<OrderStatus | null>(null);
+  // The status filter lives in the address, so the home page can link to a filtered list.
+  const [params, setParams] = useSearchParams();
+  const raw = params.get("status");
+  const status = isStatus(raw) ? raw : null;
+  const setStatus = (next: OrderStatus | null) =>
+    setParams(
+      (prev) => {
+        const p = new URLSearchParams(prev);
+        if (next) p.set("status", next);
+        else p.delete("status");
+        return p;
+      },
+      { replace: true },
+    );
   const [plantId, setPlantId] = useState<string | null>(null);
   const [text, setText] = useState("");
   const [q] = useDebouncedValue(text.trim(), 250);
