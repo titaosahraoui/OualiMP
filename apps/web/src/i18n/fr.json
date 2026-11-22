@@ -879,7 +879,8 @@
       "editTitle": "Modifier {{name}}",
       "empty": "Aucun loueur pour l'instant",
       "name": "Nom"
-    }
+    },
+    "moreActions": "Autres actions pour {{label}}"
   },
   "home": {
     "awaitingCashier": "Commandes à confirmer par la caisse",

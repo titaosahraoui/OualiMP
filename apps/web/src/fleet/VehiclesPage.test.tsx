@@ -166,7 +166,8 @@ it("Out of Service asks for a reason and calls the route", async () => {
   const { calls } = fleetApi([OWNED]);
   const { user } = renderApp("/fleet/vehicles");
   await screen.findByText("Toupie 1");
-  await user.click(within(row("12345-100-16")).getByRole("button", { name: "Mettre hors service" }));
+  await user.click(within(row("12345-100-16")).getByRole("button", { name: "Autres actions pour Toupie 1" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Mettre hors service" }));
   const dialog = await screen.findByRole("dialog");
   const confirm = within(dialog).getByRole("button", { name: "Confirmer" });
   expect(confirm).toBeDisabled();
@@ -181,7 +182,41 @@ it("puts a vehicle back in service", async () => {
   const { calls } = fleetApi([RENTED]);
   const { user } = renderApp("/fleet/vehicles");
   await screen.findByText("Toupie louée");
-  await user.click(within(row("22222-100-16")).getByRole("button", { name: "Remettre en service" }));
+  await user.click(within(row("22222-100-16")).getByRole("button", { name: "Autres actions pour Toupie louée" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Remettre en service" }));
   await waitFor(() => expect(within(row("22222-100-16")).queryByText("Hors service")).toBeNull());
   expect(calls).toEqual(["back:v-2"]);
+});
+
+it("each row shows only Modifier; the other actions wait in a menu", async () => {
+  const { calls } = fleetApi([OWNED]);
+  const { user } = renderApp("/fleet/vehicles");
+  await screen.findByText("Toupie 1");
+  const r = row("12345-100-16");
+  expect(within(r).getByRole("button", { name: "Modifier" })).toBeInTheDocument();
+  expect(within(r).queryByRole("button", { name: "Désactiver" })).toBeNull();
+  expect(within(r).queryByRole("button", { name: "Mettre hors service" })).toBeNull();
+  await user.click(within(r).getByRole("button", { name: "Autres actions pour Toupie 1" }));
+  expect(await screen.findByRole("menuitem", { name: "Désactiver" })).toBeInTheDocument();
+  await user.click(screen.getByRole("menuitem", { name: "Mettre hors service" }));
+  expect(await screen.findByRole("dialog")).toHaveTextContent("Motif");
+  expect(calls).toEqual([]);
+});
+
+it("vehicles are grouped by Plant, mixer trucks before pumps, then by label", async () => {
+  const P2 = { home_plant_id: "p2", home_plant_code: "P2" };
+  fleetApi([
+    { ...OWNED, id: "a", plate: "P2-PUMP", label: "Pompe A", kind: "pump", capacity_m3: null, ...P2 },
+    { ...OWNED, id: "b", plate: "P1-PUMP", label: "Pompe B", kind: "pump", capacity_m3: null },
+    { ...OWNED, id: "c", plate: "P2-T10", label: "Toupie 10", ...P2 },
+    { ...OWNED, id: "d", plate: "P1-T2", label: "Toupie 2" },
+    { ...OWNED, id: "e", plate: "P1-T10", label: "Toupie 10" },
+  ]);
+  renderApp("/fleet/vehicles");
+  await screen.findByText("Pompe A");
+  const plates = within(screen.getByRole("table"))
+    .getAllByRole("row")
+    .slice(1)
+    .map((r) => within(r).getAllByRole("cell")[0].textContent);
+  expect(plates).toEqual(["P1-T2", "P1-T10", "P1-PUMP", "P2-T10", "P2-PUMP"]);
 });
