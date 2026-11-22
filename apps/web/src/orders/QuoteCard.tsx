@@ -5,7 +5,8 @@ import { formatDzd } from "../format";
 import type { Quote } from "./queries";
 
 /** The price breakdown exactly as the API computed it; nothing is calculated in the browser. */
-export function QuoteCard({ quote, loading }: { quote: Quote | null; loading?: boolean }) {
+/** `hint` says what the card is waiting for while there is no quote yet. */
+export function QuoteCard({ quote, loading, hint }: { quote: Quote | null; loading?: boolean; hint?: string }) {
   const { t } = useTranslation();
   const row = (label: string, value: string | null, strong = false) =>
     value === null ? null : (
@@ -23,7 +24,7 @@ export function QuoteCard({ quote, loading }: { quote: Quote | null; loading?: b
       <Stack gap={4} opacity={loading ? 0.5 : 1}>
         {!quote && (
           <Text size="sm" c="dimmed">
-            {loading ? t("orders.quoteLoading") : ""}
+            {loading ? t("orders.quoteLoading") : (hint ?? "")}
           </Text>
         )}
         {quote && (

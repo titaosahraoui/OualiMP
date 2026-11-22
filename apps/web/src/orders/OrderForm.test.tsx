@@ -273,3 +273,41 @@ describe("Customer account beside the form", () => {
     expect(screen.queryByText(OVER)).toBeNull();
   }, 40000);
 });
+
+describe("discount ceiling on the Remise field", () => {
+  const ceilingOf = (pct: string | null) =>
+    http.get("*/api/auth/me/ceiling", () =>
+      HttpResponse.json({ discount_max_pct: pct, cash_order_max_amount: null, credit_limit_max: null, unallocated_deposit_max: null }),
+    );
+
+  it("flags a discount above the ceiling on the field and blocks saving", async () => {
+    const { quotes } = mockApi();
+    server.use(ceilingOf("5.00"));
+    const { user } = renderApp("/orders/new");
+    await fillSale(user);
+    await fill(user, "Remise (%)", "8");
+    expect(await screen.findByText("Au-dessus de votre remise maximale (5,00 %)")).toBeInTheDocument();
+    expect(screen.getByLabelText("Remise (%)")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByRole("button", { name: "Enregistrer la commande" })).toBeDisabled();
+    expect(quotes.some((q) => q.discount_pct === "8")).toBe(false);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("no ceiling means any discount is accepted", async () => {
+    mockMe({ ...AGENT_P1, role: "manager" });
+    const { quotes } = mockApi();
+    server.use(ceilingOf(null));
+    const { user } = renderApp("/orders/new");
+    await fillSale(user);
+    await fill(user, "Remise (%)", "40");
+    await waitFor(() => expect(quotes.some((q) => q.discount_pct === "40")).toBe(true));
+    expect(screen.queryByText(/Au-dessus de votre remise maximale/)).toBeNull();
+    expect(screen.getByLabelText("Remise (%)")).not.toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("explains the empty price card", async () => {
+    mockApi();
+    renderApp("/orders/new");
+    expect(await screen.findByText(/Le prix s'affiche dès que le client, le produit, la quantité et la destination sont saisis/)).toBeInTheDocument();
+  });
+});

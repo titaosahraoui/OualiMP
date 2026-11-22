@@ -429,6 +429,8 @@
     "closeCreditWarning": "Le montant du volume non retiré sera crédité sur le compte du client.",
     "closeConfirm": "Confirmer la clôture",
     "discountCeiling": "Remise max : {{max}}",
+    "discountAboveCeiling": "Au-dessus de votre remise maximale ({{max}})",
+    "quoteHint": "Le prix s'affiche dès que le client, le produit, la quantité et la destination sont saisis",
     "sectionParty": "Client et site",
     "sectionConcrete": "Béton",
     "sectionDelivery": "Livraison",
