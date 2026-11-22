@@ -16,6 +16,9 @@ class EntryOut(BaseModel):
     amount: SignedMoney
     balance_after: SignedMoney
     label: str | None
+    # The document behind the line ("order", "deposit", "adjustment"), so the statement can link to it.
+    ref_type: str | None
+    ref_id: uuid.UUID | None
     note: str | None
     actor_name: str | None
 

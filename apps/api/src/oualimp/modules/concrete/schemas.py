@@ -71,6 +71,7 @@ class DeliveryNoteOut(BaseModel):
     created_at: datetime
     exited_at: datetime | None
     plant: DeliveryNotePlantOut
+    order_id: uuid.UUID
     order_number: str
     customer: DeliveryNoteCustomerOut | None
     internal_recipient: str | None

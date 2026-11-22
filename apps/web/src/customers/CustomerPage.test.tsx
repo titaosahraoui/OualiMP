@@ -32,8 +32,8 @@ const ACCOUNT: Account = {
   available_credit: "99925.00",
   next_before: null,
   entries: [
-    { seq: 2, at: "2026-11-10T09:00:00Z", kind: "order_charge", amount: "-175.00", balance_after: "-75.00", label: "BC-1", note: null, actor_name: "Karim" },
-    { seq: 1, at: "2026-11-09T09:00:00Z", kind: "deposit", amount: "100.00", balance_after: "100.00", label: "RC-2026-000001", note: null, actor_name: "Ali" },
+    { seq: 2, at: "2026-11-10T09:00:00Z", kind: "order_charge", amount: "-175.00", balance_after: "-75.00", label: "BC-1", ref_type: "order", ref_id: "o4", note: null, actor_name: "Karim" },
+    { seq: 1, at: "2026-11-09T09:00:00Z", kind: "deposit", amount: "100.00", balance_after: "100.00", label: "RC-2026-000001", ref_type: "deposit", ref_id: "d1", note: null, actor_name: "Ali" },
   ],
 };
 
@@ -168,4 +168,18 @@ it("loads older entries with 'Charger plus' using before", async () => {
   await user.click(await screen.findByRole("button", { name: "Charger plus" }));
   expect(await screen.findByText("RC-OLD")).toBeInTheDocument();
   expect(befores).toEqual([null, "1"]);
+});
+
+it("statement documents link to their Order and Receipt", async () => {
+  setup(CASHIER);
+  renderApp("/customers/c1");
+  expect(await screen.findByRole("link", { name: "BC-1" })).toHaveAttribute("href", "/orders/o4");
+  expect(screen.getByRole("link", { name: "RC-2026-000001" })).toHaveAttribute("href", "/cash/receipts/d1");
+});
+
+it("an agent, who cannot open receipts, gets the Order link but plain receipt numbers", async () => {
+  setup(AGENT);
+  renderApp("/customers/c1");
+  expect(await screen.findByRole("link", { name: "BC-1" })).toHaveAttribute("href", "/orders/o4");
+  expect(screen.getByText("RC-2026-000001").closest("a")).toBeNull();
 });

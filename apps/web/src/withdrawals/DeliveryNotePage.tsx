@@ -2,10 +2,13 @@ import { Alert, Button, Group, SimpleGrid, Stack, Text, Title } from "@mantine/c
 import { useTranslation } from "react-i18next";
 import { useParams } from "react-router-dom";
 
+import { useAuth } from "../auth/AuthProvider";
+
 import { ApiError, errorMessage } from "../api/errors";
 import { formatDateTime, formatM3 } from "../format";
 import { useDeliveryNote } from "./queries";
 import { Barcode } from "./Barcode";
+import { BackLink } from "../layout/BackLink";
 import "./deliveryNote.css";
 
 function Line({ label, value }: { label: string; value: string | null | undefined }) {
@@ -27,6 +30,7 @@ export function DeliveryNotePage() {
   const { id = "" } = useParams();
   const note = useDeliveryNote(id);
   const w = note.data;
+  const { user } = useAuth();
 
   return (
     <Stack>
@@ -37,6 +41,12 @@ export function DeliveryNotePage() {
       )}
       {w && (
         <>
+          {/* A Gate Guard cannot open Orders: their way back is the gate. */}
+          {user?.role === "gate_guard" ? (
+            <BackLink to="/gate" label={t("nav.gate")} />
+          ) : (
+            <BackLink to={`/orders/${w.order_id}`} label={t("deliveryNote.backToOrder", { number: w.order_number })} />
+          )}
           <Group className="no-print">
             <Button onClick={() => window.print()}>{t("deliveryNote.print")}</Button>
           </Group>

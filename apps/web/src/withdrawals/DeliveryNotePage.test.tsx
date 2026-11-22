@@ -15,6 +15,7 @@ const NOTE = {
   created_at: "2026-01-05T10:00:00Z",
   exited_at: null,
   plant: { code: "P1", name: "Centrale 1" },
+  order_id: "o1",
   order_number: "CMD-P1-2026-000001",
   customer: { display_name: "Sarl Batir", phone: "0550123456" },
   internal_recipient: null,
@@ -84,4 +85,13 @@ describe("DeliveryNotePage", () => {
     expect(printSpy).toHaveBeenCalled();
     printSpy.mockRestore();
   });
+});
+
+it("links back to its Order, and hides the link when printing", async () => {
+  mockMe({ ...AGENT, plants: [P1] });
+  server.use(http.get("*/api/withdrawals/w1/note", () => HttpResponse.json(NOTE)));
+  renderApp("/withdrawals/w1/note");
+  const back = await screen.findByRole("link", { name: "Commande CMD-P1-2026-000001" });
+  expect(back).toHaveAttribute("href", "/orders/o1");
+  expect(back.closest(".no-print")).not.toBeNull();
 });

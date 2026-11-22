@@ -1569,6 +1569,11 @@ export interface components {
             internal_recipient: string | null;
             /** Number */
             number: string;
+            /**
+             * Order Id
+             * Format: uuid
+             */
+            order_id: string;
             /** Order Number */
             order_number: string;
             plant: components["schemas"]["DeliveryNotePlantOut"];
@@ -1754,6 +1759,10 @@ export interface components {
             label: string | null;
             /** Note */
             note: string | null;
+            /** Ref Id */
+            ref_id: string | null;
+            /** Ref Type */
+            ref_type: string | null;
             /** Seq */
             seq: number;
         };

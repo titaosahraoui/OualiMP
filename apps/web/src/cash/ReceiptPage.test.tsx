@@ -56,3 +56,11 @@ it("cancelled receipt shows ANNULÉ", async () => {
   renderApp("/cash/receipts/d1");
   expect(await screen.findByText("ANNULÉ")).toBeInTheDocument();
 });
+
+it("links back to the deposits", async () => {
+  server.use(http.get("*/api/deposits/d1/receipt", () => HttpResponse.json(RECEIPT)));
+  renderApp("/cash/receipts/d1");
+  const back = await screen.findByRole("link", { name: "Versements" });
+  expect(back).toHaveAttribute("href", "/cash/deposits");
+  expect(back.closest(".no-print")).not.toBeNull();
+});

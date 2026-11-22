@@ -22,6 +22,7 @@ import {
   type Order,
 } from "./queries";
 import { QuoteCard } from "./QuoteCard";
+import { BackLink } from "../layout/BackLink";
 import { displayStatus, StatusBadge } from "./StatusBadge";
 import { WithdrawalsCard } from "./WithdrawalsCard";
 import { QuantityActions } from "./QuantityActions";
@@ -255,6 +256,11 @@ export function OrderPage() {
 
   return (
     <Stack maw={1200}>
+      {user?.role === "cashier" ? (
+        <BackLink to="/cash/orders" label={t("nav.confirmations")} />
+      ) : (
+        <BackLink to="/orders" label={t("nav.orders")} />
+      )}
       <Group justify="space-between">
         <Group>
           <Title order={2}>{order.number}</Title>

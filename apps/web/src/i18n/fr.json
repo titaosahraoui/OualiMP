@@ -778,7 +778,8 @@
     "driverSign": "Le chauffeur",
     "customerSign": "Le client",
     "cancelled": "ANNULÉ",
-    "print": "Imprimer"
+    "print": "Imprimer",
+    "backToOrder": "Commande {{number}}"
   },
   "gate": {
     "title": "Sortie usine",

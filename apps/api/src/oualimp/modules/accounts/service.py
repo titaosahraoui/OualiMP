@@ -21,6 +21,8 @@ class StatementLine:
     amount: Decimal
     balance_after: Decimal
     label: str | None
+    ref_type: str | None
+    ref_id: uuid.UUID | None
     note: str | None
     actor_name: str | None
 
@@ -96,6 +98,8 @@ def statement(
             AccountEntry.kind,
             AccountEntry.amount,
             AccountEntry.label,
+            AccountEntry.ref_type,
+            AccountEntry.ref_id,
             AccountEntry.note,
             AccountEntry.actor_name,
             running,

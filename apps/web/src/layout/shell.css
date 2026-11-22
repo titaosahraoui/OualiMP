@@ -16,3 +16,10 @@
 .shell-section-toggle:hover {
   background: var(--mantine-color-default-hover);
 }
+
+/* Navigation aids (back links) never reach paper. */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}

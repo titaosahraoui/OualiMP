@@ -42,6 +42,7 @@ def delivery_note_out(w: Withdrawal, company_name: str) -> DeliveryNoteOut:
         created_at=w.created_at,
         exited_at=w.exited_at,
         plant=DeliveryNotePlantOut(code=o.plant.code, name=o.plant.name),
+        order_id=o.id,
         order_number=o.number,
         customer=customer,
         internal_recipient=o.internal_recipient,

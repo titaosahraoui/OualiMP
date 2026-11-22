@@ -1243,6 +1243,11 @@
             "title": "Number",
             "type": "string"
           },
+          "order_id": {
+            "format": "uuid",
+            "title": "Order Id",
+            "type": "string"
+          },
           "order_number": {
             "title": "Order Number",
             "type": "string"
@@ -1276,6 +1281,7 @@
           "created_at",
           "exited_at",
           "plant",
+          "order_id",
           "order_number",
           "customer",
           "internal_recipient",
@@ -1843,6 +1849,29 @@
             ],
             "title": "Note"
           },
+          "ref_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref Id"
+          },
+          "ref_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref Type"
+          },
           "seq": {
             "title": "Seq",
             "type": "integer"
@@ -1855,6 +1884,8 @@
           "amount",
           "balance_after",
           "label",
+          "ref_type",
+          "ref_id",
           "note",
           "actor_name"
         ],
