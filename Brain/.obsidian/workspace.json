@@ -6,40 +6,18 @@
       {
         "id": "1ff197869ac168ef",
         "type": "tabs",
-        "dimension": 60.18518518518518,
         "children": [
           {
             "id": "a5c9b051f82b7860",
-            "type": "leaf",
-            "state": {
-              "type": "markdown",
-              "state": {
-                "file": "Project OualiMP.md",
-                "mode": "source",
-                "source": false
-              },
-              "icon": "lucide-file",
-              "title": "Project OualiMP"
-            }
-          }
-        ]
-      },
-      {
-        "id": "8c1656ac25efb216",
-        "type": "tabs",
-        "dimension": 39.81481481481482,
-        "children": [
-          {
-            "id": "4abc9eb12157ed03",
             "type": "leaf",
             "state": {
               "type": "canvas",
               "state": {
                 "file": "Workflows.canvas",
                 "viewState": {
-                  "x": -91.98394188226561,
-                  "y": 227.19203945877408,
-                  "zoom": -0.6666666666666669
+                  "x": 1546.7991914674558,
+                  "y": 9063.621360002755,
+                  "zoom": -1.531042676488559
                 }
               },
               "icon": "lucide-layout-dashboard",
@@ -124,7 +102,7 @@
             "state": {
               "type": "backlink",
               "state": {
-                "file": "Project OualiMP.md",
+                "file": "Workflows.canvas",
                 "collapseAll": false,
                 "extraContext": false,
                 "sortOrder": "alphabetical",
@@ -143,7 +121,7 @@
             "state": {
               "type": "outgoing-link",
               "state": {
-                "file": "Project OualiMP.md",
+                "file": "Workflows.canvas",
                 "linksCollapsed": false,
                 "unlinkedCollapsed": true
               },
@@ -186,7 +164,7 @@
             "state": {
               "type": "outline",
               "state": {
-                "file": "Project OualiMP.md",
+                "file": "Workflows.canvas",
                 "followCursor": false,
                 "showSearch": false,
                 "searchQuery": ""
@@ -215,8 +193,20 @@
   },
   "active": "a5c9b051f82b7860",
   "lastOpenFiles": [
+    "ux-audit/manager-reduce.jpg",
+    "ux-audit/manager-order-actions.jpg",
+    "ux-audit/manager-internal-approve.jpg",
+    "ux-audit/manager-close-early.jpg",
+    "ux-audit/manager-adjustment.jpg",
+    "ux-audit/gate-unknown.jpg",
+    "ux-audit/gate-home.jpg",
+    "ux-audit/gate-duplicate.jpg",
+    "ux-audit/fleet-vehicles.jpg",
+    "ux-audit/fleet-lessors.jpg",
+    "ux-audit/fleet-figures.jpg",
     "Workflows.canvas",
-    "mermaid-diagram.png",
+    "OualiMP Workflow Canvas.md",
+    "ux-audit",
     "Project OualiMP.md",
     "Untitled.base",
     "Untitled",
