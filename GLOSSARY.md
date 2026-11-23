@@ -13,11 +13,11 @@ Staff member at the first desk of a Plant who takes Orders and records Withdrawa
 _Avoid_: Poste 1, vendeur, agent (alone)
 
 **Cashier**:
-Staff member at the second desk who records Deposits for every product line of the company, not only concrete.
+Staff member at the second desk who takes Order Payments and Account Top-ups for every product line of the company, not only concrete, and pays out cash Refunds.
 _Avoid_: Poste 2, finance, caissier
 
 **Manager**:
-Staff member responsible for one or more Plants; approves Overrides and discounts beyond an agent's ceiling.
+Staff member responsible for one or more Plants; approves discounts beyond an agent's ceiling.
 _Avoid_: Chef, responsable
 
 **Gate Guard**:
@@ -25,7 +25,7 @@ Staff member at a Plant's exit who scans Delivery Notes to record Gate Exits.
 _Avoid_: Gardien, security
 
 **Admin**:
-User who manages reference data (prices, Plants, users, role ceilings) and sees the company-wide dashboard.
+User who manages reference data (prices, Plants, users, role ceilings), sees the company-wide dashboard, and alone grants Overrides and takes Refund Decisions.
 
 ## Customers and money
 
@@ -34,31 +34,39 @@ A business or an individual who buys from the company. Shared across all Plants.
 _Avoid_: Client account, buyer
 
 **Walk-in Customer**:
-A Customer recorded from just a name and an optional phone when an Order is taken, flagged occasional. Has no Credit Limit, so pays in full before the Payment Confirmation; recognised by phone when they return and can be promoted to a regular Customer, keeping the same Customer Account.
+A Customer recorded from just a name and an optional phone when an Order is taken, flagged occasional. Pays like any Customer; recognised by phone when they return and can be promoted to a regular Customer, keeping the same Customer Account.
 _Avoid_: client de passage (in code), DIVERS, one-shot
 
 **Customer Account**:
 The running money position of a Customer with the company, made of ledger entries; its balance is the sum of those entries. One per Customer, across all products and Plants.
 _Avoid_: Solde, wallet, compte
 
-**Deposit**:
-Money received from a Customer by a Cashier and credited to their Customer Account, independent of any specific Order.
-_Avoid_: Versement, payment (alone), encaissement
+**Account Top-up**:
+Money (cash or cheque) received from a Customer by a Cashier and credited to their Customer Account, independent of any specific Order. Stored as `deposit` in code and database.
+_Avoid_: Deposit (in new text), versement, alimentation
+
+**Order Payment**:
+Money received by a Cashier for one specific Order (or quantity increase): cash, cheque, Account Debit (from the Customer Account's available balance) or Internal (Internal Orders only, no money). Also posted to the Customer Account. An Order may receive several.
+_Avoid_: Paiement de commande (in code), payment (alone), encaissement
+
+**Refund Decision**:
+Money going back to a Customer (reduction, early close or cancellation of a paid Order) held until an Admin chooses credit to the Customer Account or a cash Refund. Held money is not usable.
+_Avoid_: Avoir, blocked balance
+
+**Refund**:
+Cash paid out by a Cashier to a Customer after an Admin's Refund Decision, with a Receipt.
+_Avoid_: Remboursement (in code), payout
 
 **Debt**:
-The amount by which a Customer Account balance is below zero.
+The amount by which a Customer Account balance is below zero. Only created by an Override.
 _Avoid_: Dette, credit (as a noun for the balance)
 
-**Credit Limit**:
-The maximum Debt a Customer is allowed to reach. Set per Customer by a Commercial Agent, Manager or Admin, each within their role's ceiling.
-_Avoid_: Dette max, plafond, solde min
-
 **Override**:
-A one-off, recorded approval by a Manager or Admin letting a Payment Confirmation take a Customer beyond their Credit Limit.
+A one-off, recorded approval by an Admin letting one Order be confirmed with an unpaid remainder, which becomes Debt. Requested by the Cashier or granted directly by the Admin.
 _Avoid_: Exception, dérogation
 
 **Receipt**:
-The numbered document given to a Customer for a Deposit.
+The numbered document given for every movement of money at the desk: Account Top-up, Order Payment or Refund. One numbering series.
 _Avoid_: Reçu, bon de versement
 
 **Opening Balance**:
@@ -66,7 +74,7 @@ The single ledger entry that carries a Customer's balance over from the system u
 _Avoid_: Report, solde initial
 
 **Cash Closing**:
-The Cashier's end-of-day count of cash on hand, compared with the cash Deposits recorded that day.
+The Cashier's end-of-day count of cash on hand, compared with that day's cash Account Top-ups and cash Order Payments minus cash Refunds paid. Cheques are listed apart.
 _Avoid_: Clôture de caisse, Z report
 
 ## Concrete sales
@@ -88,15 +96,15 @@ The price per m³ of an Order before VAT: product + transport (km × price per k
 _Avoid_: Prix/U, PU
 
 **Payment Confirmation**:
-The Cashier's approval of an Order (or of a quantity increase), after which its value is charged to the Customer Account and Withdrawals may start. Any shortfall becomes Debt within the Credit Limit.
+What happens automatically when an Order (or a quantity increase) is fully paid, or paid with an Override for the rest: its value is charged to the Customer Account and Withdrawals may start. There is no separate confirm step.
 _Avoid_: Validation, encaissement
 
 **Pending charge**:
-What a Payment Confirmation would charge now: an Order awaiting confirmation (its total) or a pending quantity increase (its amount), with the change it makes to the Order once charged. Decided by the concrete module; the cash desk only checks the Credit Limit and Override, then posts it.
-_Avoid_: Montant dû, reste à payer
+What a Payment Confirmation would charge now: an Order awaiting confirmation (its total) or a pending quantity increase (its amount), with the change it makes to the Order once charged. Decided by the concrete module; the cash desk takes Order Payments against it and posts it once covered.
+_Avoid_: Montant dû
 
 **Internal Order**:
-An Order for the company's own use (e.g. Sarl Ouali) with no price and no Customer Account; approved by a Manager instead of a Payment Confirmation.
+An Order for the company's own use (e.g. Sarl Ouali) with no price and no Customer Account; confirmed at the cash desk with an Internal Order Payment.
 _Avoid_: Consommation interne, free order
 
 **Adjustment**:
@@ -128,7 +136,7 @@ A Withdrawal picked up by the Customer's own truck; its Order carries no transpo
 _Avoid_: Enlèvement client, pickup
 
 **Order status**:
-_Awaiting confirmation_, _Open_ (confirmed, no Withdrawal yet), _In progress_, _Completed_ (the whole quantity has exited the gate; a printed but unscanned Delivery Note keeps the Order in progress), or _Closed early_ (remaining quantity released).
+_Awaiting payment_, _Open_ (confirmed, no Withdrawal yet), _In progress_, _Completed_ (the whole quantity has exited the gate; a printed but unscanned Delivery Note keeps the Order in progress), or _Closed early_ (remaining quantity released).
 
 **Withdrawal status**:
 _Created_ (Delivery Note printed), _Exited_ (scanned at the gate, i.e. delivered), or _Cancelled_ (never left the Plant; quantity returns to the Order).
