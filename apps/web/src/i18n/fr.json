@@ -217,6 +217,13 @@
     "immutable": "Un tarif enregistré ne peut plus être modifié : créez-en un nouveau avec une date d'effet."
   },
   "customers": {
+    "occasional": {
+      "badge": "passage",
+      "filter": "Occasionnels",
+      "promote": "Enregistrer comme client habituel",
+      "returning": "Ce client revient — l'enregistrer ?",
+      "returningHint": "C'est au moins sa 2e commande comme client de passage. Complétez sa fiche pour en faire un client habituel."
+    },
     "title": "Clients",
     "search": "Rechercher un client",
     "searchHelp": "Nom, raison sociale, téléphone, NIF ou N° ancien (2 caractères minimum)",

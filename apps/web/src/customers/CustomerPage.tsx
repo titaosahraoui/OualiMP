@@ -1,5 +1,5 @@
 import { Alert, Anchor, Badge, Button, Group, Paper, SimpleGrid, Stack, Table, Text, Title } from "@mantine/core";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
@@ -10,6 +10,7 @@ import { useAuth } from "../auth/AuthProvider";
 import { formatDateTime, formatDzd } from "../format";
 import { CreditLimitForm } from "./CreditLimitForm";
 import { CustomerForm } from "./CustomerForm";
+import { OccasionalBadge } from "./OccasionalBadge";
 import { CUSTOMERS_KEY, errorText } from "./queries";
 
 function Figure({ label, value, testId }: { label: string; value: string; testId?: string }) {
@@ -68,15 +69,29 @@ export function CustomerPage() {
     getNextPageParam: (last) => last.next_before ?? undefined,
   });
 
+  const queryClient = useQueryClient();
+  // A Walk-in Customer becomes a regular one: same id, same account.
+  const promote = useMutation({
+    mutationFn: async () => {
+      const { data, error } = await api.PATCH("/api/customers/{customer_id}", {
+        params: { path: { customer_id: id } },
+        body: { occasional: false },
+      });
+      if (!data) throw new ApiError(errorCode(error));
+      return data;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: CUSTOMERS_KEY }),
+  });
+
   const c = customer.data;
   const head = account.data?.pages[0];
   const entries = account.data?.pages.flatMap((p) => p.entries) ?? [];
 
   return (
     <Stack>
-      {(customer.isError || account.isError) && (
+      {(customer.isError || account.isError || promote.isError) && (
         <Alert color="red" role="alert">
-          {errorText(customer.error ?? account.error, errorMessage)}
+          {errorText(customer.error ?? account.error ?? promote.error, errorMessage)}
         </Alert>
       )}
       {c && (
@@ -90,14 +105,22 @@ export function CustomerPage() {
                     {t("customers.inactive")}
                   </Badge>
                 )}
+                <OccasionalBadge show={c.occasional} />
               </Group>
               <Text size="sm" c="dimmed">
                 {t(`customers.${c.kind}`)} · {t("customers.since", { date: formatDateTime(c.created_at).slice(0, 10) })}
               </Text>
             </Stack>
-            <Button variant="light" onClick={() => setEditing(true)}>
-              {t("customers.edit")}
-            </Button>
+            <Group gap="xs">
+              {c.occasional && (
+                <Button loading={promote.isPending} onClick={() => promote.mutate()}>
+                  {t("customers.occasional.promote")}
+                </Button>
+              )}
+              <Button variant="light" onClick={() => setEditing(true)}>
+                {t("customers.edit")}
+              </Button>
+            </Group>
           </Group>
           <SimpleGrid cols={{ base: 1, sm: 3 }}>
             <Text>
@@ -126,7 +149,7 @@ export function CustomerPage() {
             <Figure label={t("account.creditLimit")} value={formatDzd(head.credit_limit)} />
             <Figure label={t("account.availableCredit")} value={formatDzd(head.available_credit)} />
           </SimpleGrid>
-          {canSetLimit && c && (
+          {canSetLimit && c && !c.occasional && (
             <Group>
               <Button variant="light" onClick={() => setEditingLimit(true)}>
                 {t("account.editLimit")}

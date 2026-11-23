@@ -184,3 +184,35 @@ it("an agent, who cannot open receipts, gets the Order link but plain receipt nu
   expect(await screen.findByRole("link", { name: "BC-1" })).toHaveAttribute("href", "/orders/o4");
   expect(screen.getByText("RC-2026-000001").closest("a")).toBeNull();
 });
+
+describe("walk-in customer", () => {
+  const WALK_IN: Customer = { ...CUSTOMER, occasional: true, credit_limit: "0.00", nif: null, legacy_number: null };
+
+  it("shows the passage badge, hides the credit limit form, and promotes them", async () => {
+    mockMe(AGENT);
+    const patches: unknown[] = [];
+    let current = WALK_IN;
+    server.use(
+      http.get("*/api/customers/:id", () => HttpResponse.json(current)),
+      http.get("*/api/customers/:id/account", () => HttpResponse.json({ ...ACCOUNT, credit_limit: "0.00" })),
+      http.patch("*/api/customers/:id", async ({ request }) => {
+        patches.push(await request.json());
+        current = { ...WALK_IN, occasional: false };
+        return HttpResponse.json(current);
+      }),
+    );
+    const { user } = renderApp(`/customers/${CUSTOMER.id}`);
+    expect(await screen.findByText("passage")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /plafond/i })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Enregistrer comme client habituel" }));
+    await waitFor(() => expect(patches).toEqual([{ occasional: false }]));
+    await waitFor(() => expect(screen.queryByText("passage")).toBeNull());
+  });
+
+  it("a regular customer has no promote button", async () => {
+    setup(AGENT);
+    renderApp(`/customers/${CUSTOMER.id}`);
+    await screen.findByText("Sarl Batir");
+    expect(screen.queryByRole("button", { name: "Enregistrer comme client habituel" })).toBeNull();
+  });
+});

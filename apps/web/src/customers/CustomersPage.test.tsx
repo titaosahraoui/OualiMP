@@ -115,3 +115,21 @@ it("creates an individual customer sending the individual's name", async () => {
   await waitFor(() => expect(sent).toHaveLength(1));
   expect(sent[0]).toMatchObject({ kind: "individual", name: "Omar Z" });
 });
+
+it("the Occasionnels switch lists only walk-in customers", async () => {
+  const seen: (string | null)[] = [];
+  server.use(
+    http.get("*/api/customers", ({ request }) => {
+      const occasional = new URL(request.url).searchParams.get("occasional");
+      seen.push(occasional);
+      return HttpResponse.json(occasional === "only" ? [{ ...BATIR, display_name: "Karim", occasional: true }] : [BATIR]);
+    }),
+  );
+  const { user } = renderApp("/customers");
+  await screen.findByText("Sarl Batir");
+  expect(seen[0]).toBe("exclude");
+  await user.click(screen.getByLabelText("Occasionnels"));
+  expect(await screen.findByText("Karim")).toBeInTheDocument();
+  expect(screen.getByText("passage")).toBeInTheDocument();
+  expect(seen).toContain("only");
+});
