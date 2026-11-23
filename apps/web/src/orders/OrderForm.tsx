@@ -25,6 +25,7 @@ import { formatDzd, formatPct, looksLikeGroupedThousands } from "../format";
 import { DestinationPicker, NO_PLACE, type Place } from "../geo/DestinationPicker";
 import { discountOverCeiling } from "./ceiling";
 import { parseDiscount, parseKm, parseQuantity } from "./parse";
+import { DeliverySuggestionCard } from "./DeliverySuggestionCard";
 import { QuoteCard } from "./QuoteCard";
 import {
   useCreateOrder,
@@ -77,6 +78,7 @@ export function OrderForm() {
   const [admixtureId, setAdmixtureId] = useState<string | null>(null);
   const [collected, setCollected] = useState(false);
   const [withPump, setWithPump] = useState(false);
+  const [pumpId, setPumpId] = useState<string | null>(null);
   const [km, setKm] = useState("");
   const [quantity, setQuantity] = useState("");
   const [discount, setDiscount] = useState("");
@@ -123,6 +125,7 @@ export function OrderForm() {
           product_id: product.product_id,
           admixture_id: admixture?.admixture_id ?? null,
           with_pump: withPump,
+          ...(withPump && pumpId ? { pump_vehicle_id: pumpId } : {}),
           collected,
           quantity_m3: quantityValue,
         }
@@ -160,6 +163,7 @@ export function OrderForm() {
                   data={plants.map((p) => ({ value: p.id, label: `${p.code} — ${p.name}` }))}
                   onChange={(v) => {
                     setChosenPlant(v);
+                    setPumpId(null);
                     setProductId(null);
                     setAdmixtureId(null);
                   }}
@@ -268,6 +272,16 @@ export function OrderForm() {
                   }
                 </CustomerAccountSummary>
               )}
+              <DeliverySuggestionCard
+                plantId={plantId}
+                quantity={quantityValue}
+                collected={collected}
+                withPump={withPump}
+                pumpId={pumpId}
+                prices={priceList.data}
+                onPumpChange={setPumpId}
+                onAddPump={() => setWithPump(true)}
+              />
               <Button type="submit" size="md" loading={create.isPending} disabled={!body}>
                 {t("orders.submit")}
               </Button>

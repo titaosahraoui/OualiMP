@@ -350,6 +350,27 @@
     "internal": "Interne"
   },
   "orders": {
+    "suggestion": {
+      "title": "Suggestion de livraison",
+      "rotations_one": "{{count}} rotation de {{load}}",
+      "rotations_other": "{{count}} rotations de {{load}}",
+      "noTruck": "Aucune toupie libre à cette centrale",
+      "trucks_one": "{{count}} toupie libre",
+      "trucks_other": "{{count}} toupies libres",
+      "loading_one": "{{count}} en chargement",
+      "loading_other": "{{count}} en chargement",
+      "rented": "louée",
+      "transportPrice": "Transport : {{price}} / km",
+      "pumps_one": "{{count}} pompe libre",
+      "pumps_other": "{{count}} pompes libres",
+      "noPump": "Aucune pompe libre",
+      "pumpsBusy_one": "{{count}} sur une autre commande",
+      "pumpsBusy_other": "{{count}} sur d'autres commandes",
+      "pumpPrice": "Pompe : {{m3}} / m³ + {{km}} / km de déplacement",
+      "addPump": "Ajouter une pompe",
+      "pumpSelect": "Pompe envoyée",
+      "hint": "Indication seulement : rien n'est réservé."
+    },
     "place": {
       "wilaya": "Wilaya",
       "daira": "Daïra",

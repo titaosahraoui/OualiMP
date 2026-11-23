@@ -50,6 +50,9 @@ export const WILAYAS: components["schemas"]["Wilaya"][] = [
 export const server = setupServer(
   http.get("*/api/health", () => HttpResponse.json({ status: "ok" })),
   http.get("*/api/geo/wilayas", () => HttpResponse.json(WILAYAS)),
+  http.get("*/api/delivery-suggestion", () =>
+    HttpResponse.json({ trucks: [], busy_trucks: 0, load_m3: null, rotations: null, pumps: [], busy_pumps: 0 }),
+  ),
   http.get("*/api/auth/me", () => HttpResponse.json({ detail: "not_authenticated" }, { status: 401 })),
   http.post("*/api/auth/logout", () => new HttpResponse(null, { status: 204 })),
   http.get("*/api/orders/:id/withdrawals", () => HttpResponse.json([])),

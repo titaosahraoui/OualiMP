@@ -356,3 +356,76 @@ describe("destination on a commune", () => {
     expect(screen.getByRole("button", { name: "Enregistrer la commande" })).toBeDisabled();
   });
 });
+
+describe("delivery suggestion", () => {
+  const SUGGESTION = {
+    trucks: [
+      { id: "t1", label: "Toupie A", plate: "11111-120-16", capacity_m3: "8.00", rented: false },
+      { id: "t2", label: "Toupie B", plate: "22222-120-16", capacity_m3: "12.00", rented: true },
+    ],
+    busy_trucks: 1,
+    load_m3: "12.00",
+    rotations: 1,
+    pumps: [{ id: "pu1", label: "Girafe 36 m", plate: "33333-120-16", rented: false }],
+    busy_pumps: 2,
+  };
+
+  function mockSuggestion() {
+    const asked: URLSearchParams[] = [];
+    server.use(
+      http.get("*/api/delivery-suggestion", ({ request }) => {
+        asked.push(new URL(request.url).searchParams);
+        return HttpResponse.json(SUGGESTION);
+      }),
+    );
+    return asked;
+  }
+
+  it("once the quantity is typed, suggests the free trucks and the rotations", async () => {
+    mockApi();
+    const asked = mockSuggestion();
+    const { user } = renderApp("/orders/new");
+    await fillSale(user, "10,5");
+    const card = await screen.findByTestId("delivery-suggestion");
+    expect(await within(card).findByText("1 rotation de 12,00 m³")).toBeInTheDocument();
+    expect(within(card).getByText("2 toupies libres · 1 en chargement")).toBeInTheDocument();
+    expect(within(card).getByText(/Toupie B · 22222-120-16 · 12,00 m³/)).toBeInTheDocument();
+    expect(within(card).getByText(money("30.00", { prefix: "Transport : ", exact: false }))).toBeInTheDocument();
+    expect(Object.fromEntries(asked.at(-1)!)).toEqual({ plant_id: "pl1", quantity_m3: "10.5" });
+  });
+
+  it("without a pump, shows the free pumps and their price, and adds one", async () => {
+    mockApi();
+    mockSuggestion();
+    const { user } = renderApp("/orders/new");
+    await fillSale(user);
+    const card = await screen.findByTestId("delivery-suggestion");
+    expect(await within(card).findByText("1 pompe libre · 2 sur d'autres commandes")).toBeInTheDocument();
+    expect(within(card).getByText(money("500.00", { prefix: "Pompe : ", exact: false }))).toBeInTheDocument();
+    await user.click(within(card).getByRole("button", { name: "Ajouter une pompe" }));
+    expect(screen.getByLabelText("Pompe")).toBeChecked();
+  });
+
+  it("with a pump, the chosen free pump is sent with the order", async () => {
+    const { created } = mockApi();
+    mockSuggestion();
+    const { user } = renderApp("/orders/new");
+    await fillSale(user);
+    await user.click(screen.getByLabelText("Pompe"));
+    await pick(user, "Pompe envoyée", /Girafe 36 m/);
+    await user.click(screen.getByRole("button", { name: "Enregistrer la commande" }));
+    await waitFor(() => expect(created).toHaveLength(1));
+    expect(created[0]).toMatchObject({ with_pump: true, pump_vehicle_id: "pu1" });
+  });
+
+  it("a collected order without pump needs no truck", async () => {
+    mockApi();
+    mockSuggestion();
+    const { user } = renderApp("/orders/new");
+    await fillSale(user);
+    await user.click(screen.getByLabelText("Enlèvement client"));
+    const card = await screen.findByTestId("delivery-suggestion");
+    expect(within(card).queryByText(/rotation/)).toBeNull();
+    expect(within(card).getByText("1 pompe libre · 2 sur d'autres commandes")).toBeInTheDocument();
+  });
+});
