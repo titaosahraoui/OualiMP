@@ -384,6 +384,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/delivery-suggestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Delivery Suggestion
+         * @description Free trucks (with rotations for `quantity_m3`) and free Pumps of the Plant, for the order form.
+         */
+        get: operations["delivery_suggestion_api_delivery_suggestion_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/deposits": {
         parameters: {
             query?: never;
@@ -604,6 +624,26 @@ export interface paths {
         };
         /** Lookup Withdrawal */
         get: operations["lookup_withdrawal_api_gate_withdrawals__number__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/geo/wilayas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Wilayas
+         * @description The whole division, for the destination picker. It changes only with a new release, so clients cache it.
+         */
+        get: operations["list_wilayas_api_geo_wilayas_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1367,6 +1407,15 @@ export interface components {
             /** Difference */
             difference: string;
         };
+        /** CommuneRef */
+        CommuneRef: {
+            /** Code */
+            code: number;
+            /** Name */
+            name: string;
+            /** Name Ar */
+            name_ar: string;
+        };
         /** ConfirmationOut */
         ConfirmationOut: {
             /** Balance After */
@@ -1435,6 +1484,8 @@ export interface components {
             name: string | null;
             /** Nif */
             nif: string | null;
+            /** Occasional */
+            occasional: boolean;
             /** Phone */
             phone: string | null;
             /** Rc */
@@ -1454,10 +1505,19 @@ export interface components {
             name?: string | null;
             /** Nif */
             nif?: string | null;
+            /** Occasional */
+            occasional?: false | null;
             /** Phone */
             phone?: string | null;
             /** Rc */
             rc?: string | null;
+        };
+        /** Daira */
+        Daira: {
+            /** Communes */
+            communes: components["schemas"]["CommuneRef"][];
+            /** Name */
+            name: string;
         };
         /**
          * DashboardOut
@@ -1599,6 +1659,21 @@ export interface components {
             code: string;
             /** Name */
             name: string;
+        };
+        /** DeliverySuggestionOut */
+        DeliverySuggestionOut: {
+            /** Busy Pumps */
+            busy_pumps: number;
+            /** Busy Trucks */
+            busy_trucks: number;
+            /** Load M3 */
+            load_m3: string | null;
+            /** Pumps */
+            pumps: components["schemas"]["SuggestedPumpOut"][];
+            /** Rotations */
+            rotations: number | null;
+            /** Trucks */
+            trucks: components["schemas"]["SuggestedTruckOut"][];
         };
         /** DepositIn */
         DepositIn: {
@@ -1944,10 +2019,12 @@ export interface components {
             admixture_id?: string | null;
             /** Collected */
             collected: boolean;
+            /** Commune Code */
+            commune_code?: number | null;
             /** Customer Id */
             customer_id?: string | null;
             /** Destination */
-            destination: string;
+            destination?: string | null;
             /**
              * Discount Pct
              * @default 0.00
@@ -1972,6 +2049,7 @@ export interface components {
             pump_vehicle_id?: string | null;
             /** Quantity M3 */
             quantity_m3: number | string;
+            walk_in?: components["schemas"]["WalkInIn"] | null;
             /** With Pump */
             with_pump: boolean;
         };
@@ -2023,6 +2101,8 @@ export interface components {
             cancel_reason: string | null;
             /** Collected */
             collected: boolean;
+            /** Commune Code */
+            commune_code?: number | null;
             /** Confirmed At */
             confirmed_at: string | null;
             /** Confirmed By Name */
@@ -2038,10 +2118,22 @@ export interface components {
             customer_id: string | null;
             /** Customer Name */
             customer_name: string | null;
+            /**
+             * Customer Occasional
+             * @default false
+             */
+            customer_occasional: boolean;
+            /**
+             * Customer Returning
+             * @default false
+             */
+            customer_returning: boolean;
             /** Destination */
             destination: string;
             /** Discount Pct */
             discount_pct: string;
+            /** Exited M3 */
+            exited_m3: string;
             /**
              * Id
              * Format: uuid
@@ -2569,6 +2661,36 @@ export interface components {
             /** Number */
             number: string;
         };
+        /** SuggestedPumpOut */
+        SuggestedPumpOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
+            /** Plate */
+            plate: string;
+            /** Rented */
+            rented: boolean;
+        };
+        /** SuggestedTruckOut */
+        SuggestedTruckOut: {
+            /** Capacity M3 */
+            capacity_m3: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
+            /** Plate */
+            plate: string;
+            /** Rented */
+            rented: boolean;
+        };
         /** UserCreateIn */
         UserCreateIn: {
             /** Full Name */
@@ -2724,6 +2846,30 @@ export interface components {
             ownership?: components["schemas"]["Ownership"] | null;
             /** Plate */
             plate?: string | null;
+        };
+        /**
+         * WalkInIn
+         * @description A Walk-in Customer as typed on the order form: a name and, if given, a phone.
+         */
+        WalkInIn: {
+            /** Company Name */
+            company_name?: string | null;
+            kind: components["schemas"]["CustomerKind"];
+            /** Name */
+            name?: string | null;
+            /** Phone */
+            phone?: string | null;
+        };
+        /** Wilaya */
+        Wilaya: {
+            /** Code */
+            code: number;
+            /** Dairas */
+            dairas: components["schemas"]["Daira"][];
+            /** Name */
+            name: string;
+            /** Name Ar */
+            name_ar: string;
         };
         /** WithdrawalIn */
         WithdrawalIn: {
@@ -3490,6 +3636,7 @@ export interface operations {
                 q?: string;
                 include_inactive?: boolean;
                 limit?: number;
+                occasional?: "exclude" | "include" | "only";
             };
             header?: never;
             path?: never;
@@ -3796,6 +3943,50 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delivery_suggestion_api_delivery_suggestion_get: {
+        parameters: {
+            query: {
+                plant_id: string;
+                quantity_m3: number | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliverySuggestionOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4669,6 +4860,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    list_wilayas_api_geo_wilayas_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Wilaya"][];
+                };
             };
         };
     };

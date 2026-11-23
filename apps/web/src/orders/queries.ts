@@ -312,3 +312,23 @@ export function useCloseEarlyOrder(orderId: string) {
     },
   });
 }
+
+export type DeliverySuggestion = components["schemas"]["DeliverySuggestionOut"];
+
+/** Free trucks (with rotations) and free Pumps of the Plant for `quantity`, asked 300 ms after the last change. */
+export function useDeliverySuggestion(plantId: string | null, quantity: string | null) {
+  const [debounced] = useDebouncedValue(quantity, 300);
+  return useQuery({
+    queryKey: [...ORDERS_KEY, "delivery-suggestion", plantId, debounced],
+    enabled: plantId !== null && debounced !== null,
+    placeholderData: keepPreviousData,
+    retry: false,
+    queryFn: async () => {
+      const { data, error } = await api.GET("/api/delivery-suggestion", {
+        params: { query: { plant_id: plantId!, quantity_m3: debounced! } },
+      });
+      if (!data) throw new ApiError(errorCode(error));
+      return data;
+    },
+  });
+}

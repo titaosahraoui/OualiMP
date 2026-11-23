@@ -10,4 +10,5 @@ class CashdeskError(DomainError):
         "already_closed": 409,
         "override_exists": 409,
         "credit_limit_exceeded": 409,
+        "occasional_override_forbidden": 409,
     }

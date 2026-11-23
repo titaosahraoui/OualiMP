@@ -1,4 +1,19 @@
-import { Alert, Badge, Button, Card, Group, Modal, Stack, Table, Text, Textarea, Title } from "@mantine/core";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Group,
+  Modal,
+  Paper,
+  Progress,
+  SimpleGrid,
+  Stack,
+  Table,
+  Text,
+  Textarea,
+  Title,
+} from "@mantine/core";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
@@ -95,6 +110,48 @@ function CancelModal({
   );
 }
 
+function QuantityTile({ label, value, color }: { label: string; value: string; color?: string }) {
+  return (
+    <Paper withBorder p="sm" radius="md">
+      <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
+        {label}
+      </Text>
+      <Text size="xl" fw={700} c={color}>
+        {value}
+      </Text>
+    </Paper>
+  );
+}
+
+/** Ordered / exited / waiting at the gate / remaining. "Withdrawn" (`withdrawn_m3`) = exited + waiting:
+ * a printed Delivery Note reserves its quantity, but only a Gate Exit delivers it and completes the Order. */
+function QuantitySummary({ order }: { order: Order }) {
+  const { t } = useTranslation();
+  const ordered = Number(order.quantity_m3);
+  const exited = Number(order.exited_m3);
+  const waiting = Math.max(0, Number(order.withdrawn_m3) - exited);
+  const pct = (v: number) => (ordered > 0 ? (v / ordered) * 100 : 0);
+  return (
+    <Stack gap="xs">
+      <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="sm">
+        <QuantityTile label={t("withdrawals.ordered")} value={formatM3(order.quantity_m3)} />
+        <QuantityTile label={t("withdrawals.exited")} value={formatM3(order.exited_m3)} color="green" />
+        <QuantityTile label={t("withdrawals.waiting")} value={formatM3(waiting)} color="blue" />
+        <QuantityTile label={t("withdrawals.remaining")} value={formatM3(order.remaining_m3)} />
+      </SimpleGrid>
+      <Progress.Root size="lg" aria-label={t("withdrawals.progressLabel")}>
+        <Progress.Section value={pct(exited)} color="green" />
+        <Progress.Section value={pct(waiting)} color="blue" />
+      </Progress.Root>
+      {waiting > 0 && (
+        <Text size="sm" c="blue">
+          {t("withdrawals.waitingHint")}
+        </Text>
+      )}
+    </Stack>
+  );
+}
+
 export function WithdrawalsCard({ order }: { order: Order }) {
   const { t } = useTranslation();
   const { user } = useAuth();
@@ -134,17 +191,7 @@ export function WithdrawalsCard({ order }: { order: Order }) {
           )}
         </Group>
 
-        <Group gap="lg">
-          <Text size="sm">
-            {t("withdrawals.orderedSummary", { ordered: formatM3(order.quantity_m3) })}
-          </Text>
-          <Text size="sm">
-            {t("withdrawals.withdrawnSummary", { withdrawn: formatM3(order.withdrawn_m3) })}
-          </Text>
-          <Text size="sm">
-            {t("withdrawals.remainingSummary", { remaining: formatM3(order.remaining_m3) })}
-          </Text>
-        </Group>
+        <QuantitySummary order={order} />
 
         {items.length === 0 ? (
           <Text size="sm" c="dimmed">

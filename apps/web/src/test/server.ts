@@ -26,9 +26,33 @@ export const AGENT: Me = { id: ID + "3", username: "karim", full_name: "Karim Co
 export const MANAGER: Me = { id: ID + "4", username: "sofia", full_name: "Sofia Responsable", role: "manager", plants: [] };
 export const GUARD: Me = { id: ID + "5", username: "omar", full_name: "Omar Porte", role: "gate_guard", plants: [] };
 
+/** A small slice of the wilaya > daïra > commune tree served by GET /api/geo/wilayas. */
+export const WILAYAS: components["schemas"]["Wilaya"][] = [
+  {
+    code: 16,
+    name: "Alger",
+    name_ar: "الجزائر",
+    dairas: [
+      { name: "Bab El Oued", communes: [{ code: 1601, name: "Bab El Oued", name_ar: "باب الوادي" }] },
+      {
+        name: "Dar El Beïda",
+        communes: [
+          { code: 1620, name: "Bab Ezzouar", name_ar: "باب الزوار" },
+          { code: 1621, name: "Dar El Beïda", name_ar: "الدار البيضاء" },
+        ],
+      },
+    ],
+  },
+  { code: 31, name: "Oran", name_ar: "وهران", dairas: [{ name: "Oran", communes: [{ code: 3101, name: "Oran", name_ar: "وهران" }] }] },
+];
+
 /** Default handlers: healthy API, nobody logged in. Tests override with server.use(...). */
 export const server = setupServer(
   http.get("*/api/health", () => HttpResponse.json({ status: "ok" })),
+  http.get("*/api/geo/wilayas", () => HttpResponse.json(WILAYAS)),
+  http.get("*/api/delivery-suggestion", () =>
+    HttpResponse.json({ trucks: [], busy_trucks: 0, load_m3: null, rotations: null, pumps: [], busy_pumps: 0 }),
+  ),
   http.get("*/api/auth/me", () => HttpResponse.json({ detail: "not_authenticated" }, { status: 401 })),
   http.post("*/api/auth/logout", () => new HttpResponse(null, { status: 204 })),
   http.get("*/api/orders/:id/withdrawals", () => HttpResponse.json([])),

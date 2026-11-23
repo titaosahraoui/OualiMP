@@ -612,6 +612,29 @@
         "title": "ClosingRow",
         "type": "object"
       },
+      "CommuneRef": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "name_ar": {
+            "title": "Name Ar",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "name_ar"
+        ],
+        "title": "CommuneRef",
+        "type": "object"
+      },
       "ConfirmationOut": {
         "properties": {
           "balance_after": {
@@ -823,6 +846,10 @@
             ],
             "title": "Nif"
           },
+          "occasional": {
+            "title": "Occasional",
+            "type": "boolean"
+          },
           "phone": {
             "anyOf": [
               {
@@ -858,6 +885,7 @@
           "legacy_number",
           "credit_limit",
           "active",
+          "occasional",
           "created_at"
         ],
         "title": "CustomerOut",
@@ -923,6 +951,18 @@
             ],
             "title": "Nif"
           },
+          "occasional": {
+            "anyOf": [
+              {
+                "const": false,
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Occasional"
+          },
           "phone": {
             "anyOf": [
               {
@@ -949,6 +989,27 @@
           }
         },
         "title": "CustomerPatch",
+        "type": "object"
+      },
+      "Daira": {
+        "properties": {
+          "communes": {
+            "items": {
+              "$ref": "#/components/schemas/CommuneRef"
+            },
+            "title": "Communes",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "communes"
+        ],
+        "title": "Daira",
         "type": "object"
       },
       "DashboardOut": {
@@ -1332,6 +1393,64 @@
           "name"
         ],
         "title": "DeliveryNoteProductOut",
+        "type": "object"
+      },
+      "DeliverySuggestionOut": {
+        "properties": {
+          "busy_pumps": {
+            "title": "Busy Pumps",
+            "type": "integer"
+          },
+          "busy_trucks": {
+            "title": "Busy Trucks",
+            "type": "integer"
+          },
+          "load_m3": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Load M3"
+          },
+          "pumps": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestedPumpOut"
+            },
+            "title": "Pumps",
+            "type": "array"
+          },
+          "rotations": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rotations"
+          },
+          "trucks": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestedTruckOut"
+            },
+            "title": "Trucks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "trucks",
+          "busy_trucks",
+          "load_m3",
+          "rotations",
+          "pumps",
+          "busy_pumps"
+        ],
+        "title": "DeliverySuggestionOut",
         "type": "object"
       },
       "DepositIn": {
@@ -2414,6 +2533,18 @@
             "title": "Collected",
             "type": "boolean"
           },
+          "commune_code": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commune Code"
+          },
           "customer_id": {
             "anyOf": [
               {
@@ -2427,10 +2558,16 @@
             "title": "Customer Id"
           },
           "destination": {
-            "maxLength": 200,
-            "minLength": 1,
-            "title": "Destination",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination"
           },
           "discount_pct": {
             "anyOf": [
@@ -2502,6 +2639,16 @@
             ],
             "title": "Quantity M3"
           },
+          "walk_in": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WalkInIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "with_pump": {
             "title": "With Pump",
             "type": "boolean"
@@ -2510,7 +2657,6 @@
         "required": [
           "plant_id",
           "kind",
-          "destination",
           "km",
           "product_id",
           "with_pump",
@@ -2644,6 +2790,17 @@
             "title": "Collected",
             "type": "boolean"
           },
+          "commune_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commune Code"
+          },
           "confirmed_at": {
             "anyOf": [
               {
@@ -2699,12 +2856,26 @@
             ],
             "title": "Customer Name"
           },
+          "customer_occasional": {
+            "default": false,
+            "title": "Customer Occasional",
+            "type": "boolean"
+          },
+          "customer_returning": {
+            "default": false,
+            "title": "Customer Returning",
+            "type": "boolean"
+          },
           "destination": {
             "title": "Destination",
             "type": "string"
           },
           "discount_pct": {
             "title": "Discount Pct",
+            "type": "string"
+          },
+          "exited_m3": {
+            "title": "Exited M3",
             "type": "string"
           },
           "id": {
@@ -2887,6 +3058,7 @@
           "collected",
           "quantity_m3",
           "withdrawn_m3",
+          "exited_m3",
           "remaining_m3",
           "prices",
           "unit_price_ht",
@@ -4229,6 +4401,76 @@
         "title": "ScanIn",
         "type": "object"
       },
+      "SuggestedPumpOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "plate": {
+            "title": "Plate",
+            "type": "string"
+          },
+          "rented": {
+            "title": "Rented",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "plate",
+          "rented"
+        ],
+        "title": "SuggestedPumpOut",
+        "type": "object"
+      },
+      "SuggestedTruckOut": {
+        "properties": {
+          "capacity_m3": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity M3"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "plate": {
+            "title": "Plate",
+            "type": "string"
+          },
+          "rented": {
+            "title": "Rented",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "plate",
+          "capacity_m3",
+          "rented"
+        ],
+        "title": "SuggestedTruckOut",
+        "type": "object"
+      },
       "UserCreateIn": {
         "properties": {
           "full_name": {
@@ -4758,6 +5000,86 @@
           }
         },
         "title": "VehiclePatch",
+        "type": "object"
+      },
+      "WalkInIn": {
+        "description": "A Walk-in Customer as typed on the order form: a name and, if given, a phone.",
+        "properties": {
+          "company_name": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Name"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/CustomerKind"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "WalkInIn",
+        "type": "object"
+      },
+      "Wilaya": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "integer"
+          },
+          "dairas": {
+            "items": {
+              "$ref": "#/components/schemas/Daira"
+            },
+            "title": "Dairas",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "name_ar": {
+            "title": "Name Ar",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "name_ar",
+          "dairas"
+        ],
+        "title": "Wilaya",
         "type": "object"
       },
       "WithdrawalIn": {
@@ -5874,6 +6196,21 @@
               "title": "Limit",
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "occasional",
+            "required": false,
+            "schema": {
+              "default": "exclude",
+              "enum": [
+                "exclude",
+                "include",
+                "only"
+              ],
+              "title": "Occasional",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -6309,6 +6646,65 @@
         "summary": "Get Fleet Figures",
         "tags": [
           "dashboard"
+        ]
+      }
+    },
+    "/api/delivery-suggestion": {
+      "get": {
+        "description": "Free trucks (with rotations for `quantity_m3`) and free Pumps of the Plant, for the order form.",
+        "operationId": "delivery_suggestion_api_delivery_suggestion_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "plant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Plant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "quantity_m3",
+            "required": true,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "title": "Quantity M3"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliverySuggestionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Delivery Suggestion",
+        "tags": [
+          "concrete"
         ]
       }
     },
@@ -7293,6 +7689,32 @@
         "summary": "Lookup Withdrawal",
         "tags": [
           "gate"
+        ]
+      }
+    },
+    "/api/geo/wilayas": {
+      "get": {
+        "description": "The whole division, for the destination picker. It changes only with a new release, so clients cache it.",
+        "operationId": "list_wilayas_api_geo_wilayas_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Wilaya"
+                  },
+                  "title": "Response List Wilayas Api Geo Wilayas Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Wilayas",
+        "tags": [
+          "geo"
         ]
       }
     },

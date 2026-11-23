@@ -1,8 +1,9 @@
-import { Alert, Anchor, SimpleGrid, Stack, Table, Text, Title } from "@mantine/core";
+import { Alert, Anchor, Group, SimpleGrid, Stack, Table, Text, Title } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
 
 import { ApiError, errorMessage } from "../api/errors";
+import { OccasionalBadge } from "../customers/OccasionalBadge";
 import { formatDateTime, formatDzd, formatM3 } from "../format";
 import { StatCard } from "../layout/StatCard";
 import { useOrderIncreases } from "../orders/increaseQueries";
@@ -60,7 +61,12 @@ export function ConfirmationsPage() {
                   </Table.Td>
                   <Table.Td>{formatDateTime(o.created_at)}</Table.Td>
                   <Table.Td>{o.plant.code}</Table.Td>
-                  <Table.Td>{o.customer_name}</Table.Td>
+                  <Table.Td>
+                    <Group gap="xs" wrap="nowrap">
+                      {o.customer_name}
+                      <OccasionalBadge show={o.customer_occasional} />
+                    </Group>
+                  </Table.Td>
                   <Table.Td ta="right" fw={600}>
                     {o.total_ttc === null ? "" : formatDzd(o.total_ttc)}
                   </Table.Td>

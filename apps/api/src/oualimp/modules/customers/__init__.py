@@ -2,10 +2,11 @@
 
 from oualimp.modules.customers.api import router
 from oualimp.modules.customers.models import Customer, CustomerKind
-from oualimp.modules.customers.schemas import CustomerIn, CustomerOut, CustomerPatch
+from oualimp.modules.customers.schemas import CustomerIn, CustomerOut, CustomerPatch, WalkInIn
 from oualimp.modules.customers.service import (
     CustomerError,
     create_customer,
+    find_or_create_walk_in,
     get_customer,
     search_customers,
     set_credit_limit,
@@ -33,7 +34,9 @@ __all__ = [
     "ImportRow",
     "ParsedFile",
     "RowError",
+    "WalkInIn",
     "create_customer",
+    "find_or_create_walk_in",
     "get_customer",
     "import_customers",
     "parse_customer_csv",

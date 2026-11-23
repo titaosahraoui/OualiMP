@@ -23,6 +23,7 @@ const ORDER = {
   with_pump: true,
   quantity_m3: "10.00",
   withdrawn_m3: "4.00",
+  exited_m3: "1.50",
   remaining_m3: "6.00",
   product: { id: "p1", code: "B25", name: "Béton B25" },
   admixture: null,
@@ -62,7 +63,7 @@ const WITHDRAWALS = [
 ];
 
 describe("WithdrawalsCard", () => {
-  it("shows ordered, withdrawn and remaining", async () => {
+  it("shows ordered, exited, waiting at the gate and remaining", async () => {
     mockMe({ ...AGENT, plants: [P1] });
     server.use(
       http.get("*/api/orders/o1", () => HttpResponse.json(ORDER)),
@@ -72,9 +73,12 @@ describe("WithdrawalsCard", () => {
     renderApp("/orders/o1");
 
     expect(await screen.findByText("Bons de livraison")).toBeInTheDocument();
-    expect(screen.getByText("Commandé : 10,00 m³")).toBeInTheDocument();
-    expect(screen.getByText("Retiré : 4,00 m³")).toBeInTheDocument();
-    expect(screen.getByText("Restant : 6,00 m³")).toBeInTheDocument();
+    const tile = (label: string) => screen.getByText(label).parentElement!;
+    expect(tile("Commandé")).toHaveTextContent("10,00 m³");
+    expect(tile("Sorti")).toHaveTextContent("1,50 m³");
+    expect(tile("En attente de sortie")).toHaveTextContent("2,50 m³");
+    expect(tile("Restant")).toHaveTextContent("6,00 m³");
+    expect(screen.getByText(/pas encore scannés à la sortie/)).toBeInTheDocument();
 
     expect(await screen.findByText("BL-P1-2026-000001")).toBeInTheDocument();
     expect(screen.getByText("12345-116-16")).toBeInTheDocument();
