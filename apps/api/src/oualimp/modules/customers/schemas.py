@@ -1,6 +1,8 @@
 import uuid
 from datetime import datetime
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict
 
 from oualimp.modules.customers.models import CustomerKind
@@ -33,6 +35,16 @@ class CustomerPatch(BaseModel):
     nif: Nif = None
     rc: Rc = None
     active: bool | None = None
+    occasional: Literal[False] | None = None  # promotion of a Walk-in Customer only
+
+
+class WalkInIn(BaseModel):
+    """A Walk-in Customer as typed on the order form: a name and, if given, a phone."""
+
+    kind: CustomerKind
+    name: Name = None
+    company_name: CompanyName = None
+    phone: Phone = None
 
 
 class CreditLimitIn(BaseModel):
@@ -53,4 +65,5 @@ class CustomerOut(BaseModel):
     legacy_number: str | None
     credit_limit: Money
     active: bool
+    occasional: bool
     created_at: datetime

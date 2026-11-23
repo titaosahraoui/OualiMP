@@ -7,6 +7,7 @@ from oualimp.db import get_db
 from oualimp.modules.customers import service
 from oualimp.modules.customers.models import Customer
 from oualimp.modules.customers.schemas import CreditLimitIn, CustomerIn, CustomerOut, CustomerPatch
+from oualimp.modules.customers.service import Occasional
 from oualimp.modules.identity import CurrentUser, Role, require_roles
 
 router = APIRouter(prefix="/customers", tags=["customers"])
@@ -25,10 +26,12 @@ def search_customers(
     q: str = Query("", max_length=200),
     include_inactive: bool = False,
     limit: int = Query(50, ge=1, le=100),
+    occasional: Occasional = "exclude",
     db: Session = Depends(get_db),
     _: CurrentUser = DESK,
 ) -> list[CustomerOut]:
-    return [out(c) for c in service.search_customers(db, q, include_inactive=include_inactive, limit=limit)]
+    found = service.search_customers(db, q, include_inactive=include_inactive, limit=limit, occasional=occasional)
+    return [out(c) for c in found]
 
 
 @router.post("", status_code=201, responses={409: {}, 422: {}})

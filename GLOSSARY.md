@@ -33,6 +33,10 @@ User who manages reference data (prices, Plants, users, role ceilings) and sees 
 A business or an individual who buys from the company. Shared across all Plants.
 _Avoid_: Client account, buyer
 
+**Walk-in Customer**:
+A Customer recorded from just a name and an optional phone when an Order is taken, flagged occasional. Has no Credit Limit, so pays in full before the Payment Confirmation; recognised by phone when they return and can be promoted to a regular Customer, keeping the same Customer Account.
+_Avoid_: client de passage (in code), DIVERS, one-shot
+
 **Customer Account**:
 The running money position of a Customer with the company, made of ledger entries; its balance is the sum of those entries. One per Customer, across all products and Plants.
 _Avoid_: Solde, wallet, compte

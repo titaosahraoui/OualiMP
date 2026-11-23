@@ -563,6 +563,7 @@
       "role_ceiling.updated": "Plafond modifié",
       "customer.created": "Client créé",
       "customer.updated": "Client modifié",
+      "customer.promoted": "Client de passage enregistré comme client habituel",
       "customer.credit_limit_changed": "Limite de crédit modifiée",
       "deposit.cancelled": "Versement annulé",
       "cash_closing.created": "Caisse clôturée",
