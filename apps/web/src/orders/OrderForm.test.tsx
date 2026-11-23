@@ -280,6 +280,18 @@ describe("discount ceiling on the Remise field", () => {
       HttpResponse.json({ discount_max_pct: pct, cash_order_max_amount: null, credit_limit_max: null, unallocated_deposit_max: null }),
     );
 
+  it("a role whose discount ceiling is 0 sees no discount section and sends no discount", async () => {
+    const { created } = mockApi();
+    server.use(ceilingOf("0.00"));
+    const { user } = renderApp("/orders/new");
+    await fillSale(user);
+    expect(screen.queryByText("Prix et remise")).toBeNull();
+    expect(screen.queryByLabelText("Remise (%)")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Enregistrer la commande" }));
+    await waitFor(() => expect(created).toHaveLength(1));
+    expect(created[0]).toMatchObject({ discount_pct: "0.00" });
+  });
+
   it("flags a discount above the ceiling on the field and blocks saving", async () => {
     const { quotes } = mockApi();
     server.use(ceilingOf("5.00"));
