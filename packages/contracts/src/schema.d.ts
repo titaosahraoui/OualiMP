@@ -384,6 +384,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/delivery-suggestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Delivery Suggestion
+         * @description Free trucks (with rotations for `quantity_m3`) and free Pumps of the Plant, for the order form.
+         */
+        get: operations["delivery_suggestion_api_delivery_suggestion_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/deposits": {
         parameters: {
             query?: never;
@@ -1636,6 +1656,21 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** DeliverySuggestionOut */
+        DeliverySuggestionOut: {
+            /** Busy Pumps */
+            busy_pumps: number;
+            /** Busy Trucks */
+            busy_trucks: number;
+            /** Load M3 */
+            load_m3: string | null;
+            /** Pumps */
+            pumps: components["schemas"]["SuggestedPumpOut"][];
+            /** Rotations */
+            rotations: number | null;
+            /** Trucks */
+            trucks: components["schemas"]["SuggestedTruckOut"][];
+        };
         /** DepositIn */
         DepositIn: {
             /** Amount */
@@ -2608,6 +2643,36 @@ export interface components {
         ScanIn: {
             /** Number */
             number: string;
+        };
+        /** SuggestedPumpOut */
+        SuggestedPumpOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
+            /** Plate */
+            plate: string;
+            /** Rented */
+            rented: boolean;
+        };
+        /** SuggestedTruckOut */
+        SuggestedTruckOut: {
+            /** Capacity M3 */
+            capacity_m3: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
+            /** Plate */
+            plate: string;
+            /** Rented */
+            rented: boolean;
         };
         /** UserCreateIn */
         UserCreateIn: {
@@ -3847,6 +3912,50 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delivery_suggestion_api_delivery_suggestion_get: {
+        parameters: {
+            query: {
+                plant_id: string;
+                quantity_m3: number | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliverySuggestionOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -1378,6 +1378,64 @@
         "title": "DeliveryNoteProductOut",
         "type": "object"
       },
+      "DeliverySuggestionOut": {
+        "properties": {
+          "busy_pumps": {
+            "title": "Busy Pumps",
+            "type": "integer"
+          },
+          "busy_trucks": {
+            "title": "Busy Trucks",
+            "type": "integer"
+          },
+          "load_m3": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Load M3"
+          },
+          "pumps": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestedPumpOut"
+            },
+            "title": "Pumps",
+            "type": "array"
+          },
+          "rotations": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rotations"
+          },
+          "trucks": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestedTruckOut"
+            },
+            "title": "Trucks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "trucks",
+          "busy_trucks",
+          "load_m3",
+          "rotations",
+          "pumps",
+          "busy_pumps"
+        ],
+        "title": "DeliverySuggestionOut",
+        "type": "object"
+      },
       "DepositIn": {
         "properties": {
           "amount": {
@@ -4301,6 +4359,76 @@
         "title": "ScanIn",
         "type": "object"
       },
+      "SuggestedPumpOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "plate": {
+            "title": "Plate",
+            "type": "string"
+          },
+          "rented": {
+            "title": "Rented",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "plate",
+          "rented"
+        ],
+        "title": "SuggestedPumpOut",
+        "type": "object"
+      },
+      "SuggestedTruckOut": {
+        "properties": {
+          "capacity_m3": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity M3"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "plate": {
+            "title": "Plate",
+            "type": "string"
+          },
+          "rented": {
+            "title": "Rented",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "plate",
+          "capacity_m3",
+          "rented"
+        ],
+        "title": "SuggestedTruckOut",
+        "type": "object"
+      },
       "UserCreateIn": {
         "properties": {
           "full_name": {
@@ -6412,6 +6540,65 @@
         "summary": "Get Fleet Figures",
         "tags": [
           "dashboard"
+        ]
+      }
+    },
+    "/api/delivery-suggestion": {
+      "get": {
+        "description": "Free trucks (with rotations for `quantity_m3`) and free Pumps of the Plant, for the order form.",
+        "operationId": "delivery_suggestion_api_delivery_suggestion_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "plant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Plant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "quantity_m3",
+            "required": true,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "title": "Quantity M3"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliverySuggestionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Delivery Suggestion",
+        "tags": [
+          "concrete"
         ]
       }
     },
