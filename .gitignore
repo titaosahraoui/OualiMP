@@ -15,3 +15,6 @@ __pycache__/
 .superpowers/
 .playwright-mcp/
 *.tsbuildinfo
+
+# Obsidian vault: UI/UX audit screenshots (regenerable, kept local)
+Brain/ux-audit/
