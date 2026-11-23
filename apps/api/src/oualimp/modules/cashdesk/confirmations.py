@@ -91,6 +91,8 @@ def grant_override(db: Session, order_id: uuid.UUID, *, reason: str, actor: Curr
     if unused_override(db, order.id) is not None:
         raise CashdeskError("override_exists")
     customer = get_customer(db, order.customer_id)
+    if customer.occasional:
+        raise CashdeskError("occasional_override_forbidden")  # a Walk-in pays in full: no debt, no Override
     current = balance(db, customer.id)  # a snapshot for the record; the confirmation re-reads it under lock
     override = Override(
         order_id=order.id,

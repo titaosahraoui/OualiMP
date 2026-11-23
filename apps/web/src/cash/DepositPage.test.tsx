@@ -22,6 +22,7 @@ const BATIR: Customer = {
   legacy_number: null,
   credit_limit: "100000.00",
   active: true,
+  occasional: false,
   created_at: "2026-11-01T08:00:00Z",
 };
 
