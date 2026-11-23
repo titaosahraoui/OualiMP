@@ -21,6 +21,7 @@ import { ApiError, errorMessage } from "../api/errors";
 import { toCents } from "../cash/cents";
 import { CustomerAccountSummary } from "../customers/CustomerAccountSummary";
 import { CustomerPicker } from "../customers/CustomerPicker";
+import type { Customer } from "../customers/queries";
 import { formatDzd, formatPct, looksLikeGroupedThousands } from "../format";
 import { DestinationPicker, NO_PLACE, type Place } from "../geo/DestinationPicker";
 import { discountOverCeiling } from "./ceiling";
@@ -36,6 +37,7 @@ import {
   type OrderBody,
   type OrderKind,
 } from "./queries";
+import { WalkInFields, walkInBody, type WalkIn } from "./WalkInFields";
 import "./orderForm.css";
 
 const NONE = "";
@@ -72,6 +74,9 @@ export function OrderForm() {
   const [chosenPlant, setChosenPlant] = useState<string | null>(null);
   const [kind, setKind] = useState<OrderKind>("sale");
   const [customerId, setCustomerId] = useState<string | null>(null);
+  const [pickedCustomer, setPickedCustomer] = useState<Customer | null>(null);
+  const [walkInMode, setWalkInMode] = useState(false);
+  const [walkIn, setWalkIn] = useState<WalkIn>({ kind: "individual", name: "", phone: "" });
   const [recipient, setRecipient] = useState("");
   const [place, setPlace] = useState<Place>(NO_PLACE);
   const [productId, setProductId] = useState<string | null>(null);
@@ -111,14 +116,19 @@ export function OrderForm() {
       ? t("orders.quantityAmbiguous")
       : t("orders.quantityInvalid");
 
+  const walkInParty = kind === "sale" && walkInMode ? walkInBody(walkIn) : null;
   // Only the fields that belong to the chosen type are sent.
   const body: OrderBody | null =
     plantId && product && place.commune !== null && quantityValue && kmValue !== null && discountValue !== null && !overCeiling &&
-    (kind === "sale" ? customerId !== null : recipient.trim() !== "")
+    (kind === "sale" ? (walkInMode ? walkInParty !== null : customerId !== null) : recipient.trim() !== "")
       ? {
           plant_id: plantId,
           kind,
-          ...(kind === "sale" ? { customer_id: customerId, discount_pct: discountValue } : { internal_recipient: recipient.trim() }),
+          ...(kind === "sale"
+            ? walkInMode
+              ? { customer_id: null, walk_in: walkInParty, discount_pct: discountValue }
+              : { customer_id: customerId, discount_pct: discountValue }
+            : { internal_recipient: recipient.trim() }),
           commune_code: place.commune,
           destination: place.detail.trim() || null,
           km: kmValue,
@@ -179,8 +189,33 @@ export function OrderForm() {
                     data={(["sale", "internal"] as const).map((k) => ({ value: k, label: t(`orderKinds.${k}`) }))}
                   />
                 </div>
-                {kind === "sale" ? (
-                  <CustomerPicker label={t("orders.customer")} value={customerId} onChange={(id) => setCustomerId(id)} />
+                {kind === "sale" && walkInMode ? (
+                  <>
+                    <WalkInFields
+                      value={walkIn}
+                      onChange={setWalkIn}
+                      onPickCustomer={(c) => {
+                        setPickedCustomer(c);
+                        setCustomerId(c.id);
+                        setWalkInMode(false);
+                      }}
+                    />
+                    <Button variant="subtle" size="compact-sm" ml="auto" onClick={() => setWalkInMode(false)}>
+                      {t("orders.walkIn.back")}
+                    </Button>
+                  </>
+                ) : kind === "sale" ? (
+                  <>
+                    <CustomerPicker
+                      label={t("orders.customer")}
+                      value={customerId}
+                      initial={pickedCustomer}
+                      onChange={(id) => setCustomerId(id)}
+                    />
+                    <Button variant="subtle" size="compact-sm" ml="auto" onClick={() => setWalkInMode(true)}>
+                      {t("orders.walkIn.toggle")}
+                    </Button>
+                  </>
                 ) : (
                   <TextInput label={t("orders.recipient")} value={recipient} onChange={(e) => setRecipient(e.currentTarget.value)} />
                 )}
@@ -260,7 +295,12 @@ export function OrderForm() {
                   </Text>
                 </Card>
               )}
-              {kind === "sale" && (
+              {kind === "sale" && walkInMode && (
+                <Alert color="blue" title={t("orders.walkIn.payInFull")}>
+                  <Text size="sm">{t("orders.walkIn.payInFullHint")}</Text>
+                </Alert>
+              )}
+              {kind === "sale" && !walkInMode && (
                 <CustomerAccountSummary customerId={customerId}>
                   {(account) =>
                     // Only against a settled Quote, never the previous one shown while recalculating.

@@ -21,6 +21,7 @@ class Customer(UUIDPk, Timestamps, Base):
             name="customer_kind_name",
         ),
         Index("customer_nif_key", "nif", unique=True, postgresql_where=text("nif is not null")),
+        Index("ix_customer_occasional_phone", "phone", postgresql_where=text("occasional")),
     )
 
     kind: Mapped[CustomerKind] = mapped_column(
@@ -34,6 +35,8 @@ class Customer(UUIDPk, Timestamps, Base):
     legacy_number: Mapped[str | None] = mapped_column(String(20), unique=True)  # number in the system used before OualiMP
     credit_limit: Mapped[Decimal] = mapped_column(Numeric(14, 2), server_default="0", default=Decimal("0"))
     active: Mapped[bool] = mapped_column(default=True)
+    # A Walk-in Customer: created from a name when an Order is taken; credit limit stays 0 until promoted.
+    occasional: Mapped[bool] = mapped_column(default=False, server_default="false")
 
     @property
     def display_name(self) -> str:

@@ -1,4 +1,5 @@
-"""Operator commands. Usage: `uv run oualimp create-admin --username U --full-name N [--password P]`."""
+"""Operator commands. Usage: `uv run oualimp create-admin --username U --full-name N [--password P]`,
+`uv run oualimp seed` (development data)."""
 
 import argparse
 import getpass
@@ -112,6 +113,22 @@ def _audit_verify(factory: Callable[[], AbstractContextManager[Session]]) -> int
     return 0
 
 
+def _seed(db: Session) -> int:
+    from oualimp.seed import PASSWORD, AlreadySeeded, seed
+
+    try:
+        lines = seed(db)
+    except AlreadySeeded:
+        db.rollback()
+        print("error: the database is already seeded (Plant BLD exists)", file=sys.stderr)
+        return 1
+    db.commit()
+    for line in lines:
+        print(line)
+    print(f"Seed done. Every seeded account's password: {PASSWORD}")
+    return 0
+
+
 def main(
     argv: list[str] | None = None,
     session_factory: Callable[[], AbstractContextManager[Session]] | None = None,
@@ -133,10 +150,15 @@ def main(
     imp.add_argument("file", help="CSV saved by Excel (';' or ',' separated)")
     imp.add_argument("--by", required=True, help="username of the Admin running the import (named in the audit trail)")
     imp.add_argument("--commit", action="store_true", help="write the import (default: dry run)")
+    commands.add_parser("seed", help="fill a development database with sample data (every kind of transaction)")
     args = parser.parse_args(argv)
     if args.command == "set-app-db-password":
         return _set_app_db_password()
     factory = session_factory or get_sessionmaker()
+
+    if args.command == "seed":
+        with factory() as db:
+            return _seed(db)
 
     if args.command == "import-customers":
         with factory() as db:

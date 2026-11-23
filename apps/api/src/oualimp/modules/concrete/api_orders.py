@@ -5,7 +5,7 @@ from decimal import Decimal
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from oualimp.db import get_db
@@ -34,14 +34,25 @@ from oualimp.modules.identity import CurrentUser
 router = APIRouter(prefix="/orders", tags=["concrete"])
 
 
+def _returning(db: Session, o: Order) -> bool:
+    """A Walk-in Customer with 2 or more sale Orders. Counted only for Walk-ins, so lists of regulars cost nothing."""
+    if o.customer is None or not o.customer.occasional:
+        return False
+    count = select(func.count()).select_from(Order).where(Order.customer_id == o.customer_id)
+    return db.scalar(count) >= 2
+
+
 def order_out(
     db: Session,
     o: Order,
     withdrawn: Decimal | None = None,
+    exited: Decimal | None = None,
     pending_inc: PendingIncreaseOut | None = None,
 ) -> OrderOut:
     if withdrawn is None:
         withdrawn = withdrawal_service.withdrawn_m3(db, o)
+    if exited is None:
+        exited = withdrawal_service.exited_m3(db, o)
     remaining = max(Decimal("0.00"), o.quantity_m3 - withdrawn)
     if pending_inc is None:
         inc = changes_service.pending_increase(db, o.id)
@@ -71,6 +82,8 @@ def order_out(
         kind=o.kind,
         customer_id=o.customer_id,
         customer_name=None if o.customer is None else o.customer.display_name,
+        customer_occasional=o.customer is not None and o.customer.occasional,
+        customer_returning=_returning(db, o),
         internal_recipient=o.internal_recipient,
         destination=o.destination,
         commune_code=o.commune_code,
@@ -83,6 +96,7 @@ def order_out(
         collected=o.collected,
         quantity_m3=o.quantity_m3,
         withdrawn_m3=withdrawn,
+        exited_m3=exited,
         remaining_m3=remaining,
         prices=prices,
         unit_price_ht=o.unit_price_ht,
@@ -152,6 +166,7 @@ def list_orders(
     if not rows:
         return []
     withdrawn_map = withdrawal_service.withdrawn_m3_many(db, [o.id for o in rows])
+    exited_map = withdrawal_service.exited_m3_many(db, [o.id for o in rows])
     stmt_inc = select(OrderIncrease).where(
         OrderIncrease.order_id.in_([o.id for o in rows]),
         OrderIncrease.status == IncreaseStatus.PENDING,
@@ -172,6 +187,7 @@ def list_orders(
             db,
             o,
             withdrawn=withdrawn_map.get(o.id, Decimal("0.00")),
+            exited=exited_map.get(o.id, Decimal("0.00")),
             pending_inc=inc_map.get(o.id),
         )
         for o in rows

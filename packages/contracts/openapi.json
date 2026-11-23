@@ -846,6 +846,10 @@
             ],
             "title": "Nif"
           },
+          "occasional": {
+            "title": "Occasional",
+            "type": "boolean"
+          },
           "phone": {
             "anyOf": [
               {
@@ -881,6 +885,7 @@
           "legacy_number",
           "credit_limit",
           "active",
+          "occasional",
           "created_at"
         ],
         "title": "CustomerOut",
@@ -945,6 +950,18 @@
               }
             ],
             "title": "Nif"
+          },
+          "occasional": {
+            "anyOf": [
+              {
+                "const": false,
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Occasional"
           },
           "phone": {
             "anyOf": [
@@ -2622,6 +2639,16 @@
             ],
             "title": "Quantity M3"
           },
+          "walk_in": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WalkInIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "with_pump": {
             "title": "With Pump",
             "type": "boolean"
@@ -2829,12 +2856,26 @@
             ],
             "title": "Customer Name"
           },
+          "customer_occasional": {
+            "default": false,
+            "title": "Customer Occasional",
+            "type": "boolean"
+          },
+          "customer_returning": {
+            "default": false,
+            "title": "Customer Returning",
+            "type": "boolean"
+          },
           "destination": {
             "title": "Destination",
             "type": "string"
           },
           "discount_pct": {
             "title": "Discount Pct",
+            "type": "string"
+          },
+          "exited_m3": {
+            "title": "Exited M3",
             "type": "string"
           },
           "id": {
@@ -3017,6 +3058,7 @@
           "collected",
           "quantity_m3",
           "withdrawn_m3",
+          "exited_m3",
           "remaining_m3",
           "prices",
           "unit_price_ht",
@@ -4960,6 +5002,55 @@
         "title": "VehiclePatch",
         "type": "object"
       },
+      "WalkInIn": {
+        "description": "A Walk-in Customer as typed on the order form: a name and, if given, a phone.",
+        "properties": {
+          "company_name": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Name"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/CustomerKind"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "WalkInIn",
+        "type": "object"
+      },
       "Wilaya": {
         "properties": {
           "code": {
@@ -6104,6 +6195,21 @@
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "occasional",
+            "required": false,
+            "schema": {
+              "default": "exclude",
+              "enum": [
+                "exclude",
+                "include",
+                "only"
+              ],
+              "title": "Occasional",
+              "type": "string"
             }
           }
         ],

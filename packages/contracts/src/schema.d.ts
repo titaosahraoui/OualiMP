@@ -1484,6 +1484,8 @@ export interface components {
             name: string | null;
             /** Nif */
             nif: string | null;
+            /** Occasional */
+            occasional: boolean;
             /** Phone */
             phone: string | null;
             /** Rc */
@@ -1503,6 +1505,8 @@ export interface components {
             name?: string | null;
             /** Nif */
             nif?: string | null;
+            /** Occasional */
+            occasional?: false | null;
             /** Phone */
             phone?: string | null;
             /** Rc */
@@ -2045,6 +2049,7 @@ export interface components {
             pump_vehicle_id?: string | null;
             /** Quantity M3 */
             quantity_m3: number | string;
+            walk_in?: components["schemas"]["WalkInIn"] | null;
             /** With Pump */
             with_pump: boolean;
         };
@@ -2113,10 +2118,22 @@ export interface components {
             customer_id: string | null;
             /** Customer Name */
             customer_name: string | null;
+            /**
+             * Customer Occasional
+             * @default false
+             */
+            customer_occasional: boolean;
+            /**
+             * Customer Returning
+             * @default false
+             */
+            customer_returning: boolean;
             /** Destination */
             destination: string;
             /** Discount Pct */
             discount_pct: string;
+            /** Exited M3 */
+            exited_m3: string;
             /**
              * Id
              * Format: uuid
@@ -2829,6 +2846,19 @@ export interface components {
             ownership?: components["schemas"]["Ownership"] | null;
             /** Plate */
             plate?: string | null;
+        };
+        /**
+         * WalkInIn
+         * @description A Walk-in Customer as typed on the order form: a name and, if given, a phone.
+         */
+        WalkInIn: {
+            /** Company Name */
+            company_name?: string | null;
+            kind: components["schemas"]["CustomerKind"];
+            /** Name */
+            name?: string | null;
+            /** Phone */
+            phone?: string | null;
         };
         /** Wilaya */
         Wilaya: {
@@ -3606,6 +3636,7 @@ export interface operations {
                 q?: string;
                 include_inactive?: boolean;
                 limit?: number;
+                occasional?: "exclude" | "include" | "only";
             };
             header?: never;
             path?: never;

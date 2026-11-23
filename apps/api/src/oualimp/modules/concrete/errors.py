@@ -37,4 +37,6 @@ class ConcreteError(DomainError):
         "pump_not_allowed": 409,
         "destination_required": 422,
         "destination_too_long": 422,
+        "walk_in_conflict": 422,
+        "walk_in_not_allowed": 422,
     }

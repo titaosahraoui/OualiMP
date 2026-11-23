@@ -19,7 +19,7 @@ from oualimp.modules.audit import record_event
 from oualimp.modules.concrete.errors import ConcreteError
 from oualimp.modules.concrete.models import Order, OrderKind, OrderStatus
 from oualimp.modules.concrete.schemas import OrderIn
-from oualimp.modules.customers import Customer, get_customer
+from oualimp.modules.customers import Customer, find_or_create_walk_in, get_customer
 from oualimp.modules.fleet import pick_pump
 from oualimp.modules.geo import get_commune
 from oualimp.modules.identity import (
@@ -130,12 +130,18 @@ def create_order(db: Session, data: OrderIn, actor: CurrentUser) -> Order:
     at = now_utc()
     plant = _check_plant(db, data.plant_id, actor)
     customer: Customer | None = None
+    if data.walk_in is not None and data.kind is not OrderKind.SALE:
+        raise ConcreteError("walk_in_not_allowed")
     if data.kind is OrderKind.SALE:
-        if data.customer_id is None:
+        if data.walk_in is not None:
+            if data.customer_id is not None:
+                raise ConcreteError("walk_in_conflict")
+        elif data.customer_id is None:
             raise ConcreteError("customer_required")
-        customer = get_customer(db, data.customer_id)  # raises CustomerError("customer_not_found")
-        if not customer.active:
-            raise ConcreteError("customer_inactive")
+        else:
+            customer = get_customer(db, data.customer_id)  # raises CustomerError("customer_not_found")
+            if not customer.active:
+                raise ConcreteError("customer_inactive")
     elif data.internal_recipient is None:
         raise ConcreteError("internal_recipient_required")
     destination = _destination(data)
@@ -164,9 +170,11 @@ def create_order(db: Session, data: OrderIn, actor: CurrentUser) -> Order:
         created_at=at,
     )
     ceiling: Decimal | None = None
-    if customer is not None:
+    if data.kind is OrderKind.SALE:
         ceiling = _check_discount(db, data, actor)
         prices, q = _price(db, data, plant, km, at)
+        if customer is None:  # last, once the Order is known to be acceptable; rolled back with it otherwise
+            customer = find_or_create_walk_in(db, data.walk_in, actor)
         order.customer_id = customer.id
         order.discount_pct = data.discount_pct
         order.price_list_id = prices.price_list_id
