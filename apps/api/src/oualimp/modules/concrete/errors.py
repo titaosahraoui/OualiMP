@@ -35,4 +35,6 @@ class ConcreteError(DomainError):
         "quantity_too_large": 422,
         "reprice_increased_total": 409,
         "pump_not_allowed": 409,
+        "destination_required": 422,
+        "destination_too_long": 422,
     }

@@ -73,6 +73,7 @@ def order_out(
         customer_name=None if o.customer is None else o.customer.display_name,
         internal_recipient=o.internal_recipient,
         destination=o.destination,
+        commune_code=o.commune_code,
         km=o.km,
         product=OrderProductOut(id=o.product.id, code=o.product.code, name=o.product.name),
         admixture=None if a is None else OrderAdmixtureOut(id=a.id, name=a.name, dosage=a.dosage),

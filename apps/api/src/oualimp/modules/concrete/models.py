@@ -9,6 +9,7 @@ from sqlalchemy import (
     Enum,
     ForeignKey,
     Index,
+    Integer,
     Numeric,
     String,
     func,
@@ -79,6 +80,7 @@ class Order(UUIDPk, Base):
     customer_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("customer.id"))
     internal_recipient: Mapped[str | None] = mapped_column(String(120))
     destination: Mapped[str] = mapped_column(String(200))
+    commune_code: Mapped[int | None] = mapped_column(Integer, index=True)  # official code; None before 0020
     km: Mapped[int]
     product_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("product.id"))
     admixture_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("admixture.id"))

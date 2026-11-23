@@ -612,6 +612,29 @@
         "title": "ClosingRow",
         "type": "object"
       },
+      "CommuneRef": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "name_ar": {
+            "title": "Name Ar",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "name_ar"
+        ],
+        "title": "CommuneRef",
+        "type": "object"
+      },
       "ConfirmationOut": {
         "properties": {
           "balance_after": {
@@ -949,6 +972,27 @@
           }
         },
         "title": "CustomerPatch",
+        "type": "object"
+      },
+      "Daira": {
+        "properties": {
+          "communes": {
+            "items": {
+              "$ref": "#/components/schemas/CommuneRef"
+            },
+            "title": "Communes",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "communes"
+        ],
+        "title": "Daira",
         "type": "object"
       },
       "DashboardOut": {
@@ -2414,6 +2458,18 @@
             "title": "Collected",
             "type": "boolean"
           },
+          "commune_code": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commune Code"
+          },
           "customer_id": {
             "anyOf": [
               {
@@ -2427,10 +2483,16 @@
             "title": "Customer Id"
           },
           "destination": {
-            "maxLength": 200,
-            "minLength": 1,
-            "title": "Destination",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination"
           },
           "discount_pct": {
             "anyOf": [
@@ -2510,7 +2572,6 @@
         "required": [
           "plant_id",
           "kind",
-          "destination",
           "km",
           "product_id",
           "with_pump",
@@ -2643,6 +2704,17 @@
           "collected": {
             "title": "Collected",
             "type": "boolean"
+          },
+          "commune_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commune Code"
           },
           "confirmed_at": {
             "anyOf": [
@@ -4758,6 +4830,37 @@
           }
         },
         "title": "VehiclePatch",
+        "type": "object"
+      },
+      "Wilaya": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "integer"
+          },
+          "dairas": {
+            "items": {
+              "$ref": "#/components/schemas/Daira"
+            },
+            "title": "Dairas",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "name_ar": {
+            "title": "Name Ar",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "name_ar",
+          "dairas"
+        ],
+        "title": "Wilaya",
         "type": "object"
       },
       "WithdrawalIn": {
@@ -7293,6 +7396,32 @@
         "summary": "Lookup Withdrawal",
         "tags": [
           "gate"
+        ]
+      }
+    },
+    "/api/geo/wilayas": {
+      "get": {
+        "description": "The whole division, for the destination picker. It changes only with a new release, so clients cache it.",
+        "operationId": "list_wilayas_api_geo_wilayas_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Wilaya"
+                  },
+                  "title": "Response List Wilayas Api Geo Wilayas Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Wilayas",
+        "tags": [
+          "geo"
         ]
       }
     },

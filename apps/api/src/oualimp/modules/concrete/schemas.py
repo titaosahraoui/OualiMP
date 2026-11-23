@@ -91,7 +91,10 @@ class OrderIn(BaseModel):
     kind: OrderKind
     customer_id: uuid.UUID | None = None  # required for a sale (customer_required)
     internal_recipient: optional_text(120) = None  # required for an Internal Order (internal_recipient_required)
-    destination: required_text(1, 200)
+    # With `commune_code`, `destination` is the optional site detail (120 max) and the stored destination
+    # becomes "detail, Commune, Daïra, Wilaya"; without it, a free-text destination is required.
+    commune_code: int | None = Field(default=None, ge=1)
+    destination: optional_text(200) = None
     km: int = Field(ge=0, le=500)
     product_id: uuid.UUID
     admixture_id: uuid.UUID | None = None
@@ -189,6 +192,7 @@ class OrderOut(BaseModel):
     customer_id: uuid.UUID | None
     customer_name: str | None
     internal_recipient: str | None
+    commune_code: int | None = None
     destination: str
     km: int
     product: OrderProductOut

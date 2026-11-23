@@ -612,6 +612,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/geo/wilayas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Wilayas
+         * @description The whole division, for the destination picker. It changes only with a new release, so clients cache it.
+         */
+        get: operations["list_wilayas_api_geo_wilayas_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -1367,6 +1387,15 @@ export interface components {
             /** Difference */
             difference: string;
         };
+        /** CommuneRef */
+        CommuneRef: {
+            /** Code */
+            code: number;
+            /** Name */
+            name: string;
+            /** Name Ar */
+            name_ar: string;
+        };
         /** ConfirmationOut */
         ConfirmationOut: {
             /** Balance After */
@@ -1458,6 +1487,13 @@ export interface components {
             phone?: string | null;
             /** Rc */
             rc?: string | null;
+        };
+        /** Daira */
+        Daira: {
+            /** Communes */
+            communes: components["schemas"]["CommuneRef"][];
+            /** Name */
+            name: string;
         };
         /**
          * DashboardOut
@@ -1944,10 +1980,12 @@ export interface components {
             admixture_id?: string | null;
             /** Collected */
             collected: boolean;
+            /** Commune Code */
+            commune_code?: number | null;
             /** Customer Id */
             customer_id?: string | null;
             /** Destination */
-            destination: string;
+            destination?: string | null;
             /**
              * Discount Pct
              * @default 0.00
@@ -2023,6 +2061,8 @@ export interface components {
             cancel_reason: string | null;
             /** Collected */
             collected: boolean;
+            /** Commune Code */
+            commune_code?: number | null;
             /** Confirmed At */
             confirmed_at: string | null;
             /** Confirmed By Name */
@@ -2724,6 +2764,17 @@ export interface components {
             ownership?: components["schemas"]["Ownership"] | null;
             /** Plate */
             plate?: string | null;
+        };
+        /** Wilaya */
+        Wilaya: {
+            /** Code */
+            code: number;
+            /** Dairas */
+            dairas: components["schemas"]["Daira"][];
+            /** Name */
+            name: string;
+            /** Name Ar */
+            name_ar: string;
         };
         /** WithdrawalIn */
         WithdrawalIn: {
@@ -4669,6 +4720,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    list_wilayas_api_geo_wilayas_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Wilaya"][];
+                };
             };
         };
     };
