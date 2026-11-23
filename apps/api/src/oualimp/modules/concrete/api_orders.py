@@ -38,10 +38,13 @@ def order_out(
     db: Session,
     o: Order,
     withdrawn: Decimal | None = None,
+    exited: Decimal | None = None,
     pending_inc: PendingIncreaseOut | None = None,
 ) -> OrderOut:
     if withdrawn is None:
         withdrawn = withdrawal_service.withdrawn_m3(db, o)
+    if exited is None:
+        exited = withdrawal_service.exited_m3(db, o)
     remaining = max(Decimal("0.00"), o.quantity_m3 - withdrawn)
     if pending_inc is None:
         inc = changes_service.pending_increase(db, o.id)
@@ -82,6 +85,7 @@ def order_out(
         collected=o.collected,
         quantity_m3=o.quantity_m3,
         withdrawn_m3=withdrawn,
+        exited_m3=exited,
         remaining_m3=remaining,
         prices=prices,
         unit_price_ht=o.unit_price_ht,
@@ -151,6 +155,7 @@ def list_orders(
     if not rows:
         return []
     withdrawn_map = withdrawal_service.withdrawn_m3_many(db, [o.id for o in rows])
+    exited_map = withdrawal_service.exited_m3_many(db, [o.id for o in rows])
     stmt_inc = select(OrderIncrease).where(
         OrderIncrease.order_id.in_([o.id for o in rows]),
         OrderIncrease.status == IncreaseStatus.PENDING,
@@ -171,6 +176,7 @@ def list_orders(
             db,
             o,
             withdrawn=withdrawn_map.get(o.id, Decimal("0.00")),
+            exited=exited_map.get(o.id, Decimal("0.00")),
             pending_inc=inc_map.get(o.id),
         )
         for o in rows
