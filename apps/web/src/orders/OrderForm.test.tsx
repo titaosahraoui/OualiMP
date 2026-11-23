@@ -311,3 +311,94 @@ describe("discount ceiling on the Remise field", () => {
     expect(await screen.findByText(/Le prix s'affiche dès que le client, le produit, la quantité et la destination sont saisis/)).toBeInTheDocument();
   });
 });
+
+async function fillWalkInOrder(user: User) {
+  await fill(user, "Destination", "Chantier Nord");
+  await pick(user, "Produit", /B25/);
+  await fill(user, "Distance (km)", "20");
+  await fill(user, "Quantité (m³)", "5");
+}
+
+function mockPhoneSearch(found: Record<string, unknown>[]) {
+  const searches: URLSearchParams[] = [];
+  server.use(
+    http.get("*/api/customers", ({ request }) => {
+      const params = new URL(request.url).searchParams;
+      searches.push(params);
+      return HttpResponse.json(params.get("occasional") === "include" ? found : []);
+    }),
+    http.get("*/api/customers/:id/account", () => new HttpResponse(null, { status: 404 })),
+  );
+  return searches;
+}
+
+it("walk-in mode sends walk_in and no customer_id", async () => {
+  const { created } = mockApi();
+  const { user } = renderApp("/orders/new");
+  await user.click(await screen.findByRole("button", { name: "Client de passage" }));
+  expect(screen.queryByRole("textbox", { name: "Client" })).toBeNull();
+  await fill(user, "Nom", "Karim");
+  await fill(user, "Téléphone", "0555 12 34 56");
+  await fillWalkInOrder(user);
+  expect(screen.getByText("Paiement intégral à la caisse")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Enregistrer la commande" }));
+  await waitFor(() => expect(created).toHaveLength(1));
+  expect(created[0]).toMatchObject({
+    kind: "sale",
+    customer_id: null,
+    walk_in: { kind: "individual", name: "Karim", phone: "0555 12 34 56" },
+  });
+  expect(created[0].walk_in).not.toHaveProperty("company_name");
+});
+
+it("a business walk-in sends its company name and no phone when left empty", async () => {
+  const { created } = mockApi();
+  const { user } = renderApp("/orders/new");
+  await user.click(await screen.findByRole("button", { name: "Client de passage" }));
+  await user.click(screen.getByRole("radio", { name: "Entreprise" }));
+  await fill(user, "Raison sociale", "Sarl Neuve");
+  await fillWalkInOrder(user);
+  await user.click(screen.getByRole("button", { name: "Enregistrer la commande" }));
+  await waitFor(() => expect(created).toHaveLength(1));
+  expect(created[0].walk_in).toEqual({ kind: "business", company_name: "Sarl Neuve", phone: null });
+});
+
+it("a walk-in needs a name before the order can be sent", async () => {
+  mockApi();
+  const { user } = renderApp("/orders/new");
+  await user.click(await screen.findByRole("button", { name: "Client de passage" }));
+  await fillWalkInOrder(user);
+  expect(screen.getByRole("button", { name: "Enregistrer la commande" })).toBeDisabled();
+});
+
+it("a phone that belongs to a registered customer offers to pick that customer", async () => {
+  mockApi();
+  const regular = { id: "c9", display_name: "Ali Benali", phone: "0555123456", active: true, occasional: false };
+  const searches = mockPhoneSearch([regular]);
+  const { user } = renderApp("/orders/new");
+  await user.click(await screen.findByRole("button", { name: "Client de passage" }));
+  await fill(user, "Téléphone", "0555 12 34 56");
+  expect(await screen.findByText("Ce numéro appartient au client Ali Benali")).toBeInTheDocument();
+  expect(searches.at(-1)?.get("q")).toBe("0555123456");
+  await user.click(screen.getByRole("button", { name: "Choisir ce client" }));
+  expect(await screen.findByRole("textbox", { name: "Client" })).toHaveValue("Ali Benali — 0555123456");
+  expect(screen.queryByLabelText("Téléphone")).toBeNull();
+});
+
+it("a returning walk-in's phone shows the suggestion to register them", async () => {
+  mockApi();
+  mockPhoneSearch([{ id: "c8", display_name: "Karim", phone: "0555123456", active: true, occasional: true }]);
+  const { user } = renderApp("/orders/new");
+  await user.click(await screen.findByRole("button", { name: "Client de passage" }));
+  await fill(user, "Téléphone", "0555123456");
+  expect(await screen.findByText("Ce client revient (Karim) — pensez à l'enregistrer comme client habituel.")).toBeInTheDocument();
+});
+
+it("back to a registered customer hides the walk-in fields", async () => {
+  mockApi();
+  const { user } = renderApp("/orders/new");
+  await user.click(await screen.findByRole("button", { name: "Client de passage" }));
+  await user.click(screen.getByRole("button", { name: "Client enregistré" }));
+  expect(await screen.findByRole("textbox", { name: "Client" })).toBeInTheDocument();
+  expect(screen.queryByLabelText("Nom")).toBeNull();
+});

@@ -180,3 +180,19 @@ it("cashier sees pending increases and confirms one", async () => {
   expect(await screen.findByText("Paiement confirmé")).toBeInTheDocument();
   expect(confirmed).toBe(true);
 });
+
+it("marks a walk-in customer's order with the passage badge", async () => {
+  mockMe(CASHIER);
+  server.use(
+    http.get("*/api/orders", () =>
+      HttpResponse.json([
+        { ...order("o1", "CMD-P1-2026-000001", "2026-01-05T09:00:00Z"), customer_name: "Karim", customer_occasional: true },
+        order("o2", "CMD-P1-2026-000002", "2026-01-06T09:00:00Z"),
+      ]),
+    ),
+  );
+  renderApp("/cash/orders");
+  const rows = (await screen.findAllByRole("row")).slice(1);
+  expect(await within(rows[0]).findByText("passage")).toBeInTheDocument();
+  expect(within(rows[1]).queryByText("passage")).toBeNull();
+});

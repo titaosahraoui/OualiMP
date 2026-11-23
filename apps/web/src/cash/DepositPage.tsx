@@ -107,7 +107,7 @@ export function DepositPage() {
           <Grid.Col span={{ base: 12, md: 7 }}>
             <Card>
               <Stack>
-                <CustomerPicker label={t("cash.customer")} value={customerId} initial={initial.data} onChange={(id) => setCustomerId(id)} />
+                <CustomerPicker label={t("cash.customer")} occasional="include" value={customerId} initial={initial.data} onChange={(id) => setCustomerId(id)} />
                 <div>
                   <Text size="sm" fw={500} mb={4}>
                     {t("cash.method")}

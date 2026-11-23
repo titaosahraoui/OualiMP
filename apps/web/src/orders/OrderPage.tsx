@@ -1,5 +1,5 @@
 import { Alert, Button, Card, Grid, Group, Modal, Stack, Table, Text, Textarea, TextInput, Title } from "@mantine/core";
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
 
@@ -23,6 +23,7 @@ import {
 } from "./queries";
 import { QuoteCard } from "./QuoteCard";
 import { BackLink } from "../layout/BackLink";
+import { OccasionalBadge } from "../customers/OccasionalBadge";
 import { displayStatus, StatusBadge } from "./StatusBadge";
 import { WithdrawalsCard } from "./WithdrawalsCard";
 import { QuantityActions } from "./QuantityActions";
@@ -277,7 +278,7 @@ export function OrderPage() {
               {t("orders.changeDiscount")}
             </Button>
           )}
-          {isManager && isSale && (awaiting || !!order.pending_increase) && (
+          {isManager && isSale && !order.customer_occasional && (awaiting || !!order.pending_increase) && (
             <Button variant="light" onClick={() => setDialog("override")}>
               {t("orders.override")}
             </Button>
@@ -301,6 +302,16 @@ export function OrderPage() {
         <PaymentPanel order={order} increase={order.pending_increase} />
       )}
       {!awaiting && <QuantityActions order={order} />}
+      {order.customer_returning && order.customer_id && (
+        <Alert color="blue" title={t("customers.occasional.returning")}>
+          <Group justify="space-between" gap="xs">
+            <Text size="sm">{t("customers.occasional.returningHint")}</Text>
+            <Button component={Link} to={`/customers/${order.customer_id}`} size="xs" variant="light">
+              {t("customers.occasional.promote")}
+            </Button>
+          </Group>
+        </Alert>
+      )}
       <Grid gutter="lg" align="flex-start">
         <Grid.Col span={{ base: 12, md: isSale && order.prices ? 7 : 12 }}>
           <Card>
@@ -311,7 +322,15 @@ export function OrderPage() {
               <Table.Tbody>
                 <Row label={t("orders.kind")} value={t(`orderKinds.${order.kind}`)} />
                 <Row label={t("orders.plant")} value={`${order.plant.code} — ${order.plant.name}`} />
-                <Row label={isSale ? t("orders.customer") : t("orders.recipient")} value={order.customer_name ?? order.internal_recipient ?? ""} />
+                <Row
+                  label={isSale ? t("orders.customer") : t("orders.recipient")}
+                  value={
+                    <Group gap="xs">
+                      {order.customer_name ?? order.internal_recipient ?? ""}
+                      <OccasionalBadge show={order.customer_occasional} />
+                    </Group>
+                  }
+                />
                 <Row label={t("orders.destination")} value={order.destination} />
                 <Row label={t("orders.product")} value={`${order.product.code} — ${order.product.name}`} />
                 {order.admixture && <Row label={t("orders.admixture")} value={order.admixture.name} />}
@@ -368,7 +387,7 @@ export function OrderPage() {
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+function Row({ label, value }: { label: string; value: ReactNode }) {
   return (
     <Table.Tr>
       <Table.Td c="dimmed" w="40%">

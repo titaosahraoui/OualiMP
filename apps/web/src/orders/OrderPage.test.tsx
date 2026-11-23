@@ -283,3 +283,32 @@ it("links back to the Orders list, or to the confirmation queue for a Cashier", 
   const main = await screen.findByRole("main");
   expect(await within(main).findByRole("link", { name: "Commandes à confirmer" })).toHaveAttribute("href", "/cash/orders");
 });
+
+describe("walk-in customer", () => {
+  const WALK_IN = { ...BASE, customer_name: "Karim", customer_occasional: true, customer_returning: false };
+
+  it("shows the passage badge and no override for a walk-in", async () => {
+    mockMe(manager);
+    mockOrder(WALK_IN);
+    renderApp("/orders/o1");
+    expect(await screen.findByText("passage")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Accorder une dérogation" })).toBeNull();
+    expect(screen.queryByText("Ce client revient — l'enregistrer ?")).toBeNull();
+  });
+
+  it("a returning walk-in links to their customer page to register them", async () => {
+    mockMe(agent);
+    mockOrder({ ...WALK_IN, customer_returning: true });
+    renderApp("/orders/o1");
+    expect(await screen.findByText("Ce client revient — l'enregistrer ?")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Enregistrer comme client habituel" })).toHaveAttribute("href", "/customers/c1");
+  });
+
+  it("a regular customer has no badge", async () => {
+    mockMe(agent);
+    mockOrder({ ...BASE, customer_occasional: false, customer_returning: false });
+    renderApp("/orders/o1");
+    await screen.findByText("Sarl Batir");
+    expect(screen.queryByText("passage")).toBeNull();
+  });
+});

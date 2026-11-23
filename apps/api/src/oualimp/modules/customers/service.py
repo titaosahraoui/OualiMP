@@ -3,7 +3,7 @@
 import re
 import uuid
 from decimal import Decimal
-from typing import Any
+from typing import Any, Literal
 
 from sqlalchemy import case, func, or_, select
 from sqlalchemy.exc import IntegrityError
@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from oualimp.errors import DomainError
 from oualimp.modules.audit import changes, record_event
 from oualimp.modules.customers.models import Customer, CustomerKind
-from oualimp.modules.customers.schemas import CustomerIn, CustomerPatch
+from oualimp.modules.customers.schemas import CustomerIn, CustomerPatch, WalkInIn
 from oualimp.modules.identity import CurrentUser, Role, get_role_ceiling
 from oualimp.money import CENTS, to_str
 
@@ -22,7 +22,16 @@ NIF_OK = re.compile(r"\d{15,20}")
 
 
 class CustomerError(DomainError):
-    STATUS = {"customer_not_found": 404, "nif_taken": 409, "forbidden_role": 403, "credit_limit_above_ceiling": 403}
+    STATUS = {
+        "customer_not_found": 404,
+        "nif_taken": 409,
+        "forbidden_role": 403,
+        "credit_limit_above_ceiling": 403,
+        "walk_in_phone_is_customer": 409,
+        "occasional_credit_forbidden": 403,
+    }
+
+Occasional = Literal["exclude", "include", "only"]
 
 
 def _audit(db: Session, actor: CurrentUser, action: str, customer: Customer, data: dict[str, Any]) -> None:
@@ -81,9 +90,16 @@ def get_customer(db: Session, customer_id: uuid.UUID) -> Customer:
     return customer
 
 
-def search_customers(db: Session, q: str, *, include_inactive: bool, limit: int) -> list[Customer]:
-    """Case-insensitive match on name, company name, phone, NIF or legacy number; ordered by display name."""
+def search_customers(
+    db: Session, q: str, *, include_inactive: bool, limit: int, occasional: Occasional = "exclude"
+) -> list[Customer]:
+    """Case-insensitive match on name, company name, phone, NIF or legacy number; ordered by display name.
+    Walk-in Customers are left out unless `occasional` asks for them."""
     stmt = select(Customer)
+    if occasional == "exclude":
+        stmt = stmt.where(Customer.occasional.is_(False))
+    elif occasional == "only":
+        stmt = stmt.where(Customer.occasional.is_(True))
     if not include_inactive:
         stmt = stmt.where(Customer.active.is_(True))
     q = q.strip()
@@ -147,6 +163,35 @@ def insert_customer(db: Session, data: CustomerIn) -> Customer:
     return customer
 
 
+def find_or_create_walk_in(db: Session, data: WalkInIn, actor: CurrentUser) -> Customer:
+    """The Walk-in Customer for `data`: the latest active occasional Customer with the same phone (its stored
+    name is kept), else a new one with credit limit 0. A phone held by a regular Customer is refused, so the
+    agent picks that Customer instead. No phone, no match: a new record each time."""
+    _check_kind_rule(data.kind, data.name, data.company_name)
+    phone = _normalise_phone(data.phone)
+    if phone is not None:
+        same_phone = select(Customer).where(Customer.phone == phone, Customer.active.is_(True))
+        if db.scalar(same_phone.where(Customer.occasional.is_(False)).limit(1)) is not None:
+            raise CustomerError("walk_in_phone_is_customer")
+        stmt = same_phone.where(Customer.occasional.is_(True)).order_by(Customer.created_at.desc(), Customer.id)
+        if (known := db.scalar(stmt.limit(1))) is not None:
+            return known
+    customer = Customer(
+        kind=data.kind,
+        name=data.name,
+        company_name=data.company_name,
+        phone=phone,
+        credit_limit=Decimal("0.00"),
+        active=True,
+        occasional=True,
+    )
+    db.add(customer)
+    db.flush()
+    db.refresh(customer)
+    _audit(db, actor, "customer.created", customer, created_event(customer) | {"occasional": True})
+    return customer
+
+
 def update_customer(db: Session, customer_id: uuid.UUID, data: CustomerPatch, actor: CurrentUser) -> Customer:
     customer = get_customer(db, customer_id)
     given = data.model_fields_set
@@ -169,7 +214,12 @@ def update_customer(db: Session, customer_id: uuid.UUID, data: CustomerPatch, ac
         customer.rc = data.rc
     if data.active is not None:
         customer.active = data.active
+    promoted = data.occasional is False and customer.occasional
+    if promoted:
+        customer.occasional = False
     _flush_unique_nif(db, customer)
+    if promoted:
+        _audit(db, actor, "customer.promoted", customer, {"display_name": customer.display_name})
     if diff := changes(before, _snapshot(customer)):
         _audit(db, actor, "customer.updated", customer, {"display_name": customer.display_name, "changes": diff})
     return customer
@@ -181,6 +231,8 @@ def set_credit_limit(db: Session, customer_id: uuid.UUID, amount: Decimal, actor
     if customer is None:
         raise CustomerError("customer_not_found")
     amount = amount.quantize(CENTS) + 0
+    if customer.occasional and amount > 0:
+        raise CustomerError("occasional_credit_forbidden")  # a Walk-in pays in full until promoted
     ceiling = get_role_ceiling(db, actor.role).credit_limit_max
     if ceiling is not None and amount > ceiling:
         raise CustomerError("credit_limit_above_ceiling")

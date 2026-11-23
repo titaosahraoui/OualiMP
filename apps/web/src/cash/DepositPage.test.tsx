@@ -22,6 +22,7 @@ const BATIR: Customer = {
   legacy_number: null,
   credit_limit: "100000.00",
   active: true,
+  occasional: false,
   created_at: "2026-11-01T08:00:00Z",
 };
 
@@ -168,4 +169,22 @@ it("deposit page preselects customer from ?customer=", async () => {
   server.use(http.get("*/api/customers/:id", () => HttpResponse.json(BATIR)));
   renderApp(`/cash/deposits/new?customer=${BATIR.id}`);
   expect(await screen.findByDisplayValue(/Sarl Batir/)).toBeInTheDocument();
+});
+
+it("the cashier finds a walk-in customer, marked as passage, to record their payment", async () => {
+  const seen: (string | null)[] = [];
+  server.use(
+    http.get("*/api/customers", ({ request }) => {
+      const occasional = new URL(request.url).searchParams.get("occasional");
+      seen.push(occasional);
+      const karim = { ...BATIR, id: "c8", display_name: "Karim", phone: null, occasional: true };
+      return HttpResponse.json(occasional === "include" ? [karim] : []);
+    }),
+  );
+  const { user } = renderApp("/cash/deposits/new");
+  const input = await screen.findByRole("textbox", { name: "Client" });
+  await user.click(input);
+  await user.type(input, "kar");
+  expect(await screen.findByRole("option", { name: "Karim (passage)" })).toBeInTheDocument();
+  expect(seen).toContain("include");
 });

@@ -5,6 +5,7 @@ from decimal import Decimal
 from pydantic import AwareDatetime, BaseModel, Field
 
 from oualimp.modules.concrete.models import OrderKind, OrderStatus, WithdrawalStatus
+from oualimp.modules.customers import WalkInIn
 from oualimp.money import Money, NonNegativeQuantity, Percent, Quantity
 from oualimp.text import optional_text, required_text
 
@@ -89,7 +90,8 @@ class DeliveryNoteOut(BaseModel):
 class OrderIn(BaseModel):
     plant_id: uuid.UUID
     kind: OrderKind
-    customer_id: uuid.UUID | None = None  # required for a sale (customer_required)
+    customer_id: uuid.UUID | None = None  # a sale needs this or `walk_in` (customer_required)
+    walk_in: WalkInIn | None = None  # a sale to a Walk-in Customer, created or found by phone with the Order
     internal_recipient: optional_text(120) = None  # required for an Internal Order (internal_recipient_required)
     destination: required_text(1, 200)
     km: int = Field(ge=0, le=500)
@@ -188,6 +190,8 @@ class OrderOut(BaseModel):
     kind: OrderKind
     customer_id: uuid.UUID | None
     customer_name: str | None
+    customer_occasional: bool = False  # a Walk-in Customer
+    customer_returning: bool = False  # a Walk-in Customer with at least 2 sale Orders: suggest registering them
     internal_recipient: str | None
     destination: str
     km: int

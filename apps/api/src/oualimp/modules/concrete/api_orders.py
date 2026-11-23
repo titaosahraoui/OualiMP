@@ -5,7 +5,7 @@ from decimal import Decimal
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from oualimp.db import get_db
@@ -32,6 +32,14 @@ from oualimp.modules.concrete.schemas import (
 from oualimp.modules.identity import CurrentUser
 
 router = APIRouter(prefix="/orders", tags=["concrete"])
+
+
+def _returning(db: Session, o: Order) -> bool:
+    """A Walk-in Customer with 2 or more sale Orders. Counted only for Walk-ins, so lists of regulars cost nothing."""
+    if o.customer is None or not o.customer.occasional:
+        return False
+    count = select(func.count()).select_from(Order).where(Order.customer_id == o.customer_id)
+    return db.scalar(count) >= 2
 
 
 def order_out(
@@ -74,6 +82,8 @@ def order_out(
         kind=o.kind,
         customer_id=o.customer_id,
         customer_name=None if o.customer is None else o.customer.display_name,
+        customer_occasional=o.customer is not None and o.customer.occasional,
+        customer_returning=_returning(db, o),
         internal_recipient=o.internal_recipient,
         destination=o.destination,
         km=o.km,

@@ -1,4 +1,4 @@
-import { Alert, Anchor, Badge, Button, Group, Stack, Table, Text, TextInput, Title } from "@mantine/core";
+import { Alert, Anchor, Badge, Button, Group, Stack, Switch, Table, Text, TextInput, Title } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -7,6 +7,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { errorMessage } from "../api/errors";
 import { formatDzd } from "../format";
 import { CustomerForm } from "./CustomerForm";
+import { OccasionalBadge } from "./OccasionalBadge";
 import { errorText, useCustomerSearch } from "./queries";
 
 export function CustomersPage() {
@@ -15,7 +16,12 @@ export function CustomersPage() {
   const [text, setText] = useState("");
   const [q] = useDebouncedValue(text.trim(), 250);
   const [creating, setCreating] = useState(false);
-  const customers = useCustomerSearch(q, { includeInactive: true, enabled: q.length === 0 || q.length >= 2 });
+  const [occasionalOnly, setOccasionalOnly] = useState(false);
+  const customers = useCustomerSearch(q, {
+    includeInactive: true,
+    occasional: occasionalOnly ? "only" : "exclude",
+    enabled: q.length === 0 || q.length >= 2,
+  });
 
   return (
     <Stack>
@@ -29,6 +35,11 @@ export function CustomersPage() {
         value={text}
         onChange={(e) => setText(e.currentTarget.value)}
         data-autofocus
+      />
+      <Switch
+        label={t("customers.occasional.filter")}
+        checked={occasionalOnly}
+        onChange={(e) => setOccasionalOnly(e.currentTarget.checked)}
       />
       {customers.isError && (
         <Alert color="red" role="alert">
@@ -66,6 +77,7 @@ export function CustomersPage() {
                           {t("customers.inactive")}
                         </Badge>
                       )}
+                      <OccasionalBadge show={c.occasional} />
                     </Group>
                   </Table.Td>
                   <Table.Td>{t(`customers.${c.kind}`)}</Table.Td>
