@@ -100,7 +100,9 @@ export function OrderForm() {
   const kmShown = !collected || withPump;
   const kmValue = kmShown ? parseKm(km) : 0;
   const quantityValue = parseQuantity(quantity);
-  const discountValue = kind === "sale" ? parseDiscount(discount) : "0.00";
+  // A role whose ceiling is 0 may grant no discount (a Manager changes it on the Order): no field at all.
+  const canDiscount = ceiling !== undefined && (ceiling.discount_max_pct === null || Number(ceiling.discount_max_pct) > 0);
+  const discountValue = kind === "sale" && canDiscount ? parseDiscount(discount) : "0.00";
   // Known here from the role's ceiling, so the Agent fixes it on the field instead of hearing it from the server.
   const overCeiling = kind === "sale" && discountOverCeiling(discountValue, ceiling?.discount_max_pct);
   const discountError =
@@ -270,7 +272,7 @@ export function OrderForm() {
                   />
                 )}
               </FormSection>
-              {kind === "sale" && (
+              {kind === "sale" && canDiscount && (
                 <FormSection title={t("orders.sectionPrice")}>
                   <TextInput
                     label={t("orders.discount")}
