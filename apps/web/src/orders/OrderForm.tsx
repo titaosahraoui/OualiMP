@@ -22,6 +22,7 @@ import { toCents } from "../cash/cents";
 import { CustomerAccountSummary } from "../customers/CustomerAccountSummary";
 import { CustomerPicker } from "../customers/CustomerPicker";
 import { formatDzd, formatPct, looksLikeGroupedThousands } from "../format";
+import { DestinationPicker, NO_PLACE, type Place } from "../geo/DestinationPicker";
 import { discountOverCeiling } from "./ceiling";
 import { parseDiscount, parseKm, parseQuantity } from "./parse";
 import { QuoteCard } from "./QuoteCard";
@@ -71,7 +72,7 @@ export function OrderForm() {
   const [kind, setKind] = useState<OrderKind>("sale");
   const [customerId, setCustomerId] = useState<string | null>(null);
   const [recipient, setRecipient] = useState("");
-  const [destination, setDestination] = useState("");
+  const [place, setPlace] = useState<Place>(NO_PLACE);
   const [productId, setProductId] = useState<string | null>(null);
   const [admixtureId, setAdmixtureId] = useState<string | null>(null);
   const [collected, setCollected] = useState(false);
@@ -110,13 +111,14 @@ export function OrderForm() {
 
   // Only the fields that belong to the chosen type are sent.
   const body: OrderBody | null =
-    plantId && product && destination.trim() && quantityValue && kmValue !== null && discountValue !== null && !overCeiling &&
+    plantId && product && place.commune !== null && quantityValue && kmValue !== null && discountValue !== null && !overCeiling &&
     (kind === "sale" ? customerId !== null : recipient.trim() !== "")
       ? {
           plant_id: plantId,
           kind,
           ...(kind === "sale" ? { customer_id: customerId, discount_pct: discountValue } : { internal_recipient: recipient.trim() }),
-          destination: destination.trim(),
+          commune_code: place.commune,
+          destination: place.detail.trim() || null,
           km: kmValue,
           product_id: product.product_id,
           admixture_id: admixture?.admixture_id ?? null,
@@ -214,7 +216,7 @@ export function OrderForm() {
                 />
               </FormSection>
               <FormSection title={t("orders.sectionDelivery")}>
-                <TextInput label={t("orders.destination")} value={destination} onChange={(e) => setDestination(e.currentTarget.value)} />
+                <DestinationPicker value={place} onChange={setPlace} />
                 <Group gap="xl">
                   <Switch label={t("orders.collected")} checked={collected} onChange={(e) => setCollected(e.currentTarget.checked)} />
                   <Switch label={t("orders.pump")} checked={withPump} onChange={(e) => setWithPump(e.currentTarget.checked)} />

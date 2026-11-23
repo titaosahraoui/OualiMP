@@ -106,6 +106,9 @@
     "admixture_not_priced": "Cet adjuvant n'a pas de prix sur le tarif de ce site",
     "credit_limit_exceeded": "Le crédit disponible du client est insuffisant : une dérogation du responsable est nécessaire",
     "customer_required": "Choisissez un client",
+    "commune_unknown": "Commune inconnue : choisissez-la dans la liste",
+    "destination_required": "Choisissez la commune de destination",
+    "destination_too_long": "La précision du chantier ne doit pas dépasser 120 caractères",
     "discount_above_ceiling": "Cette remise dépasse la remise maximale de votre rôle",
     "duplicate_price": "Un produit ou un adjuvant est présent plusieurs fois dans le tarif",
     "internal_recipient_required": "Indiquez le destinataire de la commande interne",
@@ -347,6 +350,12 @@
     "internal": "Interne"
   },
   "orders": {
+    "place": {
+      "wilaya": "Wilaya",
+      "daira": "Daïra",
+      "commune": "Commune",
+      "detail": "Précision (chantier, lieu-dit)"
+    },
     "truncated": "Seules les {{count}} premières commandes sont affichées — recherchez par numéro.",
     "title": "Commandes",
     "newTitle": "Nouvelle commande",
