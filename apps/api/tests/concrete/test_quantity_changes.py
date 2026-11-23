@@ -64,14 +64,15 @@ def test_one_pending_increase(agent_client, cashier_client, db, customer, freeze
     assert r_new.status_code == 201
 
 
-def test_completed_order_reopens_after_increase(agent_client, cashier_client, db, customer, freezer):
+def test_completed_order_reopens_after_increase(agent_client, cashier_client, guard_client, db, customer, freezer):
     freezer.move_to("2026-11-18T10:00:00Z")
     o = confirmed_order(agent_client, cashier_client, db, customer)
-    # Withdraw all 2.00 m³
-    agent_client.post(
+    # Withdraw all 2.00 m³, scanned out at the gate
+    w = agent_client.post(
         f"/api/orders/{o['id']}/withdrawals",
         json={"quantity_m3": "2.00", "truck": "T1", "driver": "D1"},
-    )
+    ).json()
+    guard_client.post("/api/gate/exits", json={"number": w["number"]})
     assert agent_client.get(f"/api/orders/{o['id']}").json()["status"] == "completed"
 
     # Increase by 1.00 m³

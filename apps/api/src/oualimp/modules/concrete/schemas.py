@@ -203,6 +203,7 @@ class OrderOut(BaseModel):
     collected: bool
     quantity_m3: Quantity
     withdrawn_m3: NonNegativeQuantity
+    exited_m3: NonNegativeQuantity
     remaining_m3: NonNegativeQuantity
     prices: OrderPricesOut | None
     unit_price_ht: Money | None

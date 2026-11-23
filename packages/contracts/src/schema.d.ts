@@ -2057,6 +2057,8 @@ export interface components {
             destination: string;
             /** Discount Pct */
             discount_pct: string;
+            /** Exited M3 */
+            exited_m3: string;
             /**
              * Id
              * Format: uuid

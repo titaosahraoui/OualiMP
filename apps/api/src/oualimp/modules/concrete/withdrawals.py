@@ -45,14 +45,43 @@ def withdrawn_m3(db: Session, order: Order) -> Decimal:
     return withdrawn_m3_many(db, [order.id])[order.id]
 
 
+def exited_m3_many(db: Session, order_ids: list[uuid.UUID]) -> dict[uuid.UUID, Decimal]:
+    """Delivered quantity per Order = Σ exited Withdrawals − Σ returned Adjustments (never below 0).
+    A created Withdrawal reserves quantity (it is in `withdrawn_m3`) but has not left the Plant yet."""
+    if not order_ids:
+        return {}
+    exited = dict(
+        db.execute(
+            select(Withdrawal.order_id, func.sum(Withdrawal.quantity_m3))
+            .where(Withdrawal.order_id.in_(order_ids), Withdrawal.status == WithdrawalStatus.EXITED)
+            .group_by(Withdrawal.order_id)
+        ).all()
+    )
+    returned = dict(
+        db.execute(
+            select(Adjustment.order_id, func.sum(Adjustment.quantity_returned_m3))
+            .where(Adjustment.order_id.in_(order_ids))
+            .group_by(Adjustment.order_id)
+        ).all()
+    )
+    zero = Decimal("0.00")
+    return {i: max(zero, (exited.get(i) or zero) - (returned.get(i) or zero)) for i in order_ids}
+
+
+def exited_m3(db: Session, order: Order) -> Decimal:
+    """Delivered quantity of an Order = Σ exited Withdrawals − Σ returned Adjustments."""
+    return exited_m3_many(db, [order.id])[order.id]
+
+
 def refresh_status(db: Session, order: Order) -> None:
-    """Order status after any Withdrawal/Adjustment/quantity change (never touches awaiting_confirmation or closed_early)."""
+    """Order status after any Withdrawal/Gate Exit/Adjustment/quantity change (never touches
+    awaiting_confirmation or closed_early). Completed only once the whole quantity has exited the
+    gate; a printed Delivery Note still at the Plant keeps the Order in progress."""
     if order.status in (OrderStatus.AWAITING_CONFIRMATION, OrderStatus.CLOSED_EARLY):
         return
-    w = withdrawn_m3(db, order)
-    if w >= order.quantity_m3:
+    if exited_m3(db, order) >= order.quantity_m3:
         order.status = OrderStatus.COMPLETED
-    elif w > 0:
+    elif withdrawn_m3(db, order) > 0:
         order.status = OrderStatus.IN_PROGRESS
     else:
         order.status = OrderStatus.OPEN
@@ -303,17 +332,20 @@ def lookup_delivery_note(db: Session, number: str, actor: CurrentUser) -> Withdr
 
 
 def record_gate_exit(db: Session, number: str, actor: CurrentUser) -> Withdrawal:
-    """The Gate Exit of a Withdrawal, by its Delivery Note number: created -> exited, once.
-    Locks the Withdrawal row (as `cancel_withdrawal` does), so an exit and a cancel serialise."""
-    w = db.scalar(
+    """The Gate Exit of a Withdrawal, by its Delivery Note number: created -> exited, once, then the
+    Order's status is refreshed (the last load out completes it). Locks the Order, then the
+    Withdrawal row, in the same order as `cancel_withdrawal`, so an exit and a cancel serialise."""
+    found = find_by_number(db, _normalise_note_number(number))
+    if found is None:
+        raise ConcreteError("withdrawal_not_found")
+    ensure_plant_access(actor, found.plant_id)
+    order = lock_order(db, found.order_id, actor)
+    w = db.execute(
         select(Withdrawal)
-        .where(Withdrawal.number == _normalise_note_number(number))
+        .where(Withdrawal.id == found.id)
         .with_for_update(of=Withdrawal)
         .execution_options(populate_existing=True)
-    )
-    if w is None:
-        raise ConcreteError("withdrawal_not_found")
-    ensure_plant_access(actor, w.plant_id)
+    ).scalar_one()
     if w.status == WithdrawalStatus.EXITED:
         raise ConcreteError("already_exited")
     if w.status == WithdrawalStatus.CANCELLED:
@@ -323,6 +355,7 @@ def record_gate_exit(db: Session, number: str, actor: CurrentUser) -> Withdrawal
     w.exited_by = actor.id
     w.exited_by_name = actor.full_name
     db.flush()
+    refresh_status(db, order)
     return w
 
 

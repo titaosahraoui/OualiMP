@@ -24,6 +24,7 @@ const ORDER = {
   with_pump: false,
   quantity_m3: "10.00",
   withdrawn_m3: "4.00",
+  exited_m3: "0.00",
   remaining_m3: "6.00",
   product: { id: "p1", code: "B25", name: "Béton B25" },
   admixture: null,

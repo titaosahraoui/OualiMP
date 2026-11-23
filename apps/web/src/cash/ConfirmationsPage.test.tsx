@@ -113,6 +113,7 @@ it("cashier sees pending increases and confirms one", async () => {
         ...order("o1", "CMD-P1-2026-000001", "2026-01-05T09:00:00Z"),
         status: "open",
         withdrawn_m3: "0.00",
+        exited_m3: "0.00",
         remaining_m3: "10.00",
         destination: "Chantier",
         km: 10,

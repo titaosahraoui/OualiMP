@@ -2744,6 +2744,10 @@
             "title": "Discount Pct",
             "type": "string"
           },
+          "exited_m3": {
+            "title": "Exited M3",
+            "type": "string"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -2924,6 +2928,7 @@
           "collected",
           "quantity_m3",
           "withdrawn_m3",
+          "exited_m3",
           "remaining_m3",
           "prices",
           "unit_price_ht",
