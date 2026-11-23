@@ -115,10 +115,11 @@ describe("FleetFiguresPage", () => {
     const urls = serve();
     const { user } = renderApp("/fleet/figures");
     await screen.findByRole("row", { name: /Toupie 1/ });
-    await user.click(screen.getByRole("button", { name: "7 derniers jours" }));
-    const last7 = presetPeriod("last7");
-    await waitFor(() => expect(urls.some((u) => u.searchParams.get("from") === last7.from)).toBe(true));
-    expect(urls.at(-1)!.searchParams.get("to")).toBe(last7.to);
+    expect(urls[0].searchParams.get("from")).toBe(presetPeriod("last7").from); // opens on the last 7 days
+    await user.click(screen.getByRole("button", { name: "Ce mois" }));
+    const month = presetPeriod("month");
+    await waitFor(() => expect(urls.some((u) => u.searchParams.get("from") === month.from)).toBe(true));
+    expect(urls.at(-1)!.searchParams.get("to")).toBe(month.to);
   });
 
   it("an empty period says so", async () => {
@@ -126,6 +127,7 @@ describe("FleetFiguresPage", () => {
     serve(EMPTY);
     renderApp("/fleet/figures");
     expect(await screen.findByText("Aucun chargement sur la période")).toBeInTheDocument();
+    expect(screen.queryAllByRole("table")).toHaveLength(0);
   });
 
   it("the admin picks among all Plants, default all", async () => {

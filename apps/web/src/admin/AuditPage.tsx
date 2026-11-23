@@ -1,6 +1,7 @@
-import { Alert, Button, Stack, Table, Text, Title } from "@mantine/core";
+import { Alert, Button, Group, Select, Stack, Table, Text, Title } from "@mantine/core";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { components } from "@oualimp/contracts";
@@ -8,9 +9,20 @@ import type { components } from "@oualimp/contracts";
 import { api } from "../api/client";
 import { ApiError, errorCode, errorMessage } from "../api/errors";
 import { formatDateTime, formatDzd, formatPct } from "../format";
+import { DayInput } from "../ui/DayInput";
+import { useUsers } from "./UsersPage";
 
 type Event = components["schemas"]["AuditEventOut"];
 type Change = { from: unknown; to: unknown };
+type Filters = { actor: string | null; entityType: string | null; from: string; to: string };
+
+const NO_FILTERS: Filters = { actor: null, entityType: null, from: "", to: "" };
+
+function isFiltered(f: Filters): boolean {
+  return f.actor !== null || f.entityType !== null || f.from !== "" || f.to !== "";
+}
+/** The object kinds an investigation filters on, in menu order. */
+const ENTITY_TYPES = ["order", "withdrawal", "deposit", "customer", "vehicle", "driver", "user", "price_list", "override"];
 
 /** Fields shown in details, in display order; identifying fields (code, username) are shown as the item. */
 const DETAIL_FIELDS = [
@@ -66,6 +78,14 @@ function itemLabel(t: TFunction, e: Event): string {
   if (e.entity_type === "price_list") return t("audit.item.price_list");
   if (e.entity_type === "order") return t("audit.item.order", { number: d.number ?? "" });
   if (e.entity_type === "override") return t("audit.item.override");
+  // Older events may lack the name: they still read as their kind ("Véhicule").
+  const named = (kind: string, value: unknown, key: string) =>
+    value ? t(`audit.item.${kind}`, { [key]: value }) : t(`audit.item.${kind}Any`);
+  if (e.entity_type === "withdrawal") return named("withdrawal", d.number, "number");
+  if (e.entity_type === "adjustment") return named("adjustment", d.withdrawal_number, "number");
+  if (e.entity_type === "vehicle") return named("vehicle", d.plate, "plate");
+  if (e.entity_type === "driver") return named("driver", d.full_name, "name");
+  if (e.entity_type === "lessor") return named("lessor", d.name, "name");
   return e.entity_type;
 }
 
@@ -89,13 +109,25 @@ function details(t: TFunction, e: Event): string[] {
 
 export function AuditPage() {
   const { t } = useTranslation();
+  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  const set = (patch: Partial<Filters>) => setFilters((f) => ({ ...f, ...patch }));
+  const users = useUsers();
+  // The filters are part of the key: changing one starts again from the newest page.
   const events = useInfiniteQuery({
-    queryKey: ["admin", "audit"],
+    queryKey: ["admin", "audit", filters],
     retry: false,
     initialPageParam: undefined as number | undefined,
     queryFn: async ({ pageParam }) => {
       const { data, error } = await api.GET("/api/admin/audit", {
-        params: { query: pageParam ? { before: pageParam } : {} },
+        params: {
+          query: {
+            ...(pageParam ? { before: pageParam } : {}),
+            ...(filters.actor ? { actor: filters.actor } : {}),
+            ...(filters.entityType ? { entity_type: filters.entityType } : {}),
+            ...(filters.from ? { from: filters.from } : {}),
+            ...(filters.to ? { to: filters.to } : {}),
+          },
+        },
       });
       if (!data) throw new ApiError(errorCode(error));
       return data;
@@ -108,12 +140,42 @@ export function AuditPage() {
   return (
     <Stack>
       <Title order={2}>{t("nav.audit")}</Title>
+      <Group align="flex-end" gap="sm" wrap="wrap">
+        <Select
+          label={t("audit.filter.user")}
+          placeholder={t("audit.filter.all")}
+          data={(users.data ?? []).map((u) => ({ value: u.username, label: `${u.username} · ${u.full_name}` }))}
+          value={filters.actor}
+          onChange={(actor) => set({ actor })}
+          searchable
+          clearable
+          w={240}
+        />
+        <Select
+          label={t("audit.item.header")}
+          placeholder={t("audit.filter.all")}
+          data={ENTITY_TYPES.map((type) => ({ value: type, label: t(`audit.filter.type.${type}`) }))}
+          value={filters.entityType}
+          onChange={(entityType) => set({ entityType })}
+          clearable
+          w={200}
+        />
+        <DayInput label={t("audit.filter.from")} value={filters.from} max={filters.to || undefined} onChange={(from) => set({ from })} maw={160} />
+        <DayInput label={t("audit.filter.to")} value={filters.to} min={filters.from || undefined} onChange={(to) => set({ to })} maw={160} />
+        {isFiltered(filters) && (
+          <Button variant="subtle" onClick={() => setFilters(NO_FILTERS)}>
+            {t("audit.filter.reset")}
+          </Button>
+        )}
+      </Group>
       {events.isError && (
         <Alert color="red" role="alert">
           {errorMessage(events.error instanceof ApiError ? events.error.code : "network")}
         </Alert>
       )}
-      {events.isSuccess && rows.length === 0 && <Text c="dimmed">{t("audit.empty")}</Text>}
+      {events.isSuccess && rows.length === 0 && (
+        <Text c="dimmed">{isFiltered(filters) ? t("audit.emptyFiltered") : t("audit.empty")}</Text>
+      )}
       {rows.length > 0 && (
         <Table.ScrollContainer minWidth={720}>
           <Table striped>

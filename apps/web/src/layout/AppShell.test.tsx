@@ -1,10 +1,16 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 
 import { renderApp } from "../test/render";
 import { ADMIN, AGENT, CASHIER, GUARD, MANAGER, mockMe, server } from "../test/server";
 
 const ADMIN_MENU = ["Sites", "Utilisateurs", "Catalogue", "Tarifs", "Plafonds", "Journal"];
+
+/** Opens a collapsed menu section (roles with many sections). */
+async function openSection(user: ReturnType<typeof renderApp>["user"], name: string) {
+  const header = await screen.findByRole("button", { name });
+  if (header.getAttribute("aria-expanded") === "false") await user.click(header);
+}
 
 it("a commercial agent sees neither Catalogue nor Tarifs", async () => {
   mockMe(AGENT);
@@ -16,7 +22,8 @@ it("a commercial agent sees neither Catalogue nor Tarifs", async () => {
 
 it("an admin sees the admin menu", async () => {
   mockMe(ADMIN);
-  renderApp("/");
+  const { user } = renderApp("/");
+  await openSection(user, "Administration");
   for (const label of ADMIN_MENU) {
     expect(await screen.findByRole("link", { name: label })).toBeInTheDocument();
   }
@@ -61,8 +68,10 @@ it("a session lost as not_authenticated (cookie gone at 12 h, logout in another 
 
 it("after a session expires, the next login does not show the previous session's cached data", async () => {
   mockMe(MANAGER);
+  server.use(http.get("*/api/orders", () => HttpResponse.json([{ id: "o1" }, { id: "o2" }])));
   const { user } = renderApp("/");
-  expect(await screen.findByText("API : en ligne")).toBeInTheDocument();
+  const awaiting = async () => (await within(await screen.findByRole("main")).findByText("Commandes à confirmer par la caisse")).closest("a")!;
+  await waitFor(async () => expect(within(await awaiting()).getByText("2")).toBeInTheDocument());
 
   const expired = () => HttpResponse.json({ detail: "session_expired" }, { status: 401 });
   server.use(http.get("*/api/auth/me", expired), http.get("*/api/health", expired));
@@ -71,16 +80,21 @@ it("after a session expires, the next login does not show the previous session's
 
   // Next person logs in; their data has not arrived yet (request pending).
   server.use(
-    http.post("*/api/auth/login", () => HttpResponse.json(CASHIER)),
-    http.get("*/api/auth/me", () => HttpResponse.json(CASHIER)),
-    http.get("*/api/health", () => new Promise<never>(() => {})),
+    http.post("*/api/auth/login", () => HttpResponse.json(AGENT)),
+    http.get("*/api/auth/me", () => HttpResponse.json(AGENT)),
+    http.get("*/api/health", () => HttpResponse.json({ status: "ok" })),
+    http.get("*/api/orders", () => new Promise<never>(() => {})),
   );
-  await user.type(screen.getByLabelText("Nom d'utilisateur"), "ali");
+  await user.type(screen.getByLabelText("Nom d'utilisateur"), "karim");
   await user.type(screen.getByLabelText("Mot de passe"), "password123");
   await user.click(screen.getByRole("button", { name: "Se connecter" }));
-  expect(await screen.findByText("Bienvenue, Ali Caissier")).toBeInTheDocument();
-  expect(screen.getByText("API : vérification…")).toBeInTheDocument();
-  expect(screen.queryByText("API : en ligne")).toBeNull();
+  expect(await screen.findByText("Bienvenue, Karim Commercial")).toBeInTheDocument();
+  // The same list as the Manager's, still loading: the Manager's count must not show through.
+  await waitFor(async () => {
+    const card = await awaiting();
+    expect(within(card).getByText("—")).toBeInTheDocument();
+    expect(within(card).queryByText("2")).toBeNull();
+  });
 });
 
 it("an expired session sends the user back to login with a message", async () => {
@@ -117,30 +131,79 @@ it("a commercial agent sees Commandes, Nouvelle commande and Clients; a manager 
   mockMe(AGENT);
   const first = renderApp("/");
   for (const label of ["Commandes", "Nouvelle commande", "Clients"]) {
-    expect(await screen.findByRole("link", { name: label })).toBeInTheDocument();
+    expect(await within(await screen.findByRole("navigation")).findByRole("link", { name: label })).toBeInTheDocument();
   }
-  expect(screen.queryAllByRole("link")).toHaveLength(3);
+  expect(within(screen.getByRole("navigation")).queryAllByRole("link")).toHaveLength(3);
   first.unmount();
   mockMe(MANAGER);
   const second = renderApp("/");
+  await openSection(second.user, "Ventes");
+  await openSection(second.user, "Trésorerie");
   for (const label of ["Clients", "Versements", "Clôtures", "Commandes", "Nouvelle commande"]) {
-    expect(await screen.findByRole("link", { name: label })).toBeInTheDocument();
+    expect(await within(await screen.findByRole("navigation")).findByRole("link", { name: label })).toBeInTheDocument();
   }
   second.unmount();
   mockMe(ADMIN);
-  renderApp("/");
+  const third = renderApp("/");
+  await openSection(third.user, "Ventes");
   expect(await screen.findByRole("link", { name: "Commandes" })).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Nouvelle commande" })).toBeInTheDocument();
+  expect(within(screen.getByRole("navigation")).getByRole("link", { name: "Nouvelle commande" })).toBeInTheDocument();
 });
 
 it("managers and admins get a Flotte section; other roles do not", async () => {
   for (const [me, expected] of [[MANAGER, true], [ADMIN, true], [AGENT, false]] as const) {
     mockMe(me);
     const view = renderApp("/");
-    await screen.findByRole("link", { name: "Commandes" });
+    await screen.findByRole("link", { name: "Clients", hidden: true }); // the menu is there (Clients may sit in a closed section)
+    if (expected) await openSection(view.user, "Flotte");
     for (const label of ["Véhicules", "Chauffeurs", "Loueurs"]) {
       expect(screen.queryByRole("link", { name: label }) !== null).toBe(expected);
     }
     view.unmount();
   }
+});
+
+describe("collapsible menu sections", () => {
+  it("an admin sees every section header without scrolling", async () => {
+    mockMe(ADMIN);
+    renderApp("/admin/dashboard");
+    for (const name of ["Ventes", "Trésorerie", "Usine", "Flotte", "Administration"]) {
+      expect(await screen.findByRole("button", { name })).toHaveAttribute("aria-expanded", "false");
+    }
+    expect(screen.getByRole("link", { name: "Tableau de bord" })).toBeVisible();
+    expect(screen.queryByRole("link", { name: "Utilisateurs" })).toBeNull();
+  });
+
+  it("opening a section shows its links", async () => {
+    mockMe(ADMIN);
+    const { user } = renderApp("/admin/dashboard");
+    const header = await screen.findByRole("button", { name: "Administration" });
+    await user.click(header);
+    expect(header).toHaveAttribute("aria-expanded", "true");
+    expect(await screen.findByRole("link", { name: "Utilisateurs" })).toBeVisible();
+  });
+
+  it("the section of the current page starts open", async () => {
+    mockMe(ADMIN);
+    server.use(http.get("*/api/admin/users", () => HttpResponse.json([])));
+    renderApp("/admin/users");
+    expect(await screen.findByRole("button", { name: "Administration" })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: "Ventes" })).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("a section opened before stays open on the next visit", async () => {
+    mockMe(ADMIN);
+    const first = renderApp("/admin/dashboard");
+    await first.user.click(await screen.findByRole("button", { name: "Flotte" }));
+    first.unmount();
+    renderApp("/admin/dashboard");
+    expect(await screen.findByRole("button", { name: "Flotte" })).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("the cashier menu is not collapsible and lists Clôtures", async () => {
+    mockMe(CASHIER);
+    renderApp("/");
+    expect(await screen.findByRole("link", { name: "Clôtures" })).toHaveAttribute("href", "/cash/closings");
+    expect(document.querySelector("[aria-expanded]")).toBeNull();
+  });
 });

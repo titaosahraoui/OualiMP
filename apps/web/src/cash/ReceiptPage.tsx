@@ -6,6 +6,7 @@ import { useParams } from "react-router-dom";
 import { api } from "../api/client";
 import { ApiError, errorCode, errorMessage } from "../api/errors";
 import { formatDateTime, formatDzd } from "../format";
+import { BackLink } from "../layout/BackLink";
 import "./receipt.css";
 
 function Line({ label, value }: { label: string; value: string | null }) {
@@ -47,6 +48,7 @@ export function ReceiptPage() {
       )}
       {r && (
         <>
+          <BackLink to="/cash/deposits" label={t("nav.deposits")} />
           <Group className="no-print">
             <Button onClick={() => window.print()}>{t("receipt.print")}</Button>
           </Group>

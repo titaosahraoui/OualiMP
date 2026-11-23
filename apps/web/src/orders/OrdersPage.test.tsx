@@ -71,3 +71,75 @@ it("shows no warning below the page size", async () => {
   await screen.findByRole("link", { name: "CMD-P1-2026-000001" });
   expect(screen.queryByText(/premières commandes/)).toBeNull();
 });
+
+it("shows quantities with French decimals", async () => {
+  server.use(http.get("*/api/orders", () => HttpResponse.json([ORDER])));
+  renderApp("/orders");
+  expect(await screen.findByText("10,50 m³")).toBeInTheDocument();
+});
+
+it("labels an order cancelled before confirmation Annulée, and one closed early Clôturée", async () => {
+  server.use(
+    http.get("*/api/orders", () =>
+      HttpResponse.json([
+        { ...ORDER, status: "closed_early", cancel_reason: "Client a reporté" },
+        { ...INTERNAL, status: "closed_early", cancel_reason: null },
+      ]),
+    ),
+  );
+  renderApp("/orders");
+  const table = await screen.findByRole("table");
+  expect(await within(table).findByText("Annulée")).toBeInTheDocument();
+  expect(within(table).getByText("Clôturée")).toBeInTheDocument();
+});
+
+it("starts filtered by the status in the address", async () => {
+  const seen: URLSearchParams[] = [];
+  server.use(
+    http.get("*/api/orders", ({ request }) => {
+      seen.push(new URL(request.url).searchParams);
+      return HttpResponse.json([]);
+    }),
+  );
+  renderApp("/orders?status=in_progress");
+  await screen.findByText("Aucune commande");
+  expect(seen[0].get("status")).toBe("in_progress");
+  expect(screen.getByRole("textbox", { name: "Statut" })).toHaveValue("En cours");
+});
+
+it("ignores an unknown status in the address", async () => {
+  const seen: URLSearchParams[] = [];
+  server.use(
+    http.get("*/api/orders", ({ request }) => {
+      seen.push(new URL(request.url).searchParams);
+      return HttpResponse.json([]);
+    }),
+  );
+  renderApp("/orders?status=bogus");
+  await screen.findByText("Aucune commande");
+  expect(seen[0].get("status")).toBeNull();
+});
+
+describe("on a phone", () => {
+  let original: typeof window.matchMedia;
+  beforeEach(() => {
+    original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({ ...original(query), matches: query.includes("max-width: 48em") })) as typeof window.matchMedia;
+  });
+  afterEach(() => {
+    window.matchMedia = original;
+  });
+
+  it("shows orders as cards instead of a table", async () => {
+    server.use(http.get("*/api/orders", () => HttpResponse.json([ORDER, INTERNAL])));
+    renderApp("/orders");
+    const cards = await screen.findAllByRole("article");
+    expect(cards).toHaveLength(2);
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(within(cards[0]).getByRole("link", { name: "CMD-P1-2026-000001" })).toHaveAttribute("href", "/orders/o1");
+    expect(within(cards[0]).getByText("10,50 m³", { exact: false })).toBeInTheDocument();
+    expect(within(cards[0]).getByText("En attente de confirmation")).toBeInTheDocument();
+    expect(within(cards[0]).getByText(/Sarl Batir/)).toBeInTheDocument();
+    expect(within(cards[1]).getByText(/Sarl Ouali/)).toBeInTheDocument();
+  });
+});

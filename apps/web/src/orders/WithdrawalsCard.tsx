@@ -5,7 +5,7 @@ import { Link, useNavigate } from "react-router-dom";
 
 import { ApiError, errorMessage } from "../api/errors";
 import { useAuth } from "../auth/AuthProvider";
-import { formatDateTime, formatDzd } from "../format";
+import { formatDateTime, formatDzd, formatM3 } from "../format";
 import { AdjustmentModal } from "./AdjustmentModal";
 import { PaperWithdrawalModal } from "./PaperWithdrawalModal";
 import type { Order } from "./queries";
@@ -136,13 +136,13 @@ export function WithdrawalsCard({ order }: { order: Order }) {
 
         <Group gap="lg">
           <Text size="sm">
-            {t("withdrawals.orderedSummary", { ordered: order.quantity_m3 })}
+            {t("withdrawals.orderedSummary", { ordered: formatM3(order.quantity_m3) })}
           </Text>
           <Text size="sm">
-            {t("withdrawals.withdrawnSummary", { withdrawn: order.withdrawn_m3 })}
+            {t("withdrawals.withdrawnSummary", { withdrawn: formatM3(order.withdrawn_m3) })}
           </Text>
           <Text size="sm">
-            {t("withdrawals.remainingSummary", { remaining: order.remaining_m3 })}
+            {t("withdrawals.remainingSummary", { remaining: formatM3(order.remaining_m3) })}
           </Text>
         </Group>
 
@@ -177,7 +177,7 @@ export function WithdrawalsCard({ order }: { order: Order }) {
                     </Group>
                   </Table.Td>
                   <Table.Td>{formatDateTime(w.created_at)}</Table.Td>
-                  <Table.Td>{w.quantity_m3} m³</Table.Td>
+                  <Table.Td>{formatM3(w.quantity_m3)}</Table.Td>
                   <Table.Td>{w.truck}</Table.Td>
                   <Table.Td>{w.driver}</Table.Td>
                   <Table.Td>
@@ -241,7 +241,7 @@ export function WithdrawalsCard({ order }: { order: Order }) {
                 {adjustments.map((a) => (
                   <Table.Tr key={a.id}>
                     <Table.Td>{formatDateTime(a.created_at)}</Table.Td>
-                    <Table.Td>{a.quantity_returned_m3 ? `${a.quantity_returned_m3} m³` : "-"}</Table.Td>
+                    <Table.Td>{a.quantity_returned_m3 ? formatM3(a.quantity_returned_m3) : "-"}</Table.Td>
                     <Table.Td>{a.credit_amount ? formatDzd(a.credit_amount) : "-"}</Table.Td>
                     <Table.Td>{a.reason}</Table.Td>
                     <Table.Td>{a.manager_name}</Table.Td>

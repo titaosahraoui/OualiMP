@@ -8,7 +8,7 @@ import type { components } from "@oualimp/contracts";
 import { api } from "../api/client";
 import { errorCode, errorMessage } from "../api/errors";
 import { sumDecimals } from "../cash/cents";
-import { formatM3, formatTime } from "../format";
+import { algiersDay, formatDateTime, formatM3, formatTime, todayAlgiers } from "../format";
 import { StatCard } from "../layout/StatCard";
 import "./gate.css";
 
@@ -17,7 +17,7 @@ export type Exit = components["schemas"]["ExitOut"];
 type ScanResult =
   | { status: "success"; exit: Exit }
   | { status: "already_exited"; exit: Exit }
-  | { status: "error"; message: string };
+  | { status: "error"; message: string; code?: string };
 
 function Detail({ label, value, big }: { label: string; value: string | null | undefined; big?: boolean }) {
   if (!value) return null;
@@ -42,11 +42,15 @@ function GateResultBanner({ result }: { result: ScanResult }) {
   const color = result.status === "success" ? "green" : "red";
   const exit = result.status === "error" ? null : result.exit;
   const time = exit?.exited_at ? formatTime(exit.exited_at) : "";
+  // A note that left on another day is likely reused, not scanned twice: say which day.
+  const exitedEarlier = !!exit?.exited_at && algiersDay(exit.exited_at) !== todayAlgiers();
   const title =
     result.status === "success"
       ? t("gate.exitRecorded", { time })
       : result.status === "already_exited"
-        ? t("gate.alreadyExited", { time })
+        ? exitedEarlier
+          ? t("gate.alreadyExitedOn", { date: formatDateTime(exit!.exited_at!).slice(0, 10), time })
+          : t("gate.alreadyExited", { time })
         : result.message;
   return (
     <Paper
@@ -60,6 +64,7 @@ function GateResultBanner({ result }: { result: ScanResult }) {
         <Title order={3} fz={28} c="inherit">
           {title}
         </Title>
+        {result.status === "error" && result.code === "withdrawal_not_found" && <Text fz="lg">{t("gate.notFoundHelp")}</Text>}
         {exit && (
           <>
             <SimpleGrid cols={{ base: 1, xs: 3 }} spacing="md">
@@ -139,7 +144,7 @@ export function GatePage() {
             setResult({ status: "error", message: errorMessage(code) });
           }
         } else {
-          setResult({ status: "error", message: errorMessage(code) });
+          setResult({ status: "error", message: errorMessage(code), code });
         }
       }
     } catch {

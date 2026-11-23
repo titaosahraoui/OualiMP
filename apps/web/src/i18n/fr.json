@@ -334,7 +334,8 @@
     "open": "Ouverte",
     "in_progress": "En cours",
     "completed": "Terminée",
-    "closed_early": "Clôturée"
+    "closed_early": "Clôturée",
+    "cancelled": "Annulée"
   },
   "withdrawalStatus": {
     "created": "Créé",
@@ -414,21 +415,23 @@
     "increaseQuantityTitle": "Augmenter la quantité — {{number}}",
     "quantityToAddM3": "Quantité à ajouter (m³)",
     "increaseConfirm": "Demander l'augmentation",
-    "pendingIncreaseBanner": "Augmentation de {{quantity}} m³ en attente{{amount}}",
+    "pendingIncreaseBanner": "Augmentation de {{quantity}} en attente{{amount}}",
     "approveIncrease": "Approuver",
     "cancelIncrease": "Annuler",
     "reduceQuantity": "Réduire la quantité",
     "reduceQuantityTitle": "Réduire la quantité — {{number}}",
     "newQuantityM3": "Nouvelle quantité (m³)",
-    "reduceExplanation": "La nouvelle quantité doit être supérieure ou égale au volume déjà retiré ({{withdrawn}} m³) et inférieure à la quantité actuelle ({{quantity}} m³).",
+    "reduceExplanation": "La nouvelle quantité doit être supérieure ou égale au volume déjà retiré ({{withdrawn}}) et inférieure à la quantité actuelle ({{quantity}}).",
     "reduceCreditWarning": "La valeur du volume réduit sera créditée sur le compte du client.",
     "reduceConfirm": "Confirmer la réduction",
     "closeOrder": "Clôturer la commande",
     "closeOrderTitle": "Clôturer la commande — {{number}}",
-    "closeExplanation": "Cette action clôture définitivement la commande (volume retiré : {{withdrawn}} m³, restant : {{remaining}} m³).",
+    "closeExplanation": "Cette action clôture définitivement la commande (volume retiré : {{withdrawn}}, restant : {{remaining}}).",
     "closeCreditWarning": "Le montant du volume non retiré sera crédité sur le compte du client.",
     "closeConfirm": "Confirmer la clôture",
-    "discountCeiling": "Remise max : {{max}} %",
+    "discountCeiling": "Remise max : {{max}}",
+    "discountAboveCeiling": "Au-dessus de votre remise maximale ({{max}})",
+    "quoteHint": "Le prix s'affiche dès que le client, le produit, la quantité et la destination sont saisis",
     "sectionParty": "Client et site",
     "sectionConcrete": "Béton",
     "sectionDelivery": "Livraison",
@@ -478,7 +481,8 @@
   "common": {
     "save": "Enregistrer",
     "cancel": "Annuler",
-    "close": "Fermer"
+    "close": "Fermer",
+    "dayPlaceholder": "JJ/MM/AAAA"
   },
   "plants": {
     "new": "Nouveau site",
@@ -538,7 +542,17 @@
       "admixture": "Adjuvant {{name}}",
       "price_list": "Tarif",
       "order": "Commande {{number}}",
-      "override": "Dérogation"
+      "override": "Dérogation",
+      "withdrawal": "Bon {{number}}",
+      "withdrawalAny": "Bon",
+      "adjustment": "Régularisation du bon {{number}}",
+      "adjustmentAny": "Régularisation",
+      "vehicle": "Véhicule {{plate}}",
+      "vehicleAny": "Véhicule",
+      "driver": "Chauffeur {{name}}",
+      "driverAny": "Chauffeur",
+      "lessor": "Loueur {{name}}",
+      "lessorAny": "Loueur"
     },
     "action": {
       "plant.created": "Site créé",
@@ -562,7 +576,20 @@
       "order.cancelled": "Commande annulée",
       "order.internal_approved": "Commande interne approuvée",
       "override.granted": "Dérogation accordée",
-      "override.used": "Dérogation utilisée"
+      "override.used": "Dérogation utilisée",
+      "adjustment.created": "Régularisation enregistrée",
+      "customer.imported": "Client importé",
+      "customers.imported": "Import de clients",
+      "driver.deactivated": "Chauffeur désactivé",
+      "lessor.deactivated": "Loueur désactivé",
+      "order.closed_early": "Commande clôturée avant terme",
+      "order.quantity_reduced": "Quantité réduite",
+      "override.voided": "Dérogation annulée",
+      "vehicle.back_in_service": "Véhicule remis en service",
+      "vehicle.deactivated": "Véhicule désactivé",
+      "vehicle.out_of_service": "Véhicule mis hors service",
+      "withdrawal.cancelled": "Bon annulé",
+      "withdrawal.paper_entered": "Bon papier saisi"
     },
     "field": {
       "name": "Nom",
@@ -585,7 +612,26 @@
       "expected_cash": "Espèces attendues",
       "counted_cash": "Espèces comptées",
       "difference": "Écart"
-    }
+    },
+    "filter": {
+      "user": "Utilisateur",
+      "all": "Tous",
+      "from": "Du",
+      "to": "Au",
+      "reset": "Réinitialiser les filtres",
+      "type": {
+        "order": "Commande",
+        "withdrawal": "Bon",
+        "deposit": "Versement",
+        "customer": "Client",
+        "vehicle": "Véhicule",
+        "driver": "Chauffeur",
+        "user": "Utilisateur",
+        "price_list": "Tarif",
+        "override": "Dérogation"
+      }
+    },
+    "emptyFiltered": "Aucun événement ne correspond à ces filtres"
   },
   "ceilings": {
     "intro": "Montant maximal de Plafond de crédit qu'un rôle peut accorder à un client, et remise maximale qu'il peut consentir sur une commande.",
@@ -681,9 +727,9 @@
     "withdrawn": "Retiré",
     "remaining": "Restant",
     "summary": "Commandé : {{ordered}} m³ · Retiré : {{withdrawn}} m³ · Restant : {{remaining}} m³",
-    "orderedSummary": "Commandé : {{ordered}} m³",
-    "withdrawnSummary": "Retiré : {{withdrawn}} m³",
-    "remainingSummary": "Restant : {{remaining}} m³",
+    "orderedSummary": "Commandé : {{ordered}}",
+    "withdrawnSummary": "Retiré : {{withdrawn}}",
+    "remainingSummary": "Restant : {{remaining}}",
     "newWithdrawal": "Nouveau bon",
     "newWithdrawalTitle": "Nouveau bon de livraison",
     "paperButton": "Saisir un BL papier",
@@ -709,7 +755,7 @@
     "cancelConfirm": "Confirmer l'annulation",
     "reason": "Motif de l'annulation",
     "empty": "Aucun bon de livraison pour cette commande",
-    "quantityExceedsRemaining": "La quantité dépasse le restant disponible ({{remaining}} m³)"
+    "quantityExceedsRemaining": "La quantité dépasse le restant disponible ({{remaining}})"
   },
   "deliveryNote": {
     "title": "BON DE LIVRAISON",
@@ -733,7 +779,8 @@
     "driverSign": "Le chauffeur",
     "customerSign": "Le client",
     "cancelled": "ANNULÉ",
-    "print": "Imprimer"
+    "print": "Imprimer",
+    "backToOrder": "Commande {{number}}"
   },
   "gate": {
     "title": "Sortie usine",
@@ -742,6 +789,7 @@
     "scanButton": "Valider",
     "exitRecorded": "Sortie enregistrée à {{time}}",
     "alreadyExited": "Déjà sortie à {{time}}",
+    "alreadyExitedOn": "Déjà sortie le {{date}} à {{time}}",
     "todaysExits": "Sorties du jour",
     "empty": "Aucune sortie aujourd'hui",
     "time": "Heure",
@@ -750,7 +798,8 @@
     "truck": "Camion",
     "quantity": "Quantité",
     "todayCount": "Sorties aujourd'hui",
-    "todayVolume": "Volume sorti"
+    "todayVolume": "Volume sorti",
+    "notFoundHelp": "Vérifiez le numéro ou rescannez le code-barres. Si le bon reste introuvable, appelez le bureau commercial."
   },
   "fleet": {
     "figures": {
@@ -781,7 +830,7 @@
       "nothingFound": "Aucun résultat",
       "loading": "Chargement…",
       "pumpUsed": "Pompe utilisée",
-      "overCapacity": "La quantité dépasse la capacité du camion ({{capacity}} m³)"
+      "overCapacity": "La quantité dépasse la capacité du camion ({{capacity}})"
     },
     "phone": "Téléphone",
     "status": "Statut",
@@ -831,6 +880,15 @@
       "editTitle": "Modifier {{name}}",
       "empty": "Aucun loueur pour l'instant",
       "name": "Nom"
-    }
+    },
+    "moreActions": "Autres actions pour {{label}}"
+  },
+  "home": {
+    "awaitingCashier": "Commandes à confirmer par la caisse",
+    "delivering": "Commandes en cours de livraison",
+    "internalToApprove": "Commandes internes à approuver",
+    "ordersToConfirm": "Commandes à confirmer",
+    "increasesToConfirm": "Augmentations à confirmer",
+    "recordDeposit": "Encaisser un versement"
   }
 }

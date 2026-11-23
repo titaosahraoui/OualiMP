@@ -1,8 +1,11 @@
 import "@mantine/core/styles.css";
 import "@mantine/charts/styles.css";
+import "@mantine/dates/styles.css";
+import "dayjs/locale/fr";
 import "./i18n";
 
 import { MantineProvider, Text } from "@mantine/core";
+import { DatesProvider } from "@mantine/dates";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -48,123 +51,125 @@ export function App() {
   const [queryClient] = useState(() => new QueryClient());
   return (
     <MantineProvider theme={theme} defaultColorScheme="auto">
-      <QueryClientProvider client={queryClient}>
-        <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-          <AuthProvider>
-            <Routes>
-              <Route path="/login" element={<LoginPage />} />
-              <Route
-                element={
-                  <RequireAuth>
-                    <AppShell />
-                  </RequireAuth>
-                }
-              >
-                <Route index element={<HomePage />} />
+      <DatesProvider settings={{ locale: "fr" }}>
+        <QueryClientProvider client={queryClient}>
+          <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+            <AuthProvider>
+              <Routes>
+                <Route path="/login" element={<LoginPage />} />
                 <Route
                   element={
-                    <RequireAuth roles={["commercial_agent", "cashier", "manager", "admin"]}>
-                      <Outlet />
+                    <RequireAuth>
+                      <AppShell />
                     </RequireAuth>
                   }
                 >
-                  <Route path="customers" element={<CustomersPage />} />
-                  <Route path="customers/:id" element={<CustomerPage />} />
-                </Route>
-                <Route
-                  path="orders"
-                  element={
-                    <RequireAuth roles={["commercial_agent", "cashier", "manager", "admin"]}>
-                      <Outlet />
-                    </RequireAuth>
-                  }
-                >
-                  <Route index element={<OrdersPage />} />
-                  <Route path=":id" element={<OrderPage />} />
-                  <Route
-                    path="new"
-                    element={
-                      <RequireAuth roles={["commercial_agent", "manager", "admin"]}>
-                        <OrderForm />
-                      </RequireAuth>
-                    }
-                  />
-                </Route>
-                <Route
-                  path="withdrawals/:id/note"
-                  element={
-                    <RequireAuth roles={["commercial_agent", "cashier", "manager", "gate_guard", "admin"]}>
-                      <DeliveryNotePage />
-                    </RequireAuth>
-                  }
-                />
-                <Route
-                  path="gate"
-                  element={
-                    <RequireAuth roles={["gate_guard", "admin"]}>
-                      <GatePage />
-                    </RequireAuth>
-                  }
-                />
-                <Route
-                  path="cash"
-                  element={
-                    <RequireAuth roles={["cashier", "manager", "admin"]}>
-                      <Outlet />
-                    </RequireAuth>
-                  }
-                >
-                  <Route path="deposits" element={<DepositsPage />} />
-                  <Route path="receipts/:id" element={<ReceiptPage />} />
-                  <Route path="closings" element={<ClosingsPage />} />
-                  <Route path="orders" element={<ConfirmationsPage />} />
+                  <Route index element={<HomePage />} />
                   <Route
                     element={
-                      <RequireAuth roles={["cashier", "admin"]}>
+                      <RequireAuth roles={["commercial_agent", "cashier", "manager", "admin"]}>
                         <Outlet />
                       </RequireAuth>
                     }
                   >
-                    <Route path="deposits/new" element={<DepositPage />} />
-                    <Route path="closing" element={<ClosingPage />} />
+                    <Route path="customers" element={<CustomersPage />} />
+                    <Route path="customers/:id" element={<CustomerPage />} />
+                  </Route>
+                  <Route
+                    path="orders"
+                    element={
+                      <RequireAuth roles={["commercial_agent", "cashier", "manager", "admin"]}>
+                        <Outlet />
+                      </RequireAuth>
+                    }
+                  >
+                    <Route index element={<OrdersPage />} />
+                    <Route path=":id" element={<OrderPage />} />
+                    <Route
+                      path="new"
+                      element={
+                        <RequireAuth roles={["commercial_agent", "manager", "admin"]}>
+                          <OrderForm />
+                        </RequireAuth>
+                      }
+                    />
+                  </Route>
+                  <Route
+                    path="withdrawals/:id/note"
+                    element={
+                      <RequireAuth roles={["commercial_agent", "cashier", "manager", "gate_guard", "admin"]}>
+                        <DeliveryNotePage />
+                      </RequireAuth>
+                    }
+                  />
+                  <Route
+                    path="gate"
+                    element={
+                      <RequireAuth roles={["gate_guard", "admin"]}>
+                        <GatePage />
+                      </RequireAuth>
+                    }
+                  />
+                  <Route
+                    path="cash"
+                    element={
+                      <RequireAuth roles={["cashier", "manager", "admin"]}>
+                        <Outlet />
+                      </RequireAuth>
+                    }
+                  >
+                    <Route path="deposits" element={<DepositsPage />} />
+                    <Route path="receipts/:id" element={<ReceiptPage />} />
+                    <Route path="closings" element={<ClosingsPage />} />
+                    <Route path="orders" element={<ConfirmationsPage />} />
+                    <Route
+                      element={
+                        <RequireAuth roles={["cashier", "admin"]}>
+                          <Outlet />
+                        </RequireAuth>
+                      }
+                    >
+                      <Route path="deposits/new" element={<DepositPage />} />
+                      <Route path="closing" element={<ClosingPage />} />
+                    </Route>
+                  </Route>
+                  <Route
+                    path="fleet"
+                    element={
+                      <RequireAuth roles={["manager", "admin"]}>
+                        <Outlet />
+                      </RequireAuth>
+                    }
+                  >
+                    <Route path="vehicles" element={<VehiclesPage />} />
+                    <Route path="drivers" element={<DriversPage />} />
+                    <Route path="lessors" element={<LessorsPage />} />
+                    <Route path="figures" element={<FleetFiguresPage />} />
+                  </Route>
+                  <Route
+                    path="admin"
+                    element={
+                      <RequireAuth roles={["admin"]}>
+                        <Outlet />
+                      </RequireAuth>
+                    }
+                  >
+                    <Route path="dashboard" element={<DashboardPage />} />
+                    <Route path="plants" element={<PlantsPage />} />
+                    <Route path="users" element={<UsersPage />} />
+                    <Route path="audit" element={<AuditPage />} />
+                    <Route path="catalogue" element={<CataloguePage />} />
+                    <Route path="price-lists" element={<PriceListsPage />} />
+                    <Route path="ceilings" element={<CeilingsPage />} />
+                    <Route path="*" element={<ComingSoon />} />
                   </Route>
                 </Route>
-                <Route
-                  path="fleet"
-                  element={
-                    <RequireAuth roles={["manager", "admin"]}>
-                      <Outlet />
-                    </RequireAuth>
-                  }
-                >
-                  <Route path="vehicles" element={<VehiclesPage />} />
-                  <Route path="drivers" element={<DriversPage />} />
-                  <Route path="lessors" element={<LessorsPage />} />
-                  <Route path="figures" element={<FleetFiguresPage />} />
-                </Route>
-                <Route
-                  path="admin"
-                  element={
-                    <RequireAuth roles={["admin"]}>
-                      <Outlet />
-                    </RequireAuth>
-                  }
-                >
-                  <Route path="dashboard" element={<DashboardPage />} />
-                  <Route path="plants" element={<PlantsPage />} />
-                  <Route path="users" element={<UsersPage />} />
-                  <Route path="audit" element={<AuditPage />} />
-                  <Route path="catalogue" element={<CataloguePage />} />
-                  <Route path="price-lists" element={<PriceListsPage />} />
-                  <Route path="ceilings" element={<CeilingsPage />} />
-                  <Route path="*" element={<ComingSoon />} />
-                </Route>
-              </Route>
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </AuthProvider>
-        </BrowserRouter>
-      </QueryClientProvider>
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </AuthProvider>
+          </BrowserRouter>
+        </QueryClientProvider>
+      </DatesProvider>
     </MantineProvider>
   );
 }

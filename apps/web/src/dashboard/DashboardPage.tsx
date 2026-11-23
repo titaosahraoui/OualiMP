@@ -4,15 +4,11 @@ import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { ApiError, errorMessage } from "../api/errors";
-import { formatDateTime, formatDzd } from "../format";
+import { formatDateTime, formatDzd, formatM3 } from "../format";
 import { DashboardCharts } from "./DashboardCharts";
 import { periodFromSearch, type Period } from "./period";
 import { PeriodPicker } from "./PeriodPicker";
 import { useDashboard, type Dashboard } from "./queries";
-
-function m3(value: string): string {
-  return `${Number(value).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m³`;
-}
 
 function Figure({ label, value, detail }: { label: string; value: string; detail: ReactNode }) {
   return (
@@ -153,7 +149,7 @@ export function DashboardPage() {
       {d && !dashboard.error && (
         <>
           <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }}>
-            <Figure label={t("dashboard.delivered")} value={m3(d.delivered_m3)} detail={t("dashboard.loads", { count: d.loads })} />
+            <Figure label={t("dashboard.delivered")} value={formatM3(d.delivered_m3)} detail={t("dashboard.loads", { count: d.loads })} />
             <Figure
               label={t("dashboard.sales")}
               value={formatDzd(d.sales_ttc)}
@@ -191,7 +187,7 @@ export function DashboardPage() {
                     {d.plants.map((p) => (
                       <Table.Tr key={p.plant_id}>
                         <Table.Td>{p.name}</Table.Td>
-                        <Table.Td>{m3(p.delivered_m3)}</Table.Td>
+                        <Table.Td>{formatM3(p.delivered_m3)}</Table.Td>
                         <Table.Td>{p.loads}</Table.Td>
                         <Table.Td>{p.orders_confirmed}</Table.Td>
                         <Table.Td>{formatDzd(p.sales_ttc)}</Table.Td>

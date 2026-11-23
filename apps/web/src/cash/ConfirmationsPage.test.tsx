@@ -169,6 +169,7 @@ it("cashier sees pending increases and confirms one", async () => {
 
   const { user } = renderApp("/cash/orders");
   const link = await screen.findByRole("link", { name: "CMD-P1-2026-000001" });
+  expect(screen.getByText("+2,00 m³")).toBeInTheDocument();
   await user.click(link);
 
   expect(await screen.findByText("Paiement de l'augmentation")).toBeInTheDocument();

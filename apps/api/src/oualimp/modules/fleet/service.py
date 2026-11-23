@@ -56,6 +56,11 @@ def _audit(
     )
 
 
+def _names(vehicle: Vehicle) -> dict[str, Any]:
+    """What the Journal shows for a vehicle, recorded with each of its events."""
+    return {"plate": vehicle.plate, "label": vehicle.label}
+
+
 def _flush_unique(db: Session, row: Lessor | Vehicle | Driver, code: str) -> None:
     """A concurrent insert of the same key lands here; the savepoint keeps the session usable."""
     try:
@@ -229,7 +234,7 @@ def update_vehicle(db: Session, vehicle_id: uuid.UUID, data: VehiclePatch, actor
     _flush_unique(db, vehicle, "plate_taken")
     if was_active and not vehicle.active:
         _audit(
-            db, actor, "vehicle.deactivated", "vehicle", vehicle.id, {"plate": vehicle.plate, "label": vehicle.label}
+            db, actor, "vehicle.deactivated", "vehicle", vehicle.id, _names(vehicle)
         )
     return vehicle
 
@@ -247,7 +252,7 @@ def set_out_of_service(db: Session, vehicle_id: uuid.UUID, reason: str, actor: C
     vehicle.out_of_service_since = now_utc()
     vehicle.out_of_service_reason = reason
     db.flush()
-    _audit(db, actor, "vehicle.out_of_service", "vehicle", vehicle.id, {"reason": reason})
+    _audit(db, actor, "vehicle.out_of_service", "vehicle", vehicle.id, {**_names(vehicle), "reason": reason})
     return vehicle
 
 
@@ -258,7 +263,7 @@ def set_back_in_service(db: Session, vehicle_id: uuid.UUID, actor: CurrentUser) 
     vehicle.out_of_service_since = None
     vehicle.out_of_service_reason = None
     db.flush()
-    _audit(db, actor, "vehicle.back_in_service", "vehicle", vehicle.id, {})
+    _audit(db, actor, "vehicle.back_in_service", "vehicle", vehicle.id, _names(vehicle))
     return vehicle
 
 

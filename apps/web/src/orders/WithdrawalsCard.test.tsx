@@ -72,9 +72,9 @@ describe("WithdrawalsCard", () => {
     renderApp("/orders/o1");
 
     expect(await screen.findByText("Bons de livraison")).toBeInTheDocument();
-    expect(screen.getByText("Commandé : 10.00 m³")).toBeInTheDocument();
-    expect(screen.getByText("Retiré : 4.00 m³")).toBeInTheDocument();
-    expect(screen.getByText("Restant : 6.00 m³")).toBeInTheDocument();
+    expect(screen.getByText("Commandé : 10,00 m³")).toBeInTheDocument();
+    expect(screen.getByText("Retiré : 4,00 m³")).toBeInTheDocument();
+    expect(screen.getByText("Restant : 6,00 m³")).toBeInTheDocument();
 
     expect(await screen.findByText("BL-P1-2026-000001")).toBeInTheDocument();
     expect(screen.getByText("12345-116-16")).toBeInTheDocument();

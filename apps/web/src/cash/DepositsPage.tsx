@@ -10,6 +10,7 @@ import { api } from "../api/client";
 import { ApiError, errorCode, errorMessage } from "../api/errors";
 import { useAuth } from "../auth/AuthProvider";
 import { algiersDay, formatDateTime, formatDzd, todayAlgiers } from "../format";
+import { DayInput } from "../ui/DayInput";
 import { fromCents, toCents } from "./cents";
 
 type Deposit = components["schemas"]["DepositOut"];
@@ -109,13 +110,7 @@ export function DepositsPage() {
   return (
     <Stack>
       <Title order={2}>{t("cash.depositsTitle")}</Title>
-      <TextInput
-        type="date"
-        label={t("cash.day")}
-        value={day}
-        onChange={(e) => e.currentTarget.value && setDay(e.currentTarget.value)}
-        maw={220}
-      />
+      <DayInput label={t("cash.day")} value={day} onChange={setDay} maw={220} />
       {deposits.isError && (
         <Alert color="red" role="alert">
           {errorMessage(deposits.error instanceof ApiError ? deposits.error.code : "network")}

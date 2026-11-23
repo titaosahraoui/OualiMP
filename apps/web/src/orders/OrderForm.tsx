@@ -21,7 +21,8 @@ import { ApiError, errorMessage } from "../api/errors";
 import { toCents } from "../cash/cents";
 import { CustomerAccountSummary } from "../customers/CustomerAccountSummary";
 import { CustomerPicker } from "../customers/CustomerPicker";
-import { formatDzd, looksLikeGroupedThousands } from "../format";
+import { formatDzd, formatPct, looksLikeGroupedThousands } from "../format";
+import { discountOverCeiling } from "./ceiling";
 import { parseDiscount, parseKm, parseQuantity } from "./parse";
 import { QuoteCard } from "./QuoteCard";
 import {
@@ -92,6 +93,14 @@ export function OrderForm() {
   const kmValue = kmShown ? parseKm(km) : 0;
   const quantityValue = parseQuantity(quantity);
   const discountValue = kind === "sale" ? parseDiscount(discount) : "0.00";
+  // Known here from the role's ceiling, so the Agent fixes it on the field instead of hearing it from the server.
+  const overCeiling = kind === "sale" && discountOverCeiling(discountValue, ceiling?.discount_max_pct);
+  const discountError =
+    discountValue === null
+      ? t("orders.discountInvalid")
+      : overCeiling
+        ? t("orders.discountAboveCeiling", { max: formatPct(ceiling!.discount_max_pct!) })
+        : undefined;
 
   const quantityError = !quantity.trim() || quantityValue
     ? undefined
@@ -101,7 +110,7 @@ export function OrderForm() {
 
   // Only the fields that belong to the chosen type are sent.
   const body: OrderBody | null =
-    plantId && product && destination.trim() && quantityValue && kmValue !== null && discountValue !== null &&
+    plantId && product && destination.trim() && quantityValue && kmValue !== null && discountValue !== null && !overCeiling &&
     (kind === "sale" ? customerId !== null : recipient.trim() !== "")
       ? {
           plant_id: plantId,
@@ -226,8 +235,8 @@ export function OrderForm() {
                     label={t("orders.discount")}
                     inputMode="decimal"
                     value={discount}
-                    description={ceiling?.discount_max_pct ? t("orders.discountCeiling", { max: ceiling.discount_max_pct }) : undefined}
-                    error={discountValue === null ? t("orders.discountInvalid") : undefined}
+                    description={ceiling?.discount_max_pct ? t("orders.discountCeiling", { max: formatPct(ceiling.discount_max_pct) }) : undefined}
+                    error={discountError}
                     onChange={(e) => setDiscount(e.currentTarget.value)}
                   />
                 </FormSection>
@@ -237,7 +246,7 @@ export function OrderForm() {
           <Grid.Col span={{ base: 12, md: 5 }} className="order-summary">
             <Stack>
               {kind === "sale" ? (
-                <QuoteCard quote={shownQuote} loading={quoteLoading} />
+                <QuoteCard quote={shownQuote} loading={quoteLoading} hint={kind === "sale" && body === null ? t("orders.quoteHint") : undefined} />
               ) : (
                 <Card>
                   <Text size="sm" c="dimmed">

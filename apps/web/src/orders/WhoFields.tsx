@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { FleetPicker } from "../fleet/FleetPicker";
+import { formatM3 } from "../format";
 import type { Vehicle } from "../fleet/queries";
 import type { Order } from "./queries";
 
@@ -52,7 +53,7 @@ export function WhoFields({ order, who, quantity, paper }: { order: Order; who: 
       />
       {isOverCapacity(who, quantity) && (
         <Alert color="yellow" role="status">
-          {t("fleet.picker.overCapacity", { capacity: Number(who.capacity) })}
+          {t("fleet.picker.overCapacity", { capacity: formatM3(who.capacity!) })}
         </Alert>
       )}
       <FleetPicker

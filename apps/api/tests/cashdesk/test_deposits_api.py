@@ -19,6 +19,7 @@ def test_deposit_credits_account_and_numbers_receipt(db, customer, freezer):
     assert (d["amount"], d["method"], d["cashier_name"], d["cancelled_at"]) == ("15000.00", "cash", "Cashier", None)
     entry = cashier_client.get(f"/api/customers/{customer.id}/account").json()["entries"][0]
     assert (entry["kind"], entry["label"], entry["amount"]) == ("deposit", "RC-2026-000001", "15000.00")
+    assert (entry["ref_type"], entry["ref_id"]) == ("deposit", d["id"])  # the statement links to the receipt
     assert deposit(cashier_client, customer).json()["number"] == "RC-2026-000002"
 
 

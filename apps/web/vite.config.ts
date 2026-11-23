@@ -11,6 +11,8 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
     globals: true,
+    // Run as the business does (UTC+1), so a day converted through a UTC instant fails here, not only in production.
+    env: { TZ: "Africa/Algiers" },
     // Form tests type character by character; under parallel jsdom load they can pass 5 s.
     testTimeout: 15_000,
   },

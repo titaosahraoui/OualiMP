@@ -1,4 +1,4 @@
-import { Alert, Stack, Table, Text, TextInput, Title } from "@mantine/core";
+import { Alert, Stack, Table, Text, Title } from "@mantine/core";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { api } from "../api/client";
 import { ApiError, errorCode, errorMessage } from "../api/errors";
 import { formatDateTime, formatDzd, todayAlgiers } from "../format";
+import { DayInput } from "../ui/DayInput";
 import { toCents } from "./cents";
 
 export function ClosingsPage() {
@@ -25,13 +26,7 @@ export function ClosingsPage() {
   return (
     <Stack>
       <Title order={2}>{t("closing.listTitle")}</Title>
-      <TextInput
-        type="date"
-        label={t("cash.day")}
-        value={day}
-        onChange={(e) => e.currentTarget.value && setDay(e.currentTarget.value)}
-        maw={220}
-      />
+      <DayInput label={t("cash.day")} value={day} onChange={setDay} maw={220} />
       {closings.isError && (
         <Alert color="red" role="alert">
           {errorMessage(closings.error instanceof ApiError ? closings.error.code : "network")}

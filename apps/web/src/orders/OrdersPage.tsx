@@ -1,29 +1,49 @@
-import { Alert, Anchor, Group, Select, Stack, Table, Text, TextInput, Title } from "@mantine/core";
-import { useDebouncedValue } from "@mantine/hooks";
+import { Alert, Anchor, Select, SimpleGrid, Stack, Table, Text, TextInput, Title } from "@mantine/core";
+import { useDebouncedValue, useMediaQuery } from "@mantine/hooks";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 import { ApiError, errorMessage } from "../api/errors";
-import { formatDateTime, formatDzd } from "../format";
+import { formatDateTime, formatDzd, formatM3 } from "../format";
+import { OrderCardList } from "./OrderCardList";
 import { ORDERS_PAGE, useMyPlants, useOrders, type OrderStatus } from "./queries";
-import { StatusBadge } from "./StatusBadge";
+import { displayStatus, StatusBadge } from "./StatusBadge";
 
 const STATUSES: OrderStatus[] = ["awaiting_confirmation", "open", "in_progress", "completed", "closed_early"];
+
+function isStatus(value: string | null): value is OrderStatus {
+  return STATUSES.includes(value as OrderStatus);
+}
 
 export function OrdersPage() {
   const { t } = useTranslation();
   const { plants } = useMyPlants();
-  const [status, setStatus] = useState<OrderStatus | null>(null);
+  // The status filter lives in the address, so the home page can link to a filtered list.
+  const [params, setParams] = useSearchParams();
+  const raw = params.get("status");
+  const status = isStatus(raw) ? raw : null;
+  const setStatus = (next: OrderStatus | null) =>
+    setParams(
+      (prev) => {
+        const p = new URLSearchParams(prev);
+        if (next) p.set("status", next);
+        else p.delete("status");
+        return p;
+      },
+      { replace: true },
+    );
   const [plantId, setPlantId] = useState<string | null>(null);
   const [text, setText] = useState("");
   const [q] = useDebouncedValue(text.trim(), 250);
   const orders = useOrders({ status, plant_id: plantId, q, limit: ORDERS_PAGE });
+  // Read on the first render, so a phone never flashes the wide table before the cards.
+  const phone = useMediaQuery("(max-width: 48em)", undefined, { getInitialValueInEffect: false });
 
   return (
     <Stack>
       <Title order={2}>{t("orders.title")}</Title>
-      <Group align="flex-end">
+      <SimpleGrid cols={{ base: 1, sm: 3 }}>
         <Select
           label={t("orders.status")}
           placeholder={t("orders.allStatuses")}
@@ -41,7 +61,7 @@ export function OrdersPage() {
           onChange={setPlantId}
         />
         <TextInput label={t("orders.searchNumber")} value={text} onChange={(e) => setText(e.currentTarget.value)} />
-      </Group>
+      </SimpleGrid>
       {orders.isError && (
         <Alert color="red" role="alert">
           {errorMessage(orders.error instanceof ApiError ? orders.error.code : "network")}
@@ -51,7 +71,8 @@ export function OrdersPage() {
       {orders.data && orders.data.length >= ORDERS_PAGE && (
         <Text c="dimmed">{t("orders.truncated", { count: ORDERS_PAGE })}</Text>
       )}
-      {orders.data && orders.data.length > 0 && (
+      {orders.data && orders.data.length > 0 && phone && <OrderCardList orders={orders.data} />}
+      {orders.data && orders.data.length > 0 && !phone && (
         <Table.ScrollContainer minWidth={800}>
           <Table striped>
             <Table.Thead>
@@ -78,10 +99,10 @@ export function OrdersPage() {
                   <Table.Td>{o.plant.code}</Table.Td>
                   <Table.Td>{o.customer_name ?? o.internal_recipient}</Table.Td>
                   <Table.Td>{o.product.code}</Table.Td>
-                  <Table.Td ta="right">{o.quantity_m3} m³</Table.Td>
+                  <Table.Td ta="right">{formatM3(o.quantity_m3)}</Table.Td>
                   <Table.Td ta="right">{o.total_ttc === null ? "" : formatDzd(o.total_ttc)}</Table.Td>
                   <Table.Td>
-                    <StatusBadge status={o.status} />
+                    <StatusBadge status={displayStatus(o)} />
                   </Table.Td>
                 </Table.Tr>
               ))}

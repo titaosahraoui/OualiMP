@@ -1,8 +1,8 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 
 import { dashboardFixture, EMPTY_DASHBOARD } from "../test/dashboardFixture";
-import { renderApp } from "../test/render";
+import { pickDay, renderApp } from "../test/render";
 import { ADMIN, MANAGER, mockMe, server } from "../test/server";
 import { algiersToday, presetPeriod } from "./period";
 
@@ -19,7 +19,7 @@ function serve(body: (url: URL) => Response) {
 }
 
 describe("DashboardPage", () => {
-  it("loads today's figures for the admin", async () => {
+  it("opens on the last 7 days for the admin, with that preset marked", async () => {
     mockMe(ADMIN);
     const urls = serve(() => HttpResponse.json(dashboardFixture()));
     renderApp("/admin/dashboard");
@@ -29,9 +29,11 @@ describe("DashboardPage", () => {
     expect(screen.getByText(/^230\s400,00\sDA$/)).toBeInTheDocument();
     const row = screen.getByRole("row", { name: /Centrale 1/ });
     expect(within(row).getByText("3")).toBeInTheDocument();
-    const today = algiersToday();
-    expect(urls[0].searchParams.get("from")).toBe(today);
-    expect(urls[0].searchParams.get("to")).toBe(today);
+    const last7 = presetPeriod("last7");
+    expect(urls[0].searchParams.get("from")).toBe(last7.from);
+    expect(urls[0].searchParams.get("to")).toBe(last7.to);
+    expect(screen.getByRole("button", { name: "7 derniers jours" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Aujourd'hui" })).toHaveAttribute("aria-pressed", "false");
   });
 
   it("a preset refetches with its period", async () => {
@@ -39,10 +41,11 @@ describe("DashboardPage", () => {
     const urls = serve(() => HttpResponse.json(dashboardFixture()));
     const { user } = renderApp("/admin/dashboard");
     await screen.findAllByText("12,50 m³");
-    await user.click(screen.getByRole("button", { name: "7 derniers jours" }));
-    const last7 = presetPeriod("last7");
-    await waitFor(() => expect(urls.some((u) => u.searchParams.get("from") === last7.from)).toBe(true));
-    expect(urls.at(-1)!.searchParams.get("to")).toBe(last7.to);
+    await user.click(screen.getByRole("button", { name: "Aujourd'hui" }));
+    const today = algiersToday();
+    await waitFor(() => expect(urls.some((u) => u.searchParams.get("from") === today)).toBe(true));
+    expect(urls.at(-1)!.searchParams.get("to")).toBe(today);
+    expect(screen.getByRole("button", { name: "Aujourd'hui" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("shows the French message when the API refuses the period", async () => {
@@ -59,12 +62,10 @@ describe("DashboardPage", () => {
   it("typing the dates refetches", async () => {
     mockMe(ADMIN);
     const urls = serve(() => HttpResponse.json(dashboardFixture()));
-    renderApp("/admin/dashboard?from=2026-11-01&to=2026-11-10");
+    const { user } = renderApp("/admin/dashboard?from=2026-11-01&to=2026-11-10");
     await screen.findAllByText("12,50 m³");
-    const from = screen.getByLabelText("Du");
-    expect(from).toHaveValue("2026-11-01");
-    // A date input is set as a whole (as its picker does), not typed character by character.
-    fireEvent.change(from, { target: { value: "2026-11-05" } });
+    expect(screen.getByLabelText("Du")).toHaveValue("01/11/2026");
+    await pickDay(user, "Du", "2026-11-05");
     await waitFor(() => expect(urls.some((u) => u.searchParams.get("from") === "2026-11-05")).toBe(true));
   });
 
@@ -88,13 +89,12 @@ describe("DashboardPage", () => {
   it("ignores a year still being typed instead of asking for it", async () => {
     mockMe(ADMIN);
     const urls = serve(() => HttpResponse.json(dashboardFixture()));
-    renderApp("/admin/dashboard?from=2026-11-01&to=2026-11-10");
+    const { user } = renderApp("/admin/dashboard?from=2026-11-01&to=2026-11-10");
     await screen.findAllByText("12,50 m³");
     const from = screen.getByLabelText("Du");
-    for (const partial of ["0002-11-05", "0020-11-05", "0202-11-05"]) {
-      fireEvent.change(from, { target: { value: partial } });
-    }
-    fireEvent.change(from, { target: { value: "2026-11-05" } });
+    await user.clear(from);
+    await user.type(from, "05/11/0020");
+    await pickDay(user, "Du", "2026-11-05");
     await waitFor(() => expect(urls.some((u) => u.searchParams.get("from") === "2026-11-05")).toBe(true));
     expect(urls.some((u) => (u.searchParams.get("from") ?? "").startsWith("0"))).toBe(false);
     expect(screen.queryByRole("alert")).toBeNull();

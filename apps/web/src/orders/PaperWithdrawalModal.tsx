@@ -3,7 +3,8 @@ import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ApiError, errorMessage } from "../api/errors";
-import { looksLikeGroupedThousands } from "../format";
+import { formatM3, looksLikeGroupedThousands } from "../format";
+import { DayInput } from "../ui/DayInput";
 import { parseQuantity } from "./parse";
 import type { Order } from "./queries";
 import { isOverCapacity, useWho, WhoFields } from "./WhoFields";
@@ -31,7 +32,7 @@ export function PaperWithdrawalModal({ order, onClose }: { order: Order; onClose
     if (parsedQty === null) {
       qtyError = looksLikeGroupedThousands(rawQuantity) ? t("orders.quantityAmbiguous") : t("orders.quantityInvalid");
     } else if (exceedsRemaining) {
-      qtyError = t("withdrawals.quantityExceedsRemaining", { remaining: order.remaining_m3 });
+      qtyError = t("withdrawals.quantityExceedsRemaining", { remaining: formatM3(order.remaining_m3) });
     }
   }
 
@@ -94,13 +95,7 @@ export function PaperWithdrawalModal({ order, onClose }: { order: Order; onClose
           />
           <WhoFields order={order} who={who} quantity={parsedQty} paper />
           <Group grow>
-            <TextInput
-              type="date"
-              label={t("withdrawals.paperExitDate")}
-              value={date}
-              onChange={(e) => setDate(e.currentTarget.value)}
-              required
-            />
+            <DayInput label={t("withdrawals.paperExitDate")} value={date} onChange={setDate} required />
             <TextInput
               type="time"
               label={t("withdrawals.paperExitTime")}

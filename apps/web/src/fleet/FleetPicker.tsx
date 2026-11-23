@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useAuth } from "../auth/AuthProvider";
+import { formatM3 } from "../format";
 import { DriverForm } from "./DriverForm";
 import { useDrivers, useVehicles, type Driver, type Vehicle } from "./queries";
 import { VehicleForm } from "./VehicleForm";
@@ -48,7 +49,7 @@ function VehiclePicker(props: Common & { kind: "mixer_truck" | "pump"; onChange:
     value: v.id,
     label:
       `${v.label} · ${v.plate}` +
-      (v.kind === "mixer_truck" && v.capacity_m3 ? ` · ${Number(v.capacity_m3)} m³` : ""),
+      (v.kind === "mixer_truck" && v.capacity_m3 ? ` · ${formatM3(v.capacity_m3)}` : ""),
     rented: v.ownership === "rented",
     lessor: v.lessor_name,
     capacity: v.capacity_m3,

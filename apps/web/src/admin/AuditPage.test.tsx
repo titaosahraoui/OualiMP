@@ -1,9 +1,9 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 
 import type { components } from "@oualimp/contracts";
 
-import { renderApp } from "../test/render";
+import { pickDay, renderApp } from "../test/render";
 import { ADMIN, mockMe, server } from "../test/server";
 
 type Event = components["schemas"]["AuditEventOut"];
@@ -34,7 +34,15 @@ function auditApi(pages: { items: Event[]; next_before: number | null }[]) {
   return cursors;
 }
 
-beforeEach(() => mockMe(ADMIN));
+const USERS = [
+  { id: "u1", username: "admin", full_name: "Admin Dev", role: "admin", active: true, plants: [] },
+  { id: "u2", username: "manager", full_name: "Sofia Responsable", role: "manager", active: true, plants: [] },
+];
+
+beforeEach(() => {
+  mockMe(ADMIN);
+  server.use(http.get("*/api/admin/users", () => HttpResponse.json(USERS)));
+});
 
 it("lists events with French date, actor, action and item", async () => {
   auditApi([{ items: [event(2)], next_before: null }]);
@@ -203,4 +211,99 @@ it("shows an empty state", async () => {
   auditApi([{ items: [], next_before: null }]);
   renderApp("/admin/audit");
   expect(await screen.findByText("Aucun événement enregistré")).toBeInTheDocument();
+});
+
+it("names withdrawals, adjustments, vehicles, drivers and lessors in French", async () => {
+  auditApi([
+    {
+      items: [
+        event(9, { action: "withdrawal.paper_entered", entity_type: "withdrawal", data: { number: "BLP-ORN-000001", order_number: "CMD-P1-2026-000001" } }),
+        event(8, { action: "adjustment.created", entity_type: "adjustment", data: { order_number: "CMD-P1-2026-000001", withdrawal_number: "BL-P1-2026-000004" } }),
+        event(7, { action: "vehicle.out_of_service", entity_type: "vehicle", data: { plate: "10236-317-09", label: "Toupie 3", reason: "Panne" } }),
+        event(6, { action: "vehicle.back_in_service", entity_type: "vehicle", data: {} }),
+        event(5, { action: "driver.deactivated", entity_type: "driver", data: { full_name: "Karim B" } }),
+        event(4, { action: "lessor.deactivated", entity_type: "lessor", data: { name: "Transports Amine" } }),
+      ],
+      next_before: null,
+    },
+  ]);
+  renderApp("/admin/audit");
+  const table = await screen.findByRole("table");
+  for (const text of [
+    "Bon papier saisi",
+    "Bon BLP-ORN-000001",
+    "Régularisation enregistrée",
+    "Régularisation du bon BL-P1-2026-000004",
+    "Véhicule mis hors service",
+    "Véhicule 10236-317-09",
+    "Véhicule remis en service",
+    "Véhicule", // an older event recorded without a plate
+    "Chauffeur désactivé",
+    "Chauffeur Karim B",
+    "Loueur désactivé",
+    "Loueur Transports Amine",
+  ]) {
+    expect(await within(table).findAllByText(text)).not.toHaveLength(0);
+  }
+  for (const cell of within(table).getAllByRole("cell")) {
+    const text = cell.textContent ?? "";
+    expect(text).not.toMatch(/^[a-z_]+\.[a-z_]+$/); // a raw action code
+    expect(["withdrawal", "adjustment", "vehicle", "driver", "lessor"]).not.toContain(text); // a raw object type
+  }
+});
+
+describe("Journal filters", () => {
+  /** Answers like the API: only the events matching the filters; records each request's query. */
+  function filteringApi(all: Event[]) {
+    const seen: URLSearchParams[] = [];
+    server.use(
+      http.get("*/api/admin/audit", ({ request }) => {
+        const p = new URL(request.url).searchParams;
+        seen.push(p);
+        const items = all.filter(
+          (e) => (!p.get("actor") || e.actor_name === p.get("actor")) && (!p.get("entity_type") || e.entity_type === p.get("entity_type")),
+        );
+        return HttpResponse.json({ items, next_before: null });
+      }),
+    );
+    return seen;
+  }
+
+  const EVENTS = [
+    event(3, { actor_name: "manager", action: "order.cancelled", entity_type: "order", data: { number: "CMD-P1-2026-000003" } }),
+    event(2, { actor_name: "admin", action: "plant.created" }),
+  ];
+
+  it("filters by user", async () => {
+    const seen = filteringApi(EVENTS);
+    const { user } = renderApp("/admin/audit");
+    await screen.findByText("Site créé");
+    await user.click(screen.getByRole("textbox", { name: "Utilisateur" }));
+    await user.click(await screen.findByRole("option", { name: /manager/ }));
+    await waitFor(() => expect(seen.at(-1)?.get("actor")).toBe("manager"));
+    await waitFor(() => expect(screen.queryByText("Site créé")).toBeNull());
+    expect(screen.getByText("Commande annulée")).toBeInTheDocument();
+  });
+
+  it("filters by object type", async () => {
+    const seen = filteringApi(EVENTS);
+    const { user } = renderApp("/admin/audit");
+    await screen.findByText("Site créé");
+    await user.click(screen.getByRole("textbox", { name: "Élément" }));
+    await user.click(await screen.findByRole("option", { name: "Commande" }));
+    await waitFor(() => expect(seen.at(-1)?.get("entity_type")).toBe("order"));
+    await waitFor(() => expect(screen.queryByText("Site créé")).toBeNull());
+  });
+
+  it("filters by day and restarts from the first page", async () => {
+    const seen = filteringApi(EVENTS);
+    const { user } = renderApp("/admin/audit");
+    await screen.findByText("Site créé");
+    await pickDay(user, "Du", "2026-11-20");
+    await pickDay(user, "Au", "2026-11-22");
+    await waitFor(() => {
+      const last = seen.at(-1)!;
+      expect([last.get("from"), last.get("to"), last.get("before")]).toEqual(["2026-11-20", "2026-11-22", null]);
+    });
+  });
 });

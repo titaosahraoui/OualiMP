@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
 
 import { ApiError, errorMessage } from "../api/errors";
-import { formatDateTime, formatDzd } from "../format";
+import { formatDateTime, formatDzd, formatM3 } from "../format";
 import { StatCard } from "../layout/StatCard";
 import { useOrderIncreases } from "../orders/increaseQueries";
 import { ORDERS_MAX, useOrders } from "../orders/queries";
@@ -103,7 +103,7 @@ export function ConfirmationsPage() {
                   <Table.Td>{formatDateTime(inc.requested_at)}</Table.Td>
                   <Table.Td>{inc.plant_code}</Table.Td>
                   <Table.Td>{inc.customer_name ?? inc.internal_recipient}</Table.Td>
-                  <Table.Td>+{inc.quantity_m3} m³</Table.Td>
+                  <Table.Td>+{formatM3(inc.quantity_m3)}</Table.Td>
                   <Table.Td ta="right" fw={600}>
                     {inc.amount_ttc ? formatDzd(inc.amount_ttc) : ""}
                   </Table.Td>

@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { renderApp } from "../test/render";
 import { GUARD, mockMe, server } from "../test/server";
@@ -50,25 +50,58 @@ describe("GatePage", () => {
     expect(screen.getByText("Mourad")).toBeInTheDocument();
   });
 
-  it("second scan shows Déjà sortie with the first exit time", async () => {
+  describe("a duplicate scan", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] }); // only the clock: today is 22 Nov 2026 in Algiers
+      vi.setSystemTime(new Date("2026-11-22T10:00:00Z"));
+    });
+    afterEach(() => vi.useRealTimers());
+
+    async function scanTwice(exitedAt: string) {
+      mockMe({ ...GUARD, plants: [P1] });
+      server.use(
+        http.get("*/api/gate/exits", () => HttpResponse.json([])),
+        http.post("*/api/gate/exits", () => HttpResponse.json({ detail: "already_exited" }, { status: 409 })),
+        http.get("*/api/gate/withdrawals/BL-P1-2026-000001", () => HttpResponse.json({ ...EXIT_RECORD, exited_at: exitedAt })),
+      );
+      const user = userEvent.setup();
+      renderApp("/gate");
+      await user.type(await screen.findByLabelText("Scanner le bon de livraison"), "BL-P1-2026-000001{enter}");
+      return screen.findByRole("alert");
+    }
+
+    it("from today shows only the first exit time", async () => {
+      const alert = await scanTwice("2026-11-22T08:15:00Z");
+      expect(within(alert).getByText("Déjà sortie à 09:15")).toBeInTheDocument();
+      expect(within(alert).getByText("BL-P1-2026-000001")).toBeInTheDocument();
+      expect(within(alert).getByText("Mourad")).toBeInTheDocument();
+    });
+
+    it("from another day shows the date too", async () => {
+      const alert = await scanTwice("2026-11-21T15:15:00Z");
+      expect(within(alert).getByText("Déjà sortie le 21/11/2026 à 16:15")).toBeInTheDocument();
+    });
+
+    it("just after midnight in Algiers is today, though UTC still says the 21st", async () => {
+      const alert = await scanTwice("2026-11-21T23:30:00Z"); // 00:30 on the 22nd in Algiers
+      expect(within(alert).getByText("Déjà sortie à 00:30")).toBeInTheDocument();
+    });
+  });
+
+  it("an unknown delivery note says what to do next", async () => {
     mockMe({ ...GUARD, plants: [P1] });
     server.use(
       http.get("*/api/gate/exits", () => HttpResponse.json([])),
-      http.post("*/api/gate/exits", () =>
-        HttpResponse.json({ detail: "already_exited" }, { status: 409 }),
-      ),
-      http.get("*/api/gate/withdrawals/BL-P1-2026-000001", () => HttpResponse.json(EXIT_RECORD)),
+      http.post("*/api/gate/exits", () => HttpResponse.json({ detail: "withdrawal_not_found" }, { status: 404 })),
     );
-
     const user = userEvent.setup();
     renderApp("/gate");
-
-    const input = await screen.findByLabelText("Scanner le bon de livraison");
-    await user.type(input, "BL-P1-2026-000001{enter}");
-
-    expect(await screen.findByText(/Déjà sortie à/)).toBeInTheDocument();
-    expect(screen.getByText("BL-P1-2026-000001")).toBeInTheDocument();
-    expect(screen.getByText("Mourad")).toBeInTheDocument();
+    await user.type(await screen.findByLabelText("Scanner le bon de livraison"), "BL-P1-2026-999999{enter}");
+    const alert = await screen.findByRole("alert");
+    expect(within(alert).getByText("Bon de livraison introuvable")).toBeInTheDocument();
+    expect(
+      within(alert).getByText("Vérifiez le numéro ou rescannez le code-barres. Si le bon reste introuvable, appelez le bureau commercial."),
+    ).toBeInTheDocument();
   });
 
   it("cancelled delivery note shows the French error", async () => {
@@ -142,7 +175,7 @@ describe("GatePage", () => {
     expect(within(ok).getByText("12345-116-16")).toBeInTheDocument();
     await user.type(input, "BL-P1-2026-000001{enter}");
     const refused = await screen.findByRole("alert");
-    expect(within(refused).getByText(/Déjà sortie à/)).toBeInTheDocument();
+    expect(within(refused).getByText(/Déjà sortie/)).toBeInTheDocument();
     expect(screen.queryByRole("status")).toBeNull();
   });
 

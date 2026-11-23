@@ -30,7 +30,7 @@ const ROLES: Role[] = ["commercial_agent", "cashier", "gate_guard", "manager", "
 const USERS_KEY = ["admin", "users"];
 const PLANTS_KEY = ["admin", "plants"];
 
-function useUsers() {
+export function useUsers() {
   return useQuery({
     queryKey: USERS_KEY,
     retry: false,

@@ -1569,6 +1569,11 @@ export interface components {
             internal_recipient: string | null;
             /** Number */
             number: string;
+            /**
+             * Order Id
+             * Format: uuid
+             */
+            order_id: string;
             /** Order Number */
             order_number: string;
             plant: components["schemas"]["DeliveryNotePlantOut"];
@@ -1754,6 +1759,10 @@ export interface components {
             label: string | null;
             /** Note */
             note: string | null;
+            /** Ref Id */
+            ref_id: string | null;
+            /** Ref Type */
+            ref_type: string | null;
             /** Seq */
             seq: number;
         };
@@ -2794,6 +2803,14 @@ export interface operations {
                 limit?: number;
                 /** @description Return events older than this seq (cursor) */
                 before?: number | null;
+                /** @description Exact username of who did it */
+                actor?: string | null;
+                /** @description Kind of object, e.g. order, vehicle */
+                entity_type?: string | null;
+                /** @description First Algiers calendar day, inclusive */
+                from?: string | null;
+                /** @description Last Algiers calendar day, inclusive */
+                to?: string | null;
             };
             header?: never;
             path?: never;

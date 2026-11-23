@@ -1,8 +1,10 @@
-import { Alert, Badge, Button, Group, Modal, Stack, Table, Text, Textarea, Title } from "@mantine/core";
+import { ActionIcon, Alert, Badge, Button, Group, Menu, Modal, Stack, Table, Text, Textarea, Title } from "@mantine/core";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ApiError, errorMessage } from "../api/errors";
+import { formatM3 } from "../format";
+import { IconDots } from "../icons";
 import { useBackInService, useCanManage, useSetOutOfService, useUpdateVehicle, useVehicles, type Vehicle } from "./queries";
 import { VehicleForm } from "./VehicleForm";
 
@@ -64,6 +66,18 @@ function OutOfServiceModal({ vehicle, onClose }: { vehicle: Vehicle; onClose: ()
   );
 }
 
+const KIND_ORDER: Record<Vehicle["kind"], number> = { mixer_truck: 0, pump: 1 };
+
+/** By Plant, then mixer trucks before pumps, then by label ("Toupie 2" before "Toupie 10"). */
+export function sortVehicles(list: Vehicle[]): Vehicle[] {
+  return [...list].sort(
+    (a, b) =>
+      (a.home_plant_code ?? "").localeCompare(b.home_plant_code ?? "", "fr") ||
+      KIND_ORDER[a.kind] - KIND_ORDER[b.kind] ||
+      a.label.localeCompare(b.label, "fr", { numeric: true }),
+  );
+}
+
 type RowProps = {
   vehicle: Vehicle;
   onEdit: () => void;
@@ -94,7 +108,7 @@ function VehicleRow({ vehicle, onEdit, onOutOfService, onError }: RowProps) {
       </Table.Td>
       <Table.Td>{vehicle.label}</Table.Td>
       <Table.Td>{t(`fleet.vehicles.${vehicle.kind}`)}</Table.Td>
-      <Table.Td>{vehicle.capacity_m3 ? `${Number(vehicle.capacity_m3)} m³` : ""}</Table.Td>
+      <Table.Td>{vehicle.capacity_m3 ? formatM3(vehicle.capacity_m3) : ""}</Table.Td>
       <Table.Td>{vehicle.home_plant_code}</Table.Td>
       <Table.Td>
         <Group gap={4}>
@@ -125,25 +139,31 @@ function VehicleRow({ vehicle, onEdit, onOutOfService, onError }: RowProps) {
           <Button size="xs" variant="subtle" onClick={onEdit}>
             {t("fleet.edit")}
           </Button>
-          {vehicle.out_of_service ? (
-            <Button size="xs" variant="subtle" color="green" loading={back.isPending} disabled={busy} onClick={() => run(() => back.mutateAsync())}>
-              {t("fleet.vehicles.backInService")}
-            </Button>
-          ) : (
-            <Button size="xs" variant="subtle" color="red" disabled={busy} onClick={onOutOfService}>
-              {t("fleet.vehicles.setOutOfService")}
-            </Button>
-          )}
-          <Button
-            size="xs"
-            variant="subtle"
-            color={vehicle.active ? "red" : "green"}
-            loading={update.isPending}
-            disabled={busy}
-            onClick={() => run(() => update.mutateAsync({ active: !vehicle.active }))}
-          >
-            {vehicle.active ? t("fleet.deactivate") : t("fleet.reactivate")}
-          </Button>
+          {/* The service and active switches are deliberate acts: one click away, not one slip away. */}
+          <Menu position="bottom-end" withinPortal>
+            <Menu.Target>
+              <ActionIcon variant="subtle" color="gray" loading={busy} aria-label={t("fleet.moreActions", { label: vehicle.label })}>
+                <IconDots size={16} stroke={1.8} />
+              </ActionIcon>
+            </Menu.Target>
+            <Menu.Dropdown>
+              {vehicle.out_of_service ? (
+                <Menu.Item color="green" onClick={() => run(() => back.mutateAsync())}>
+                  {t("fleet.vehicles.backInService")}
+                </Menu.Item>
+              ) : (
+                <Menu.Item color="red" onClick={onOutOfService}>
+                  {t("fleet.vehicles.setOutOfService")}
+                </Menu.Item>
+              )}
+              <Menu.Item
+                color={vehicle.active ? "red" : "green"}
+                onClick={() => run(() => update.mutateAsync({ active: !vehicle.active }))}
+              >
+                {vehicle.active ? t("fleet.deactivate") : t("fleet.reactivate")}
+              </Menu.Item>
+            </Menu.Dropdown>
+          </Menu>
         </Group>
         )}
       </Table.Td>
@@ -192,7 +212,7 @@ export function VehiclesPage() {
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
-              {vehicles.data.map((v) => (
+              {sortVehicles(vehicles.data).map((v) => (
                 <VehicleRow key={v.id} vehicle={v} onEdit={() => setEditing(v)} onOutOfService={() => setOutOfService(v)} onError={setRowError} />
               ))}
             </Table.Tbody>

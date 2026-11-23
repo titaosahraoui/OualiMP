@@ -69,6 +69,7 @@ def test_out_of_service_audited_with_reason(db, manager_client):
     assert body["out_of_service_since"] is not None
     (ev,) = audited(db, "vehicle.out_of_service")
     assert ev.data["reason"] == "Panne moteur"
+    assert (ev.data["plate"], ev.data["label"]) == (v["plate"], v["label"])
 
 
 def test_back_in_service_audited(db, manager_client):
@@ -78,7 +79,8 @@ def test_back_in_service_audited(db, manager_client):
     assert r.status_code == 200, r.text
     body = r.json()
     assert (body["out_of_service"], body["out_of_service_since"], body["out_of_service_reason"]) == (False, None, None)
-    assert len(audited(db, "vehicle.back_in_service")) == 1
+    (ev,) = audited(db, "vehicle.back_in_service")
+    assert (ev.data["plate"], ev.data["label"]) == (v["plate"], v["label"])
 
 
 def test_twice_out_of_service_409(db, manager_client):

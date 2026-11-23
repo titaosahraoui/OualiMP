@@ -1,8 +1,8 @@
-import { Alert, Badge, Button, Group, Paper, SimpleGrid, Stack, Table, Text, Title } from "@mantine/core";
+import { Alert, Anchor, Badge, Button, Group, Paper, SimpleGrid, Stack, Table, Text, Title } from "@mantine/core";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 
 import { api } from "../api/client";
 import { ApiError, errorCode, errorMessage } from "../api/errors";
@@ -32,6 +32,17 @@ export function CustomerPage() {
   const [editing, setEditing] = useState(false);
   const [editingLimit, setEditingLimit] = useState(false);
   const canSetLimit = user?.role === "commercial_agent" || user?.role === "manager" || user?.role === "admin";
+  // Receipts live in the cash desk, which the Commercial Agent cannot open.
+  const canOpenReceipts = user?.role === "cashier" || user?.role === "manager" || user?.role === "admin";
+  const documentLink = (e: { label: string | null; ref_type: string | null; ref_id: string | null }) => {
+    const to =
+      e.ref_type === "order" ? `/orders/${e.ref_id}` : e.ref_type === "deposit" && canOpenReceipts ? `/cash/receipts/${e.ref_id}` : null;
+    return e.label && e.ref_id && to ? (
+      <Anchor component={Link} to={to} size="sm">
+        {e.label}
+      </Anchor>
+    ) : null;
+  };
 
   const customer = useQuery({
     queryKey: [...CUSTOMERS_KEY, id],
@@ -149,7 +160,7 @@ export function CustomerPage() {
                           </Text>
                         )}
                       </Table.Td>
-                      <Table.Td>{e.label ?? "—"}</Table.Td>
+                      <Table.Td>{documentLink(e) ?? e.label ?? "—"}</Table.Td>
                       <Table.Td ta="right" c={Number(e.amount) < 0 ? "red" : undefined}>
                         {formatDzd(e.amount)}
                       </Table.Td>

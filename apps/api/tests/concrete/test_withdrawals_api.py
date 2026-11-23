@@ -121,7 +121,7 @@ def test_delivery_note(agent_client, cashier_client, db, customer):
     note = agent_client.get(f"/api/withdrawals/{w['id']}/note").json()
     assert note["company_name"] == "OualiMP"
     assert note["number"] == w["number"]
-    assert note["order_number"] == o["number"]
+    assert (note["order_number"], note["order_id"]) == (o["number"], o["id"])  # the note links back to its Order
     assert note["plant"]["code"] == "P1"
     assert note["product"]["code"] == "B25"
     assert note["truck"] == "12345-120-16"
