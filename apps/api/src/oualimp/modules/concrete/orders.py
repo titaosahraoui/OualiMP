@@ -21,6 +21,7 @@ from oualimp.modules.concrete.models import Order, OrderKind, OrderStatus
 from oualimp.modules.concrete.schemas import OrderIn
 from oualimp.modules.customers import Customer, find_or_create_walk_in, get_customer
 from oualimp.modules.fleet import pick_pump
+from oualimp.modules.geo import get_commune
 from oualimp.modules.identity import (
     CurrentUser,
     Plant,
@@ -55,6 +56,22 @@ def _km(data: OrderIn) -> int:
     if data.km == 0:
         raise ConcreteError("km_required")
     return data.km
+
+
+SITE_DETAIL_MAX = 120
+
+
+def _destination(data: OrderIn) -> str:
+    """The destination stored and printed: "detail, Commune, Daïra, Wilaya", or the free text of an Order
+    taken without a commune (imports, older clients)."""
+    if data.commune_code is None:
+        if data.destination is None:
+            raise ConcreteError("destination_required")
+        return data.destination
+    commune = get_commune(data.commune_code)  # raises GeoError("commune_unknown")
+    if data.destination is not None and len(data.destination) > SITE_DETAIL_MAX:
+        raise ConcreteError("destination_too_long")
+    return ", ".join(p for p in (data.destination, commune.name, commune.daira, commune.wilaya_name) if p)
 
 
 def _check_ceiling(db: Session, discount_pct: Decimal, actor: CurrentUser) -> Decimal | None:
@@ -127,6 +144,7 @@ def create_order(db: Session, data: OrderIn, actor: CurrentUser) -> Order:
                 raise ConcreteError("customer_inactive")
     elif data.internal_recipient is None:
         raise ConcreteError("internal_recipient_required")
+    destination = _destination(data)
     km = _km(data)
     if data.pump_vehicle_id is not None:
         if not data.with_pump:
@@ -136,7 +154,8 @@ def create_order(db: Session, data: OrderIn, actor: CurrentUser) -> Order:
     order = Order(
         plant_id=plant.id,
         kind=data.kind,
-        destination=data.destination,
+        destination=destination,
+        commune_code=data.commune_code,
         km=km,
         product_id=data.product_id,
         admixture_id=data.admixture_id,

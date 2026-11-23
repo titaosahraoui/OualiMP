@@ -3,7 +3,7 @@
 from oualimp.modules.fleet.api import router
 from oualimp.modules.fleet.models import Driver, Lessor, Ownership, Vehicle, VehicleKind, plate_key
 from oualimp.modules.fleet.picking import pick_driver, pick_pump, pick_truck
-from oualimp.modules.fleet.service import FleetError
+from oualimp.modules.fleet.service import FleetError, list_vehicles
 
 __all__ = [
     "Driver",
@@ -14,6 +14,7 @@ __all__ = [
     "VehicleKind",
     "pick_driver",
     "pick_pump",
+    "list_vehicles",
     "pick_truck",
     "plate_key",
     "router",

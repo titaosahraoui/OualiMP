@@ -93,7 +93,10 @@ class OrderIn(BaseModel):
     customer_id: uuid.UUID | None = None  # a sale needs this or `walk_in` (customer_required)
     walk_in: WalkInIn | None = None  # a sale to a Walk-in Customer, created or found by phone with the Order
     internal_recipient: optional_text(120) = None  # required for an Internal Order (internal_recipient_required)
-    destination: required_text(1, 200)
+    # With `commune_code`, `destination` is the optional site detail (120 max) and the stored destination
+    # becomes "detail, Commune, Daïra, Wilaya"; without it, a free-text destination is required.
+    commune_code: int | None = Field(default=None, ge=1)
+    destination: optional_text(200) = None
     km: int = Field(ge=0, le=500)
     product_id: uuid.UUID
     admixture_id: uuid.UUID | None = None
@@ -193,6 +196,7 @@ class OrderOut(BaseModel):
     customer_occasional: bool = False  # a Walk-in Customer
     customer_returning: bool = False  # a Walk-in Customer with at least 2 sale Orders: suggest registering them
     internal_recipient: str | None
+    commune_code: int | None = None
     destination: str
     km: int
     product: OrderProductOut

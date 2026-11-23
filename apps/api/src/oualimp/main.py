@@ -18,6 +18,7 @@ from oualimp.modules.cashdesk import router as cashdesk_router
 from oualimp.modules.concrete import router as concrete_router
 from oualimp.modules.customers import router as customers_router
 from oualimp.modules.fleet import router as fleet_router
+from oualimp.modules.geo import router as geo_router
 from oualimp.modules.dashboard import router as dashboard_router
 from oualimp.modules.gate import router as gate_router
 from oualimp.modules.identity import Role, admin_router, auth_router, require_roles
@@ -68,6 +69,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     api.include_router(gate_router)
     api.include_router(dashboard_router)
     api.include_router(fleet_router)
+    api.include_router(geo_router)
     # audit has no dependency on identity, so its admin-only guard is applied here.
     api.include_router(audit_router, prefix="/admin", dependencies=[Depends(require_roles(Role.ADMIN))])
     app.include_router(api)

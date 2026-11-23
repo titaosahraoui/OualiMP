@@ -178,7 +178,7 @@ def test_other_plant_is_forbidden_and_hidden(agent_client, db, customer):
         ({"quantity_m3": "0"}, "invalid_request"),
         ({"quantity_m3": "1.005"}, "invalid_request"),
         ({"quantity_m3": "10000.00"}, "invalid_request"),
-        ({"destination": " "}, "invalid_request"),
+        ({"destination": " "}, "destination_required"),
         ({"discount_pct": "100.00"}, "total_not_positive"),  # as admin (unlimited ceiling)
         ({"customer_id": None}, "customer_required"),
         ({"quantity_m3": "9999.99", "km": 500, "with_pump": True}, None),  # big but fine

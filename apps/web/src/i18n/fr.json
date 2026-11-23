@@ -106,6 +106,9 @@
     "admixture_not_priced": "Cet adjuvant n'a pas de prix sur le tarif de ce site",
     "credit_limit_exceeded": "Le crédit disponible du client est insuffisant : une dérogation du responsable est nécessaire",
     "customer_required": "Choisissez un client",
+    "commune_unknown": "Commune inconnue : choisissez-la dans la liste",
+    "destination_required": "Choisissez la commune de destination",
+    "destination_too_long": "La précision du chantier ne doit pas dépasser 120 caractères",
     "walk_in_phone_is_customer": "Ce numéro appartient à un client enregistré : choisissez-le dans la liste",
     "walk_in_conflict": "Choisissez un client enregistré ou un client de passage, pas les deux",
     "walk_in_not_allowed": "Une commande interne n'a pas de client",
@@ -359,6 +362,33 @@
     "internal": "Interne"
   },
   "orders": {
+    "suggestion": {
+      "title": "Suggestion de livraison",
+      "rotations_one": "{{count}} rotation de {{load}}",
+      "rotations_other": "{{count}} rotations de {{load}}",
+      "noTruck": "Aucune toupie libre à cette centrale",
+      "trucks_one": "{{count}} toupie libre",
+      "trucks_other": "{{count}} toupies libres",
+      "loading_one": "{{count}} en chargement",
+      "loading_other": "{{count}} en chargement",
+      "rented": "louée",
+      "transportPrice": "Transport : {{price}} / km",
+      "pumps_one": "{{count}} pompe libre",
+      "pumps_other": "{{count}} pompes libres",
+      "noPump": "Aucune pompe libre",
+      "pumpsBusy_one": "{{count}} sur une autre commande",
+      "pumpsBusy_other": "{{count}} sur d'autres commandes",
+      "pumpPrice": "Pompe : {{m3}} / m³ + {{km}} / km de déplacement",
+      "addPump": "Ajouter une pompe",
+      "pumpSelect": "Pompe envoyée",
+      "hint": "Indication seulement : rien n'est réservé."
+    },
+    "place": {
+      "wilaya": "Wilaya",
+      "daira": "Daïra",
+      "commune": "Commune",
+      "detail": "Précision (chantier, lieu-dit)"
+    },
     "walkIn": {
       "toggle": "Client de passage",
       "back": "Client enregistré",

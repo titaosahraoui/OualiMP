@@ -23,8 +23,10 @@ import { CustomerAccountSummary } from "../customers/CustomerAccountSummary";
 import { CustomerPicker } from "../customers/CustomerPicker";
 import type { Customer } from "../customers/queries";
 import { formatDzd, formatPct, looksLikeGroupedThousands } from "../format";
+import { DestinationPicker, NO_PLACE, type Place } from "../geo/DestinationPicker";
 import { discountOverCeiling } from "./ceiling";
 import { parseDiscount, parseKm, parseQuantity } from "./parse";
+import { DeliverySuggestionCard } from "./DeliverySuggestionCard";
 import { QuoteCard } from "./QuoteCard";
 import {
   useCreateOrder,
@@ -76,11 +78,12 @@ export function OrderForm() {
   const [walkInMode, setWalkInMode] = useState(false);
   const [walkIn, setWalkIn] = useState<WalkIn>({ kind: "individual", name: "", phone: "" });
   const [recipient, setRecipient] = useState("");
-  const [destination, setDestination] = useState("");
+  const [place, setPlace] = useState<Place>(NO_PLACE);
   const [productId, setProductId] = useState<string | null>(null);
   const [admixtureId, setAdmixtureId] = useState<string | null>(null);
   const [collected, setCollected] = useState(false);
   const [withPump, setWithPump] = useState(false);
+  const [pumpId, setPumpId] = useState<string | null>(null);
   const [km, setKm] = useState("");
   const [quantity, setQuantity] = useState("");
   const [discount, setDiscount] = useState("");
@@ -116,7 +119,7 @@ export function OrderForm() {
   const walkInParty = kind === "sale" && walkInMode ? walkInBody(walkIn) : null;
   // Only the fields that belong to the chosen type are sent.
   const body: OrderBody | null =
-    plantId && product && destination.trim() && quantityValue && kmValue !== null && discountValue !== null && !overCeiling &&
+    plantId && product && place.commune !== null && quantityValue && kmValue !== null && discountValue !== null && !overCeiling &&
     (kind === "sale" ? (walkInMode ? walkInParty !== null : customerId !== null) : recipient.trim() !== "")
       ? {
           plant_id: plantId,
@@ -126,11 +129,13 @@ export function OrderForm() {
               ? { customer_id: null, walk_in: walkInParty, discount_pct: discountValue }
               : { customer_id: customerId, discount_pct: discountValue }
             : { internal_recipient: recipient.trim() }),
-          destination: destination.trim(),
+          commune_code: place.commune,
+          destination: place.detail.trim() || null,
           km: kmValue,
           product_id: product.product_id,
           admixture_id: admixture?.admixture_id ?? null,
           with_pump: withPump,
+          ...(withPump && pumpId ? { pump_vehicle_id: pumpId } : {}),
           collected,
           quantity_m3: quantityValue,
         }
@@ -168,6 +173,7 @@ export function OrderForm() {
                   data={plants.map((p) => ({ value: p.id, label: `${p.code} — ${p.name}` }))}
                   onChange={(v) => {
                     setChosenPlant(v);
+                    setPumpId(null);
                     setProductId(null);
                     setAdmixtureId(null);
                   }}
@@ -249,7 +255,7 @@ export function OrderForm() {
                 />
               </FormSection>
               <FormSection title={t("orders.sectionDelivery")}>
-                <TextInput label={t("orders.destination")} value={destination} onChange={(e) => setDestination(e.currentTarget.value)} />
+                <DestinationPicker value={place} onChange={setPlace} />
                 <Group gap="xl">
                   <Switch label={t("orders.collected")} checked={collected} onChange={(e) => setCollected(e.currentTarget.checked)} />
                   <Switch label={t("orders.pump")} checked={withPump} onChange={(e) => setWithPump(e.currentTarget.checked)} />
@@ -306,6 +312,16 @@ export function OrderForm() {
                   }
                 </CustomerAccountSummary>
               )}
+              <DeliverySuggestionCard
+                plantId={plantId}
+                quantity={quantityValue}
+                collected={collected}
+                withPump={withPump}
+                pumpId={pumpId}
+                prices={priceList.data}
+                onPumpChange={setPumpId}
+                onAddPump={() => setWithPump(true)}
+              />
               <Button type="submit" size="md" loading={create.isPending} disabled={!body}>
                 {t("orders.submit")}
               </Button>
