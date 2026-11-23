@@ -31,15 +31,21 @@ export function useCustomerAccount(customerId: string | null) {
   });
 }
 
+/** Whether a search leaves out Walk-in Customers (the default), includes them, or lists only them. */
+export type OccasionalFilter = "exclude" | "include" | "only";
+
 /** Customers matching `q` (name, company, phone or NIF); an empty `q` lists the first ones. */
-export function useCustomerSearch(q: string, { includeInactive = false, enabled = true } = {}) {
+export function useCustomerSearch(
+  q: string,
+  { includeInactive = false, occasional = "exclude" as OccasionalFilter, enabled = true } = {},
+) {
   return useQuery({
-    queryKey: [...CUSTOMERS_KEY, "search", q, includeInactive],
+    queryKey: [...CUSTOMERS_KEY, "search", q, includeInactive, occasional],
     enabled,
     retry: false,
     queryFn: async () => {
       const { data, error } = await api.GET("/api/customers", {
-        params: { query: { q, include_inactive: includeInactive } },
+        params: { query: { q, include_inactive: includeInactive, occasional } },
       });
       if (!data) throw new ApiError(errorCode(error));
       return data;
