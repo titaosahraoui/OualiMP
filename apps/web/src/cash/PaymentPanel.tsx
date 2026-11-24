@@ -1,12 +1,16 @@
-import { Alert, Anchor, Button, Card, Group, Modal, Stack, Text, Title } from "@mantine/core";
-import { useState } from "react";
+import { Alert, Anchor, Button, Card, Divider, Group, Modal, SegmentedControl, Stack, Text, TextInput, Title } from "@mantine/core";
+import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
 import { ApiError, errorMessage } from "../api/errors";
-import { formatDzd } from "../format";
+import { formatDzd, looksLikeGroupedThousands, parseDecimalInput } from "../format";
 import { useConfirmIncrease, useIncreasePaymentPreview } from "../orders/increaseQueries";
-import { usePaymentPreview, type ConfirmPayment, type Order, type PendingIncrease } from "../orders/queries";
+import { usePaymentPreview, type ConfirmPayment, type Order } from "../orders/queries";
+import { toCents } from "./cents";
+import { usePayCharge, type OrderPaymentMethod } from "./orderPayments";
+
+const METHODS: OrderPaymentMethod[] = ["cash", "cheque"];
 
 function messageOf(error: unknown): string {
   return errorMessage(error instanceof ApiError ? error.code : "network");
@@ -23,31 +27,158 @@ function Line({ label, value, color, bold }: { label: string; value: string; col
   );
 }
 
-/** The Cashier's credit check and Payment Confirmation for an Order or Order Increase. */
+/** "13324.00" -> "13324,00": the amount field starts at what is left to pay, typed the French way. */
+function asInput(decimal: string): string {
+  return decimal.replace(".", ",");
+}
+
+/** Encaisser: one Order Payment toward the charge; the payment that leaves nothing to pay confirms it. */
+function PayForm({
+  orderId,
+  increaseId,
+  leftToPay,
+  onConfirmed,
+}: {
+  orderId: string;
+  increaseId: string | null;
+  leftToPay: string;
+  onConfirmed?: () => void;
+}) {
+  const { t } = useTranslation();
+  const pay = usePayCharge(orderId, increaseId);
+  const [method, setMethod] = useState<OrderPaymentMethod>("cash");
+  const [amount, setAmount] = useState(asInput(leftToPay));
+  const [reference, setReference] = useState("");
+  const [bank, setBank] = useState("");
+
+  const amountValue = parseDecimalInput(amount);
+  const cents = amountValue === null ? null : toCents(amountValue);
+  const left = toCents(leftToPay) ?? 0n;
+  const amountOk = cents !== null && cents > 0n && cents <= left;
+  const amountError =
+    !amount.trim() || amountOk
+      ? undefined
+      : cents !== null && cents > left
+        ? t("payment.overLeft", { amount: formatDzd(leftToPay) })
+        : looksLikeGroupedThousands(amount)
+          ? t("cash.ambiguous")
+          : t("cash.invalidNumber");
+  const isCheque = method === "cheque";
+  const valid = amountOk && (!isCheque || (reference.trim() !== "" && bank.trim() !== ""));
+
+  function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (!valid || amountValue === null) return;
+    pay.mutate(
+      {
+        method,
+        amount: amountValue,
+        reference: isCheque ? reference.trim() : null,
+        bank: isCheque ? bank.trim() : null,
+      },
+      {
+        onSuccess: (result) => {
+          setReference("");
+          setBank("");
+          setAmount(asInput(result.payment.left_after));
+          if (result.confirmation) onConfirmed?.();
+        },
+      },
+    );
+  }
+
+  const last = pay.data;
+  const code = pay.error instanceof ApiError ? pay.error.code : pay.isError ? "network" : null;
+  return (
+    <form onSubmit={onSubmit}>
+      <Stack gap="xs">
+        {last && (
+          <Alert color="green" role="status">
+            <Text size="sm">
+              {last.confirmation
+                ? t("payment.paidAndConfirmed", { number: last.payment.number })
+                : t("payment.paid", { number: last.payment.number, left: formatDzd(last.payment.left_after) })}
+            </Text>
+            <Anchor component={Link} to={`/cash/order-receipts/${last.payment.id}`} size="sm">
+              {t("payment.printReceipt")}
+            </Anchor>
+          </Alert>
+        )}
+        {code && (
+          <Alert color="red" role="alert">
+            <Text size="sm">{errorMessage(code)}</Text>
+            {code === "cash_desk_closed" && (
+              <Anchor component={Link} to="/cash/closing" size="sm">
+                {t("cash.goToClosing")}
+              </Anchor>
+            )}
+          </Alert>
+        )}
+        {left > 0n && (
+          <>
+            <SegmentedControl
+              fullWidth
+              aria-label={t("cash.method")}
+              value={method}
+              onChange={(v) => setMethod(v as OrderPaymentMethod)}
+              data={METHODS.map((m) => ({ value: m, label: t(`methods.${m}`) }))}
+            />
+            <TextInput
+              label={t("cash.amount")}
+              description={t("cash.amountHelp")}
+              inputMode="decimal"
+              value={amount}
+              error={amountError}
+              onChange={(e) => setAmount(e.currentTarget.value)}
+            />
+            {isCheque && (
+              <Group grow>
+                <TextInput label={t("cash.reference")} value={reference} onChange={(e) => setReference(e.currentTarget.value)} />
+                <TextInput label={t("cash.bank")} value={bank} onChange={(e) => setBank(e.currentTarget.value)} />
+              </Group>
+            )}
+            <Group justify="flex-end">
+              <Button type="submit" disabled={!valid} loading={pay.isPending}>
+                {t("payment.collect")}
+              </Button>
+            </Group>
+          </>
+        )}
+      </Stack>
+    </form>
+  );
+}
+
+/**
+ * The cash desk for one charge (an Order awaiting payment, or its pending quantity increase): take Order
+ * Payments until nothing is left to pay, which confirms it. The remainder can still be confirmed against the
+ * Customer's balance and Credit Limit (or an Override) until Account Debit and Admin Overrides replace it.
+ */
 export function PaymentPanel({
   order,
   confirm,
-  increase,
+  increaseId,
   onConfirmed,
 }: {
-  order: Order;
+  order: Pick<Order, "id" | "number">;
   confirm?: ConfirmPayment;
-  increase?: PendingIncrease | null;
+  increaseId?: string | null;
   onConfirmed?: () => void;
 }) {
   const { t } = useTranslation();
   const [asking, setAsking] = useState(false);
 
-  const isIncrease = !!increase;
+  const isIncrease = !!increaseId;
   const orderPreview = usePaymentPreview(order.id, !isIncrease);
-  const increasePreview = useIncreasePaymentPreview(increase?.id ?? "", isIncrease);
+  const increasePreview = useIncreasePaymentPreview(increaseId ?? "", isIncrease);
   const preview = isIncrease ? increasePreview : orderPreview;
 
-  const defaultIncreaseConfirm = useConfirmIncrease(increase?.id ?? "");
+  const defaultIncreaseConfirm = useConfirmIncrease(increaseId ?? "");
   const confirmMutation = isIncrease ? defaultIncreaseConfirm : confirm!;
 
   const p = preview.data;
   const allowed = !!p && (p.within_limit || p.override !== null);
+  const hasLeft = !!p && (toCents(p.left_to_pay) ?? 0n) > 0n;
 
   return (
     <>
@@ -72,38 +203,53 @@ export function PaymentPanel({
           {p && (
             <>
               <Line label={t("payment.totalTtc")} value={formatDzd(p.total_ttc)} />
-              <Line label={t("payment.balance")} value={formatDzd(p.balance)} />
-              <Line label={t("payment.creditLimit")} value={formatDzd(p.credit_limit)} />
-              <Line
-                label={t("payment.balanceAfter")}
-                value={formatDzd(p.balance_after)}
-                color={p.within_limit ? undefined : "red"}
-                bold
+              <Line label={t("payment.alreadyPaid")} value={formatDzd(p.paid)} />
+              <Line label={t("payment.leftToPay")} value={formatDzd(p.left_to_pay)} bold />
+              <PayForm
+                key={`${order.id}-${increaseId ?? ""}`}
+                orderId={order.id}
+                increaseId={increaseId ?? null}
+                leftToPay={p.left_to_pay}
+                onConfirmed={onConfirmed}
               />
-              {p.override && (
-                <Text size="sm">
-                  {t("payment.override", { name: p.override.approved_by_name, reason: p.override.reason })}
-                </Text>
+              {hasLeft && (
+                <>
+                  <Divider label={t("payment.orOnAccount")} labelPosition="center" />
+                  <Line label={t("payment.balance")} value={formatDzd(p.balance)} />
+                  <Line label={t("payment.creditLimit")} value={formatDzd(p.credit_limit)} />
+                  <Line
+                    label={t("payment.balanceAfter")}
+                    value={formatDzd(p.balance_after)}
+                    color={p.within_limit ? undefined : "red"}
+                    bold
+                  />
+                  {p.override && (
+                    <Text size="sm">
+                      {t("payment.override", { name: p.override.approved_by_name, reason: p.override.reason })}
+                    </Text>
+                  )}
+                  {!allowed && (
+                    <Alert color="orange" role="alert">
+                      <Text size="sm">{t("payment.overLimit")}</Text>
+                      <Anchor component={Link} to={`/cash/deposits/new?customer=${p.customer_id}`} size="sm">
+                        {t("payment.newDeposit")}
+                      </Anchor>
+                    </Alert>
+                  )}
+                  <Group justify="flex-end">
+                    <Button
+                      variant="default"
+                      disabled={!allowed}
+                      onClick={() => {
+                        setAsking(true);
+                        void preview.refetch();
+                      }}
+                    >
+                      {t("payment.confirm")}
+                    </Button>
+                  </Group>
+                </>
               )}
-              {!allowed && (
-                <Alert color="red" role="alert">
-                  <Text size="sm">{t("payment.overLimit")}</Text>
-                  <Anchor component={Link} to={`/cash/deposits/new?customer=${p.customer_id}`} size="sm">
-                    {t("payment.newDeposit")}
-                  </Anchor>
-                </Alert>
-              )}
-              <Group justify="flex-end">
-                <Button
-                  disabled={!allowed}
-                  onClick={() => {
-                    setAsking(true);
-                    void preview.refetch();
-                  }}
-                >
-                  {t("payment.confirm")}
-                </Button>
-              </Group>
             </>
           )}
         </Stack>

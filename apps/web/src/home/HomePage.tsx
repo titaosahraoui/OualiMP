@@ -31,11 +31,11 @@ function countOf(list: UseQueryResult<unknown[]>): number | string | null {
 function SalesTasks({ manager }: { manager: boolean }) {
   const { t } = useTranslation();
   // Sales only: Internal Orders wait for a Manager, not the cash desk (and get their own card).
-  const awaiting = useOrders({ status: "awaiting_confirmation", kind: "sale", limit: ORDERS_MAX });
+  const awaiting = useOrders({ status: "awaiting_payment", kind: "sale", limit: ORDERS_MAX });
   const delivering = useOrders({ status: "in_progress", limit: ORDERS_MAX });
   return (
     <>
-      <TaskCard label={t("home.awaitingCashier")} count={countOf(awaiting)} to="/orders?status=awaiting_confirmation" />
+      <TaskCard label={t("home.awaitingCashier")} count={countOf(awaiting)} to="/orders?status=awaiting_payment" />
       <TaskCard label={t("home.delivering")} count={countOf(delivering)} to="/orders?status=in_progress" />
       {manager && <InternalToApprove />}
     </>
@@ -45,20 +45,20 @@ function SalesTasks({ manager }: { manager: boolean }) {
 /** Internal Orders only a Manager approves; left waiting, they hold up a site. */
 function InternalToApprove() {
   const { t } = useTranslation();
-  const internal = useOrders({ status: "awaiting_confirmation", kind: "internal", limit: ORDERS_MAX });
+  const internal = useOrders({ status: "awaiting_payment", kind: "internal", limit: ORDERS_MAX });
   return (
-    <TaskCard label={t("home.internalToApprove")} count={countOf(internal)} to="/orders?status=awaiting_confirmation" tone="attention" />
+    <TaskCard label={t("home.internalToApprove")} count={countOf(internal)} to="/orders?status=awaiting_payment" tone="attention" />
   );
 }
 
 function CashierTasks() {
   const { t } = useTranslation();
-  const orders = useOrders({ status: "awaiting_confirmation", kind: "sale", limit: ORDERS_MAX });
+  const orders = useOrders({ status: "awaiting_payment", kind: "sale", limit: ORDERS_MAX });
   const increases = useOrderIncreases({ status: "pending", limit: ORDERS_MAX });
   return (
     <>
-      <TaskCard label={t("home.ordersToConfirm")} count={countOf(orders)} to="/cash/orders" tone="attention" />
-      <TaskCard label={t("home.increasesToConfirm")} count={countOf(increases)} to="/cash/orders" tone="attention" />
+      <TaskCard label={t("home.ordersToConfirm")} count={countOf(orders)} to="/cash" tone="attention" />
+      <TaskCard label={t("home.increasesToConfirm")} count={countOf(increases)} to="/cash" tone="attention" />
     </>
   );
 }

@@ -220,6 +220,6 @@ def test_unused_override_voided_on_cancel_and_close(agent_client, manager_client
     assert ev.action == "override.voided"
     assert ev.data["number"] == o1["number"]
 
-    # Preview after cancel -> 409 order_not_awaiting_confirmation
+    # Preview after cancel -> 409 order_not_awaiting_payment
     assert cashier_client.get(f"/api/orders/{o1['id']}/payment").status_code == 409
 

@@ -10,7 +10,7 @@ const ORDER = {
   id: "o1",
   number: "CMD-P1-2026-000001",
   kind: "sale",
-  status: "awaiting_confirmation",
+  status: "awaiting_payment",
   plant: P1,
   customer_id: "c1",
   customer_name: "Sarl Batir",
@@ -31,7 +31,7 @@ it("lists orders with customer or recipient, total and status", async () => {
   expect(screen.getByText("Sarl Batir")).toBeInTheDocument();
   expect(screen.getByText("Sarl Ouali")).toBeInTheDocument();
   expect(screen.getByText(money("142612.58"))).toBeInTheDocument();
-  expect(within(screen.getByRole("table")).getAllByText("En attente de confirmation")).toHaveLength(2);
+  expect(within(screen.getByRole("table")).getAllByText("En attente de paiement")).toHaveLength(2);
 });
 
 it("search by number and status filter are sent to the API", async () => {
@@ -138,7 +138,7 @@ describe("on a phone", () => {
     expect(screen.queryByRole("table")).toBeNull();
     expect(within(cards[0]).getByRole("link", { name: "CMD-P1-2026-000001" })).toHaveAttribute("href", "/orders/o1");
     expect(within(cards[0]).getByText("10,50 m³", { exact: false })).toBeInTheDocument();
-    expect(within(cards[0]).getByText("En attente de confirmation")).toBeInTheDocument();
+    expect(within(cards[0]).getByText("En attente de paiement")).toBeInTheDocument();
     expect(within(cards[0]).getByText(/Sarl Batir/)).toBeInTheDocument();
     expect(within(cards[1]).getByText(/Sarl Ouali/)).toBeInTheDocument();
   });

@@ -12,23 +12,32 @@ open the charge first: never lock an Order after an account."""
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
 from decimal import Decimal
 
 from sqlalchemy.orm import Session
 
-from oualimp.modules.concrete.changes import apply_increase, get_increase, lock_increase, pending_increase
+from oualimp.modules.concrete.changes import (
+    apply_increase,
+    get_increase,
+    list_increases,
+    lock_increase,
+    pending_increase,
+)
 from oualimp.modules.concrete.errors import ConcreteError
 from oualimp.modules.concrete.models import IncreaseStatus, Order, OrderIncrease, OrderKind, OrderStatus
-from oualimp.modules.concrete.orders import get_order, lock_order, mark_confirmed
+from oualimp.modules.concrete.orders import get_order, list_orders, lock_order, mark_confirmed
 from oualimp.modules.identity import CurrentUser
 
 
 @dataclass(frozen=True)
 class Charge:
-    """`amount` (TTC) to charge the Customer of the sale `order`."""
+    """`amount` (TTC) to charge the Customer of the sale `order`: the Order itself, or its quantity
+    increase `increase_id`."""
 
     order: Order
     amount: Decimal
+    increase_id: uuid.UUID | None
 
 
 @dataclass(frozen=True)
@@ -40,8 +49,8 @@ class PendingCharge(Charge):
 
 def _check_order_payable(order: Order) -> None:
     """Only a sale still awaiting confirmation (internal or confirmed -> 409)."""
-    if order.kind is not OrderKind.SALE or order.status is not OrderStatus.AWAITING_CONFIRMATION:
-        raise ConcreteError("order_not_awaiting_confirmation")
+    if order.kind is not OrderKind.SALE or order.status is not OrderStatus.AWAITING_PAYMENT:
+        raise ConcreteError("order_not_awaiting_payment")
 
 
 def _check_sale(order: Order) -> None:
@@ -71,12 +80,12 @@ def peek_charge(
     if order_id is not None:
         order = get_order(db, order_id, actor)  # 404 order_not_found / 403 plant_forbidden
         _check_order_payable(order)
-        return Charge(order=order, amount=order.total_ttc)
+        return Charge(order=order, amount=order.total_ttc, increase_id=None)
     inc = get_increase(db, increase_id, actor)  # 404 increase_not_found / 403 plant_forbidden
     order = get_order(db, inc.order_id, actor)
     _check_sale(order)
     _check_increase_pending(inc)
-    return Charge(order=order, amount=_increase_amount(inc))
+    return Charge(order=order, amount=_increase_amount(inc), increase_id=inc.id)
 
 
 def open_charge(
@@ -87,26 +96,55 @@ def open_charge(
     if order_id is not None:
         order = lock_order(db, order_id, actor)
         _check_order_payable(order)
-        return PendingCharge(order=order, amount=order.total_ttc, apply=lambda: mark_confirmed(db, order, actor))
+        return PendingCharge(
+            order=order, amount=order.total_ttc, increase_id=None, apply=lambda: mark_confirmed(db, order, actor)
+        )
     inc = get_increase(db, increase_id, actor)
     order = lock_order(db, inc.order_id, actor)  # the Order first, then the increase
     _check_sale(order)
     inc = lock_increase(db, increase_id, actor)
     _check_increase_pending(inc)
     return PendingCharge(
-        order=order, amount=_increase_amount(inc), apply=lambda: apply_increase(db, order, inc, actor)
+        order=order,
+        amount=_increase_amount(inc),
+        increase_id=inc.id,
+        apply=lambda: apply_increase(db, order, inc, actor),
     )
 
 
 def current_charge(db: Session, order_id: uuid.UUID, actor: CurrentUser) -> Charge:
     """Lock the sale Order and return what is payable on it now: the Order itself while awaiting
     confirmation, else its pending increase. `not_sale` for an Internal Order,
-    `order_not_awaiting_confirmation` when nothing is payable."""
+    `order_not_awaiting_payment` when nothing is payable."""
     order = lock_order(db, order_id, actor)
     _check_sale(order)
     inc = pending_increase(db, order.id)
     if inc is not None:
-        return Charge(order=order, amount=_increase_amount(inc))
-    if order.status is OrderStatus.AWAITING_CONFIRMATION:
-        return Charge(order=order, amount=order.total_ttc)
-    raise ConcreteError("order_not_awaiting_confirmation")
+        return Charge(order=order, amount=_increase_amount(inc), increase_id=inc.id)
+    if order.status is OrderStatus.AWAITING_PAYMENT:
+        return Charge(order=order, amount=order.total_ttc, increase_id=None)
+    raise ConcreteError("order_not_awaiting_payment")
+
+
+@dataclass(frozen=True)
+class PayableCharge(Charge):
+    """A `Charge` waiting at the cash desk since `since` (Order taken, or increase requested)."""
+
+    since: datetime
+
+
+def list_payable(db: Session, actor: CurrentUser, *, limit: int = 200) -> list[PayableCharge]:
+    """The cash desk queue, oldest first: sales awaiting payment and pending quantity increases of the
+    actor's Plants. Read-only and lock-free."""
+    orders = list_orders(
+        db, actor, status=OrderStatus.AWAITING_PAYMENT, kind=OrderKind.SALE, oldest_first=True, limit=limit
+    )
+    incs = list_increases(db, actor, status=IncreaseStatus.PENDING, kind=OrderKind.SALE, limit=limit)
+    items = [PayableCharge(order=o, amount=o.total_ttc, increase_id=None, since=o.created_at) for o in orders]
+    items += [
+        PayableCharge(order=i.order, amount=_increase_amount(i), increase_id=i.id, since=i.requested_at)
+        for i in incs
+        if i.order.kind is OrderKind.SALE
+    ]
+    items.sort(key=lambda c: c.since)
+    return items[:limit]

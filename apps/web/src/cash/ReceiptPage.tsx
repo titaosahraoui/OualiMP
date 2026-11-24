@@ -23,13 +23,23 @@ function Line({ label, value }: { label: string; value: string | null }) {
   );
 }
 
-export function ReceiptPage() {
+type OrderLines = { order_number: string; is_increase: boolean; charge_ttc: string; left_after: string };
+
+/** The Receipt of an Account Top-up (Deposit) or of an Order Payment: one numbering series for both. */
+export function ReceiptPage({ kind = "deposit" }: { kind?: "deposit" | "order" }) {
   const { t } = useTranslation();
   const { id = "" } = useParams();
   const receipt = useQuery({
-    queryKey: ["receipt", id],
+    queryKey: ["receipt", kind, id],
     retry: false,
     queryFn: async () => {
+      if (kind === "order") {
+        const { data, error } = await api.GET("/api/order-payments/{payment_id}/receipt", {
+          params: { path: { payment_id: id } },
+        });
+        if (!data) throw new ApiError(errorCode(error));
+        return data;
+      }
       const { data, error } = await api.GET("/api/deposits/{deposit_id}/receipt", {
         params: { path: { deposit_id: id } },
       });
@@ -38,6 +48,7 @@ export function ReceiptPage() {
     },
   });
   const r = receipt.data;
+  const order = r && "order_number" in r ? (r as unknown as OrderLines) : null;
 
   return (
     <Stack>
@@ -48,7 +59,7 @@ export function ReceiptPage() {
       )}
       {r && (
         <>
-          <BackLink to="/cash/deposits" label={t("nav.deposits")} />
+          <BackLink to="/cash" label={t("cashDesk.back")} />
           <Group className="no-print">
             <Button onClick={() => window.print()}>{t("receipt.print")}</Button>
           </Group>
@@ -59,17 +70,27 @@ export function ReceiptPage() {
                 {r.company_name}
               </Text>
               <Title order={3} ta="center">
-                {t("receipt.title")}
+                {order ? t("receipt.orderTitle") : t("receipt.title")}
               </Title>
               <Line label={t("receipt.number")} value={r.number} />
               <Line label={t("receipt.date")} value={formatDateTime(r.at)} />
               <Line label={t("receipt.customer")} value={r.customer.display_name} />
               <Line label={t("receipt.phone")} value={r.customer.phone} />
               <Line label={t("receipt.nif")} value={r.customer.nif} />
+              {order && (
+                <>
+                  <Line
+                    label={order.is_increase ? t("receipt.increaseOf") : t("receipt.order")}
+                    value={order.order_number}
+                  />
+                  <Line label={t("receipt.chargeTtc")} value={formatDzd(order.charge_ttc)} />
+                </>
+              )}
               <Line label={t("receipt.method")} value={t(`methods.${r.method}`)} />
               <Line label={t("receipt.reference")} value={r.reference} />
               <Line label={t("receipt.bank")} value={r.bank} />
               <Line label={t("receipt.amount")} value={formatDzd(r.amount)} />
+              {order && <Line label={t("receipt.leftAfter")} value={formatDzd(order.left_after)} />}
               <Line label={t("receipt.cashier")} value={r.cashier_name} />
               <SimpleGrid cols={2} mt="md">
                 <div className="receipt-sign">{t("receipt.cashierSign")}</div>

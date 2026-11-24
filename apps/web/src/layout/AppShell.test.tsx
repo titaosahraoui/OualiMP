@@ -70,7 +70,7 @@ it("after a session expires, the next login does not show the previous session's
   mockMe(MANAGER);
   server.use(http.get("*/api/orders", () => HttpResponse.json([{ id: "o1" }, { id: "o2" }])));
   const { user } = renderApp("/");
-  const awaiting = async () => (await within(await screen.findByRole("main")).findByText("Commandes à confirmer par la caisse")).closest("a")!;
+  const awaiting = async () => (await within(await screen.findByRole("main")).findByText("Commandes en attente de paiement")).closest("a")!;
   await waitFor(async () => expect(within(await awaiting()).getByText("2")).toBeInTheDocument());
 
   const expired = () => HttpResponse.json({ detail: "session_expired" }, { status: 401 });
@@ -113,7 +113,7 @@ it("a cashier sees the cash desk menu, not the admin menu", async () => {
   mockMe(CASHIER);
   renderApp("/");
   expect(await screen.findByRole("link", { name: "Caisse" })).toBeInTheDocument();
-  for (const label of ["Commandes à confirmer", "Versements du jour", "Clients", "Clôture de caisse"]) {
+  for (const label of ["Clients", "Clôture de caisse", "Clôtures"]) {
     expect(screen.getByRole("link", { name: label })).toBeInTheDocument();
   }
   expect(screen.queryByRole("link", { name: "Utilisateurs" })).toBeNull();

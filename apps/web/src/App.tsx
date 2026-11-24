@@ -19,7 +19,7 @@ import { PlantsPage } from "./admin/PlantsPage";
 import { UsersPage } from "./admin/UsersPage";
 import { ClosingPage } from "./cash/ClosingPage";
 import { ClosingsPage } from "./cash/ClosingsPage";
-import { ConfirmationsPage } from "./cash/ConfirmationsPage";
+import { CashDeskPage } from "./cash/CashDeskPage";
 import { DepositPage } from "./cash/DepositPage";
 import { DepositsPage } from "./cash/DepositsPage";
 import { ReceiptPage } from "./cash/ReceiptPage";
@@ -118,10 +118,12 @@ export function App() {
                       </RequireAuth>
                     }
                   >
+                    <Route index element={<CashDeskPage />} />
+                    <Route path="orders" element={<Navigate to="/cash" replace />} />
                     <Route path="deposits" element={<DepositsPage />} />
                     <Route path="receipts/:id" element={<ReceiptPage />} />
+                    <Route path="order-receipts/:id" element={<ReceiptPage kind="order" />} />
                     <Route path="closings" element={<ClosingsPage />} />
-                    <Route path="orders" element={<ConfirmationsPage />} />
                     <Route
                       element={
                         <RequireAuth roles={["cashier", "admin"]}>

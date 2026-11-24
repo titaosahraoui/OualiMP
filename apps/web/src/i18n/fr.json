@@ -27,8 +27,6 @@
     "orders": "Commandes",
     "newOrder": "Nouvelle commande",
     "cashDesk": "Caisse",
-    "confirmations": "Commandes à confirmer",
-    "depositsToday": "Versements du jour",
     "deposits": "Versements",
     "cashClosing": "Clôture de caisse",
     "closings": "Clôtures",
@@ -121,7 +119,7 @@
     "no_price_list": "Aucun tarif en vigueur pour ce site",
     "not_internal": "Cette commande n'est pas une commande interne",
     "not_sale": "Cette commande n'est pas une vente",
-    "order_not_awaiting_confirmation": "Cette commande n'est plus en attente de confirmation",
+    "order_not_awaiting_payment": "Cette commande n'est plus en attente de paiement",
     "order_not_cancellable": "Cette commande ne peut plus être annulée",
     "order_not_found": "Commande introuvable",
     "override_exists": "Une dérogation non utilisée existe déjà pour cette commande",
@@ -314,7 +312,7 @@
     "depositCount_other": "{{count}} versements",
     "attention": "À surveiller",
     "nothingToReport": "Rien à signaler",
-    "awaiting": "Commandes à confirmer : {{count}}",
+    "awaiting": "Commandes en attente de paiement : {{count}}",
     "pendingIncreases": "Augmentations en attente : {{count}}",
     "unexited": "Bons non sortis : {{count}}",
     "overLimit": "Clients au-delà de leur limite",
@@ -345,7 +343,7 @@
     "bank_deposit": "Versement bancaire"
   },
   "orderStatus": {
-    "awaiting_confirmation": "En attente de confirmation",
+    "awaiting_payment": "En attente de paiement",
     "open": "Ouverte",
     "in_progress": "En cours",
     "completed": "Terminée",
@@ -514,12 +512,7 @@
     "manager": "Responsable"
   },
   "payment": {
-    "title": "Confirmation du paiement",
-    "confirmationsTitle": "Commandes à confirmer",
-    "increasesTitle": "Augmentations à confirmer",
-    "empty": "Aucune commande à confirmer",
-    "emptyIncreases": "Aucune augmentation à confirmer",
-    "increasesTruncated": "Seules les {{count}} premières augmentations sont affichées.",
+    "title": "Paiement de la commande",
     "increaseTitle": "Paiement de l'augmentation",
     "confirmIncreaseTitle": "Confirmer le paiement de l'augmentation de {{number}}",
     "totalTtc": "Total TTC",
@@ -529,12 +522,20 @@
     "override": "Dérogation accordée par {{name}} : {{reason}}",
     "overLimit": "Limite de crédit dépassée : un versement ou une dérogation du manager est nécessaire",
     "newDeposit": "Nouveau versement",
-    "confirm": "Confirmer le paiement",
+    "confirm": "Confirmer sur le solde / crédit",
     "confirmTitle": "Confirmer le paiement de {{number}}",
     "confirmQuestion": "Débiter {{amount}} du compte de {{customer}} ?",
     "confirmed": "Paiement confirmé",
-    "waitingAmount": "Montant en attente",
-    "waitingCount": "Commandes en attente"
+    "alreadyPaid": "Déjà payé",
+    "leftToPay": "Reste à payer",
+    "collect": "Encaisser",
+    "overLeft": "Le montant dépasse le reste à payer ({{amount}})",
+    "paid": "Paiement {{number}} enregistré. Reste à payer : {{left}}",
+    "paidAndConfirmed": "Paiement {{number}} enregistré : la commande est payée et confirmée",
+    "printReceipt": "Imprimer le reçu",
+    "orOnAccount": "ou confirmer sur le compte client",
+    "paymentsTitle": "Paiements reçus",
+    "increaseBadge": "Augmentation"
   },
   "common": {
     "save": "Enregistrer",
@@ -648,7 +649,8 @@
       "vehicle.deactivated": "Véhicule désactivé",
       "vehicle.out_of_service": "Véhicule mis hors service",
       "withdrawal.cancelled": "Bon annulé",
-      "withdrawal.paper_entered": "Bon papier saisi"
+      "withdrawal.paper_entered": "Bon papier saisi",
+      "order_payment.recorded": "Paiement de commande encaissé"
     },
     "field": {
       "name": "Nom",
@@ -755,7 +757,12 @@
     "cashierSign": "Le caissier",
     "customerSign": "Le client",
     "cancelled": "ANNULÉ",
-    "print": "Imprimer"
+    "print": "Imprimer",
+    "orderTitle": "REÇU DE PAIEMENT",
+    "order": "Commande",
+    "increaseOf": "Augmentation de la commande",
+    "chargeTtc": "Montant TTC",
+    "leftAfter": "Reste à payer"
   },
   "closing": {
     "title": "Clôture de caisse",
@@ -944,11 +951,27 @@
     "moreActions": "Autres actions pour {{label}}"
   },
   "home": {
-    "awaitingCashier": "Commandes à confirmer par la caisse",
+    "awaitingCashier": "Commandes en attente de paiement",
     "delivering": "Commandes en cours de livraison",
     "internalToApprove": "Commandes internes à approuver",
-    "ordersToConfirm": "Commandes à confirmer",
-    "increasesToConfirm": "Augmentations à confirmer",
+    "ordersToConfirm": "Commandes à encaisser",
+    "increasesToConfirm": "Augmentations à encaisser",
     "recordDeposit": "Encaisser un versement"
+  },
+  "cashDesk": {
+    "title": "Caisse",
+    "topUpButton": "Alimenter un compte",
+    "search": "Client ou n° de commande",
+    "queueTitle": "En attente de paiement",
+    "queueEmpty": "Rien en attente de paiement",
+    "waitingCount": "En attente",
+    "waitingAmount": "Reste à encaisser",
+    "openOrder": "Ouvrir la commande",
+    "todayTitle": "Encaissements du jour",
+    "todayEmpty": "Aucun encaissement aujourd'hui",
+    "what": "Objet",
+    "topUp": "Alimentation de compte",
+    "orderPayment": "Paiement {{number}}",
+    "back": "Retour à la caisse"
   }
 }

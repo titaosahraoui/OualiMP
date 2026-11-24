@@ -29,7 +29,7 @@ function Figure({ label, value, detail }: { label: string; value: string; detail
 function Attention({ d }: { d: Dashboard }) {
   const { t } = useTranslation();
   const quiet =
-    d.awaiting_confirmation === 0 &&
+    d.awaiting_payment === 0 &&
     d.pending_increases === 0 &&
     d.unexited_withdrawals === 0 &&
     d.over_limit.length === 0 &&
@@ -44,7 +44,7 @@ function Attention({ d }: { d: Dashboard }) {
         ) : (
           <>
             <Group gap="lg">
-              <Text size="sm">{t("dashboard.awaiting", { count: d.awaiting_confirmation })}</Text>
+              <Text size="sm">{t("dashboard.awaiting", { count: d.awaiting_payment })}</Text>
               <Text size="sm">{t("dashboard.pendingIncreases", { count: d.pending_increases })}</Text>
               <Text size="sm">{t("dashboard.unexited", { count: d.unexited_withdrawals })}</Text>
             </Group>

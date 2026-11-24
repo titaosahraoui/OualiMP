@@ -58,6 +58,47 @@ class Deposit(UUIDPk, Base):
     customer: Mapped[Customer] = relationship(lazy="joined")
 
 
+class OrderPaymentMethod(StrEnum):
+    CASH = "cash"
+    CHEQUE = "cheque"
+
+
+class OrderPayment(UUIDPk, Base):
+    """Money received for one Order awaiting payment, or one pending quantity increase (`increase_id`).
+    Shares the Receipt series with Deposits (`number`). The payment that leaves nothing to pay confirms
+    the Order. No foreign key to concrete's tables (see Override)."""
+
+    __tablename__ = "order_payment"
+    __table_args__ = (
+        CheckConstraint("amount > 0", name="order_payment_amount_positive"),
+        Index("ix_order_payment_order", "order_id", "increase_id"),
+        Index("ix_order_payment_cashier_at", "cashier_id", "at"),
+    )
+
+    number: Mapped[str] = mapped_column(String(20), unique=True)
+    order_id: Mapped[uuid.UUID]
+    increase_id: Mapped[uuid.UUID | None]
+    order_number: Mapped[str] = mapped_column(String(32))
+    customer_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("customer.id"))
+    method: Mapped[OrderPaymentMethod] = mapped_column(
+        Enum(OrderPaymentMethod, name="order_payment_method", values_callable=lambda e: [m.value for m in e])
+    )
+    amount: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    # Snapshots for the Receipt: what was payable and what was left after this payment.
+    charge_ttc: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    left_after: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    reference: Mapped[str | None] = mapped_column(String(40))
+    bank: Mapped[str | None] = mapped_column(String(80))
+    cashier_id: Mapped[uuid.UUID]
+    cashier_name: Mapped[str] = mapped_column(String(120))
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cancelled_by: Mapped[uuid.UUID | None]
+    cancel_reason: Mapped[str | None] = mapped_column(String(500))
+
+    customer: Mapped[Customer] = relationship(lazy="joined")
+
+
 class CashClosing(UUIDPk, Base):
     """A Cashier's end-of-day count; final for that Cashier and Algiers day."""
 

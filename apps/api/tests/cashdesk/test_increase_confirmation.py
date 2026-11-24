@@ -98,7 +98,7 @@ def test_unneeded_override_is_consumed_by_increase(agent_client, cashier_client,
     assert events(db, "override.used")[0].data == {"number": o["number"], "debt_after": "11662.00", "needed": False}
     # Consumed: nothing is payable any more, so no new Override can be granted.
     r2 = manager_client.post(f"/api/orders/{o['id']}/override", json={"reason": "Encore"})
-    assert (r2.status_code, r2.json()) == (409, {"detail": "order_not_awaiting_confirmation"})
+    assert (r2.status_code, r2.json()) == (409, {"detail": "order_not_awaiting_payment"})
 
 
 def test_override_for_increase_records_its_amount(agent_client, cashier_client, manager_client, db, customer, freezer):

@@ -61,7 +61,7 @@ def test_one_cent_over_limit_is_refused_and_posts_nothing(cashier_client, agent_
     assert (r.status_code, r.json()) == (409, {"detail": "credit_limit_exceeded"})
     acc = account(cashier_client, customer)
     assert (acc["balance"], [e["kind"] for e in acc["entries"]]) == ("20000.00", ["deposit"])
-    assert cashier_client.get(f"/api/orders/{o['id']}").json()["status"] == "awaiting_confirmation"
+    assert cashier_client.get(f"/api/orders/{o['id']}").json()["status"] == "awaiting_payment"
 
 
 def test_override_lets_it_pass_once(manager_client, cashier_client, agent_client, db, customer):
@@ -99,7 +99,7 @@ def test_override_lets_it_pass_once(manager_client, cashier_client, agent_client
     assert used[0].data == {"number": o["number"], "debt_after": "3324.00", "needed": True}
     # Consumed: the Order is confirmed, so no further Override or confirmation is possible.
     r3 = manager_client.post(f"/api/orders/{o['id']}/override", json={"reason": "Encore"})
-    assert (r3.status_code, r3.json()) == (409, {"detail": "order_not_awaiting_confirmation"})
+    assert (r3.status_code, r3.json()) == (409, {"detail": "order_not_awaiting_payment"})
 
 
 def test_unneeded_override_is_consumed_too(manager_client, cashier_client, agent_client, db, customer):
@@ -131,6 +131,8 @@ def test_preview(cashier_client, manager_client, agent_client, db, customer):
         "customer_id": str(customer.id),
         "customer_name": "Ali Benali",
         "total_ttc": TOTAL,
+        "paid": "0.00",
+        "left_to_pay": TOTAL,
         "balance": "20000.00",
         "credit_limit": "3323.99",
         "balance_after": "-3324.00",
@@ -148,7 +150,7 @@ def test_double_confirmation_refused(cashier_client, agent_client, db, customer)
     funded(cashier_client, db, customer, "5000.00")
     assert cashier_client.post(f"/api/orders/{o['id']}/confirm-payment").status_code == 200
     r = cashier_client.post(f"/api/orders/{o['id']}/confirm-payment")
-    assert (r.status_code, r.json()) == (409, {"detail": "order_not_awaiting_confirmation"})
+    assert (r.status_code, r.json()) == (409, {"detail": "order_not_awaiting_payment"})
     kinds = [e["kind"] for e in account(cashier_client, customer)["entries"]]
     assert kinds.count("order_charge") == 1
 
@@ -157,7 +159,7 @@ def test_cancelled_order_cannot_be_paid(cashier_client, agent_client, db, custom
     o = make_order(agent_client, db, customer)
     assert agent_client.post(f"/api/orders/{o['id']}/cancel", json={"reason": "Annulée"}).status_code == 200
     r = cashier_client.post(f"/api/orders/{o['id']}/confirm-payment")
-    assert (r.status_code, r.json()) == (409, {"detail": "order_not_awaiting_confirmation"})
+    assert (r.status_code, r.json()) == (409, {"detail": "order_not_awaiting_payment"})
 
 
 def test_internal_order_cannot_be_paid(cashier_client, manager_client, agent_client, db):
@@ -165,7 +167,7 @@ def test_internal_order_cannot_be_paid(cashier_client, manager_client, agent_cli
     body = order_body(plant, b25, None, kind="internal", internal_recipient="Sarl Ouali")
     o = agent_client.post("/api/orders", json=body).json()
     r = cashier_client.post(f"/api/orders/{o['id']}/confirm-payment")
-    assert (r.status_code, r.json()) == (409, {"detail": "order_not_awaiting_confirmation"})
+    assert (r.status_code, r.json()) == (409, {"detail": "order_not_awaiting_payment"})
     r = manager_client.post(f"/api/orders/{o['id']}/override", json={"reason": "Interne"})
     assert (r.status_code, r.json()) == (422, {"detail": "not_sale"})
 
@@ -274,7 +276,7 @@ def test_concurrent_confirmations_respect_limit(engine):
                 collected=True,
                 quantity_m3=Decimal("2.00"),
                 total_ttc=Decimal(TOTAL),
-                status=OrderStatus.AWAITING_CONFIRMATION,
+                status=OrderStatus.AWAITING_PAYMENT,
                 created_by=uuid.uuid4(),
                 created_by_name="Seed",
             )
@@ -330,7 +332,7 @@ def test_concurrent_confirmations_respect_limit(engine):
             charges = s.execute(
                 text("select count(*), sum(amount) from account_entry where customer_id = :id"), {"id": customer.id}
             ).one()
-        assert statuses == {orders[0].number: OrderStatus.OPEN, orders[1].number: OrderStatus.AWAITING_CONFIRMATION}
+        assert statuses == {orders[0].number: OrderStatus.OPEN, orders[1].number: OrderStatus.AWAITING_PAYMENT}
         assert tuple(charges) == (1, Decimal("-23324.00"))
     finally:
         cleanup(engine, **ids)

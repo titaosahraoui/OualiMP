@@ -29,24 +29,24 @@ async function card(label: string) {
 
 it("a cashier sees their queues with counts and a deposit shortcut", async () => {
   mockMe(CASHIER);
-  ordersApi({ awaiting_confirmation: [order(1), order(2), order(3)] });
+  ordersApi({ awaiting_payment: [order(1), order(2), order(3)] });
   server.use(http.get("*/api/order-increases", () => HttpResponse.json([{ id: "inc1" }])));
   renderApp("/");
-  const orders = await card("Commandes à confirmer");
+  const orders = await card("Commandes à encaisser");
   await waitFor(() => expect(within(orders).getByText("3")).toBeInTheDocument());
-  expect(orders).toHaveAttribute("href", "/cash/orders");
-  const increases = await card("Augmentations à confirmer");
+  expect(orders).toHaveAttribute("href", "/cash");
+  const increases = await card("Augmentations à encaisser");
   await waitFor(() => expect(within(increases).getByText("1")).toBeInTheDocument());
-  expect(increases).toHaveAttribute("href", "/cash/orders");
+  expect(increases).toHaveAttribute("href", "/cash");
   expect(within(screen.getByRole("main")).getByRole("link", { name: "Encaisser un versement" })).toHaveAttribute("href", "/cash/deposits/new");
 });
 
 it("an agent's cards link to the filtered order lists", async () => {
   mockMe(AGENT);
-  ordersApi({ awaiting_confirmation: [order(1)], in_progress: [order(2), order(3)] });
+  ordersApi({ awaiting_payment: [order(1)], in_progress: [order(2), order(3)] });
   renderApp("/");
-  const awaiting = await card("Commandes à confirmer par la caisse");
-  expect(awaiting).toHaveAttribute("href", "/orders?status=awaiting_confirmation");
+  const awaiting = await card("Commandes en attente de paiement");
+  expect(awaiting).toHaveAttribute("href", "/orders?status=awaiting_payment");
   await waitFor(() => expect(within(awaiting).getByText("1")).toBeInTheDocument());
   const delivering = await card("Commandes en cours de livraison");
   expect(delivering).toHaveAttribute("href", "/orders?status=in_progress");
@@ -56,22 +56,22 @@ it("an agent's cards link to the filtered order lists", async () => {
 
 it("a manager also sees the Internal Orders awaiting approval", async () => {
   mockMe(MANAGER);
-  const seen = ordersApi({ awaiting_confirmation: [order(1), order(2)] }, [order(7)]);
+  const seen = ordersApi({ awaiting_payment: [order(1), order(2)] }, [order(7)]);
   renderApp("/");
   const internal = await card("Commandes internes à approuver");
   await waitFor(() => expect(within(internal).getByText("1")).toBeInTheDocument());
   // The cashier's queue holds sales only: the internal Order is not counted twice.
-  const cashierQueue = await card("Commandes à confirmer par la caisse");
+  const cashierQueue = await card("Commandes en attente de paiement");
   await waitFor(() => expect(within(cashierQueue).getByText("2")).toBeInTheDocument());
-  expect(seen.some((p) => p.get("kind") === "internal" && p.get("status") === "awaiting_confirmation")).toBe(true);
-  expect(screen.getByText("Commandes à confirmer par la caisse")).toBeInTheDocument();
+  expect(seen.some((p) => p.get("kind") === "internal" && p.get("status") === "awaiting_payment")).toBe(true);
+  expect(screen.getByText("Commandes en attente de paiement")).toBeInTheDocument();
 });
 
 it("a failed count shows a dash, never zero", async () => {
   mockMe(AGENT);
   server.use(http.get("*/api/orders", () => new HttpResponse(null, { status: 500 })));
   renderApp("/");
-  const awaiting = await card("Commandes à confirmer par la caisse");
+  const awaiting = await card("Commandes en attente de paiement");
   await waitFor(() => expect(within(awaiting).getByText("—")).toBeInTheDocument());
   expect(within(awaiting).queryByText("0")).toBeNull();
 });

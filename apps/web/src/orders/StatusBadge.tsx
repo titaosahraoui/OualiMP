@@ -14,7 +14,7 @@ export function displayStatus(order: { status: OrderStatus; cancel_reason?: stri
 }
 
 const COLORS: Record<DisplayStatus, string> = {
-  awaiting_confirmation: "orange",
+  awaiting_payment: "orange",
   open: "blue",
   in_progress: "cyan",
   completed: "green",

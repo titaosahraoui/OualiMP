@@ -280,6 +280,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cash-queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cash Queue */
+        get: operations["cash_queue_api_cash_queue_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/customers": {
         parameters: {
             query?: never;
@@ -777,6 +794,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/order-increases/{id}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pay Increase */
+        post: operations["pay_increase_api_order_increases__id__payments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/order-payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Payments Of Day */
+        get: operations["list_payments_of_day_api_order_payments_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/order-payments/{payment_id}/receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Order Payment Receipt */
+        get: operations["order_payment_receipt_api_order_payments__payment_id__receipt_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/orders": {
         parameters: {
             query?: never;
@@ -993,6 +1061,24 @@ export interface paths {
         get: operations["payment_preview_api_orders__order_id__payment_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orders/{order_id}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Order Payments */
+        get: operations["list_order_payments_api_orders__order_id__payments_get"];
+        put?: never;
+        /** Pay Order */
+        post: operations["pay_order_api_orders__order_id__payments_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1525,8 +1611,8 @@ export interface components {
          *     debt, over_limit and the three pending counts are as of now.
          */
         DashboardOut: {
-            /** Awaiting Confirmation */
-            awaiting_confirmation: number;
+            /** Awaiting Payment */
+            awaiting_payment: number;
             /** Cash Collected */
             cash_collected: string;
             /** Closing Differences */
@@ -1815,7 +1901,7 @@ export interface components {
          * EntryKind
          * @enum {string}
          */
-        EntryKind: "opening_balance" | "deposit" | "order_charge" | "order_credit" | "adjustment" | "reversal";
+        EntryKind: "opening_balance" | "deposit" | "order_charge" | "order_credit" | "order_payment" | "adjustment" | "reversal";
         /** EntryOut */
         EntryOut: {
             /** Actor Name */
@@ -2176,6 +2262,104 @@ export interface components {
             /** Withdrawn M3 */
             withdrawn_m3: string;
         };
+        /** OrderPaymentIn */
+        OrderPaymentIn: {
+            /** Amount */
+            amount: number | string;
+            /** Bank */
+            bank?: string | null;
+            method: components["schemas"]["OrderPaymentMethod"];
+            /** Reference */
+            reference?: string | null;
+        };
+        /**
+         * OrderPaymentMethod
+         * @enum {string}
+         */
+        OrderPaymentMethod: "cash" | "cheque";
+        /** OrderPaymentOut */
+        OrderPaymentOut: {
+            /** Amount */
+            amount: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Bank */
+            bank: string | null;
+            /** Cancelled At */
+            cancelled_at: string | null;
+            /** Cashier Name */
+            cashier_name: string;
+            /** Charge Ttc */
+            charge_ttc: string;
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /** Customer Name */
+            customer_name: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Increase Id */
+            increase_id: string | null;
+            /** Left After */
+            left_after: string;
+            method: components["schemas"]["OrderPaymentMethod"];
+            /** Number */
+            number: string;
+            /**
+             * Order Id
+             * Format: uuid
+             */
+            order_id: string;
+            /** Order Number */
+            order_number: string;
+            /** Reference */
+            reference: string | null;
+        };
+        /** OrderPaymentReceiptOut */
+        OrderPaymentReceiptOut: {
+            /** Amount */
+            amount: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Bank */
+            bank: string | null;
+            /** Cancelled At */
+            cancelled_at: string | null;
+            /** Cashier Name */
+            cashier_name: string;
+            /** Charge Ttc */
+            charge_ttc: string;
+            /** Company Name */
+            company_name: string;
+            customer: components["schemas"]["ReceiptCustomer"];
+            /** Is Increase */
+            is_increase: boolean;
+            /** Left After */
+            left_after: string;
+            method: components["schemas"]["OrderPaymentMethod"];
+            /** Number */
+            number: string;
+            /** Order Number */
+            order_number: string;
+            /** Reference */
+            reference: string | null;
+        };
+        /** OrderPaymentResultOut */
+        OrderPaymentResultOut: {
+            confirmation: components["schemas"]["ConfirmationOut"] | null;
+            payment: components["schemas"]["OrderPaymentOut"];
+        };
         /** OrderPlantOut */
         OrderPlantOut: {
             /** Code */
@@ -2225,7 +2409,7 @@ export interface components {
          * OrderStatus
          * @enum {string}
          */
-        OrderStatus: "awaiting_confirmation" | "open" | "in_progress" | "completed" | "closed_early";
+        OrderStatus: "awaiting_payment" | "open" | "in_progress" | "completed" | "closed_early";
         /** OutOfServiceIn */
         OutOfServiceIn: {
             /** Reason */
@@ -2347,6 +2531,8 @@ export interface components {
             customer_id: string;
             /** Customer Name */
             customer_name: string;
+            /** Left To Pay */
+            left_to_pay: string;
             /** Number */
             number: string;
             /**
@@ -2355,6 +2541,8 @@ export interface components {
              */
             order_id: string;
             override: components["schemas"]["OverrideOut"] | null;
+            /** Paid */
+            paid: string;
             /** Total Ttc */
             total_ttc: string;
             /** Within Limit */
@@ -2577,6 +2765,38 @@ export interface components {
              * Format: uuid
              */
             vehicle_id: string;
+        };
+        /** QueueItemOut */
+        QueueItemOut: {
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /** Customer Name */
+            customer_name: string;
+            /** Increase Id */
+            increase_id: string | null;
+            /** Left To Pay */
+            left_to_pay: string;
+            /** Number */
+            number: string;
+            /**
+             * Order Id
+             * Format: uuid
+             */
+            order_id: string;
+            /** Paid */
+            paid: string;
+            /** Plant Name */
+            plant_name: string;
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /** Total Ttc */
+            total_ttc: string;
         };
         /**
          * QuoteOut
@@ -3623,6 +3843,33 @@ export interface operations {
             };
             /** @description Unprocessable Content */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    cash_queue_api_cash_queue_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueItemOut"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5173,6 +5420,134 @@ export interface operations {
             };
         };
     };
+    pay_increase_api_order_increases__id__payments_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderPaymentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderPaymentResultOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_payments_of_day_api_order_payments_get: {
+        parameters: {
+            query?: {
+                day?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderPaymentOut"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    order_payment_receipt_api_order_payments__payment_id__receipt_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                payment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderPaymentReceiptOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_orders_api_orders_get: {
         parameters: {
             query?: {
@@ -5866,6 +6241,98 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    list_order_payments_api_orders__order_id__payments_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderPaymentOut"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pay_order_api_orders__order_id__payments_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderPaymentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderPaymentResultOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

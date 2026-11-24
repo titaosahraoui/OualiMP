@@ -66,13 +66,13 @@ def test_discount_to_total_not_positive(manager_client, agent_client, db, custom
     assert (r.status_code, r.json()) == (422, {"detail": "total_not_positive"})
 
 
-def test_discount_only_while_awaiting_confirmation_and_for_sales(manager_client, agent_client, db, customer):
+def test_discount_only_while_awaiting_payment_and_for_sales(manager_client, agent_client, db, customer):
     plant, b25, _ = priced_plant(db)
     set_discount_ceiling(db, Role.MANAGER, "15.00")
     o = agent_client.post("/api/orders", json=order_body(plant, b25, customer)).json()
     agent_client.post(f"/api/orders/{o['id']}/cancel", json={"reason": "Erreur"})
     r = manager_client.put(f"/api/orders/{o['id']}/discount", json={"discount_pct": "1.00"})
-    assert (r.status_code, r.json()) == (409, {"detail": "order_not_awaiting_confirmation"})
+    assert (r.status_code, r.json()) == (409, {"detail": "order_not_awaiting_payment"})
     internal = agent_client.post(
         "/api/orders", json=order_body(plant, b25, None, kind="internal", internal_recipient="Sarl Ouali")
     ).json()
@@ -102,7 +102,7 @@ def test_manager_approves_internal_order_once(agent_client, manager_client, db):
     assert (ev.action, ev.entity_type, str(ev.entity_id)) == ("order.internal_approved", "order", o["id"])
     assert ev.data == {"number": o["number"], "internal_recipient": "Sarl Ouali", "quantity_m3": "2.00"}
     r = manager_client.post(f"/api/orders/{o['id']}/approve")
-    assert (r.status_code, r.json()) == (409, {"detail": "order_not_awaiting_confirmation"})
+    assert (r.status_code, r.json()) == (409, {"detail": "order_not_awaiting_payment"})
 
 
 def test_manager_of_other_plant_cannot_approve_or_discount(agent_client, db, customer):
