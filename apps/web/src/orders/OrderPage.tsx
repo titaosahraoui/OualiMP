@@ -6,6 +6,7 @@ import { Link, useParams } from "react-router-dom";
 import { ApiError, errorMessage } from "../api/errors";
 import { useAuth } from "../auth/AuthProvider";
 import { FleetPicker } from "../fleet/FleetPicker";
+import { OrderPaymentsCard } from "../cash/OrderPaymentsCard";
 import { PaymentPanel } from "../cash/PaymentPanel";
 import { formatDateTime, formatDzd, formatM3, formatPct } from "../format";
 import { parseDiscount } from "./parse";
@@ -180,7 +181,7 @@ function DiscountModal({ order, onClose }: { order: Order; onClose: () => void }
   );
 }
 
-const PUMP_CHANGEABLE = ["awaiting_confirmation", "open", "in_progress"];
+const PUMP_CHANGEABLE = ["awaiting_payment", "open", "in_progress"];
 
 /** Which Pump goes out for an Order that has one. Changeable only until the Order is closed. */
 function PumpCard({ order }: { order: Order }) {
@@ -244,7 +245,7 @@ export function OrderPage() {
   const isManager = role === "manager" || role === "admin";
   const isCashier = role === "cashier" || role === "admin";
   const canCreate = role === "commercial_agent" || isManager;
-  const awaiting = order.status === "awaiting_confirmation";
+  const awaiting = order.status === "awaiting_payment";
   const isSale = order.kind === "sale";
   const quote = {
     unit_price_ht: order.unit_price_ht,
@@ -258,7 +259,7 @@ export function OrderPage() {
   return (
     <Stack maw={1200}>
       {user?.role === "cashier" ? (
-        <BackLink to="/cash/orders" label={t("nav.confirmations")} />
+        <BackLink to="/cash" label={t("cashDesk.back")} />
       ) : (
         <BackLink to="/orders" label={t("nav.orders")} />
       )}
@@ -299,8 +300,9 @@ export function OrderPage() {
       {/* The Cashier's job on this page comes first. */}
       {awaiting && isSale && isCashier && <PaymentPanel order={order} confirm={confirm} />}
       {!awaiting && isSale && !!order.pending_increase && isCashier && (
-        <PaymentPanel order={order} increase={order.pending_increase} />
+        <PaymentPanel order={order} increaseId={order.pending_increase.id} />
       )}
+      {isSale && (isCashier || isManager) && <OrderPaymentsCard orderId={order.id} />}
       {!awaiting && <QuantityActions order={order} />}
       {order.customer_returning && order.customer_id && (
         <Alert color="blue" title={t("customers.occasional.returning")}>

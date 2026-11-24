@@ -8,8 +8,8 @@ from sqlalchemy.orm import Session
 from oualimp.clock import algiers_day, now_utc
 from oualimp.db import get_db
 from oualimp.modules.accounts import balance
-from oualimp.modules.cashdesk import closings, confirmations, deposits as service
-from oualimp.modules.cashdesk.models import CashClosing, Deposit, Override
+from oualimp.modules.cashdesk import closings, confirmations, deposits as service, order_payments
+from oualimp.modules.cashdesk.models import CashClosing, Deposit, OrderPayment, Override
 from oualimp.modules.cashdesk.schemas import (
     CancelIn,
     ClosingIn,
@@ -18,9 +18,14 @@ from oualimp.modules.cashdesk.schemas import (
     ConfirmationOut,
     DepositIn,
     DepositOut,
+    OrderPaymentIn,
+    OrderPaymentOut,
+    OrderPaymentReceiptOut,
+    OrderPaymentResultOut,
     OverrideIn,
     OverrideOut,
     PaymentPreviewOut,
+    QueueItemOut,
     ReceiptCustomer,
     ReceiptOut,
 )
@@ -31,11 +36,15 @@ deposits_router = APIRouter(prefix="/deposits", tags=["cashdesk"])
 closings_router = APIRouter(prefix="/cash-closings", tags=["cashdesk"])
 orders_router = APIRouter(prefix="/orders", tags=["cashdesk"])
 increases_router = APIRouter(prefix="/order-increases", tags=["cashdesk"])
+order_payments_router = APIRouter(prefix="/order-payments", tags=["cashdesk"])
+queue_router = APIRouter(prefix="/cash-queue", tags=["cashdesk"])
 router = APIRouter()
 router.include_router(deposits_router)
 router.include_router(closings_router)
 router.include_router(orders_router)
 router.include_router(increases_router)
+router.include_router(order_payments_router)
+router.include_router(queue_router)
 
 
 CASHIER = Depends(require_roles(Role.CASHIER))
@@ -160,6 +169,8 @@ def payment_preview_out(p: confirmations.PaymentPreview) -> PaymentPreviewOut:
         customer_id=p.customer_id,
         customer_name=p.customer_name,
         total_ttc=p.total_ttc,
+        paid=p.paid,
+        left_to_pay=p.left_to_pay,
         balance=p.balance,
         credit_limit=p.credit_limit,
         balance_after=p.balance_after,
@@ -201,17 +212,13 @@ def grant_override(
 
 
 @increases_router.get("/{id}/payment", responses={403: {}, 404: {}, 409: {}, 422: {}})
-def increase_payment_preview(
-    id: uuid.UUID, db: Session = Depends(get_db), me: CurrentUser = DESK
-) -> PaymentPreviewOut:
+def increase_payment_preview(id: uuid.UUID, db: Session = Depends(get_db), me: CurrentUser = DESK) -> PaymentPreviewOut:
     p = confirmations.increase_preview(db, id, me)
     return payment_preview_out(p)
 
 
 @increases_router.post("/{id}/confirm-payment", responses={403: {}, 404: {}, 409: {}, 422: {}})
-def confirm_increase(
-    id: uuid.UUID, db: Session = Depends(get_db), me: CurrentUser = CASHIER
-) -> ConfirmationOut:
+def confirm_increase(id: uuid.UUID, db: Session = Depends(get_db), me: CurrentUser = CASHIER) -> ConfirmationOut:
     result = confirmations.confirm_increase(db, id, me)
     o = result.order
     out = ConfirmationOut(
@@ -225,3 +232,115 @@ def confirm_increase(
     db.commit()
     return out
 
+
+def order_payment_out(p: OrderPayment) -> OrderPaymentOut:
+    return OrderPaymentOut(
+        id=p.id,
+        number=p.number,
+        at=p.at,
+        order_id=p.order_id,
+        increase_id=p.increase_id,
+        order_number=p.order_number,
+        customer_id=p.customer_id,
+        customer_name=p.customer.display_name,
+        method=p.method,
+        amount=p.amount,
+        charge_ttc=p.charge_ttc,
+        left_after=p.left_after,
+        reference=p.reference,
+        bank=p.bank,
+        cashier_name=p.cashier_name,
+        cancelled_at=p.cancelled_at,
+    )
+
+
+def payment_result_out(result: order_payments.PaymentResult) -> OrderPaymentResultOut:
+    c = result.confirmation
+    confirmation = None
+    if c is not None:
+        confirmation = ConfirmationOut(
+            order_id=c.order.id,
+            number=c.order.number,
+            status=c.order.status,
+            total_ttc=c.amount_ttc,
+            balance_after=c.balance_after,
+            override_used=c.override_used,
+        )
+    return OrderPaymentResultOut(payment=order_payment_out(result.payment), confirmation=confirmation)
+
+
+@orders_router.post("/{order_id}/payments", status_code=201, responses={403: {}, 404: {}, 409: {}, 422: {}})
+def pay_order(
+    order_id: uuid.UUID, body: OrderPaymentIn, db: Session = Depends(get_db), me: CurrentUser = CASHIER
+) -> OrderPaymentResultOut:
+    result = order_payments.record_order_payment(db, order_id=order_id, **body.model_dump(), actor=me)
+    out = payment_result_out(result)
+    db.commit()
+    return out
+
+
+@orders_router.get("/{order_id}/payments", responses={403: {}})
+def list_order_payments(
+    order_id: uuid.UUID, db: Session = Depends(get_db), me: CurrentUser = DESK
+) -> list[OrderPaymentOut]:
+    return [order_payment_out(p) for p in order_payments.list_order_payments(db, me, order_id=order_id)]
+
+
+@increases_router.post("/{id}/payments", status_code=201, responses={403: {}, 404: {}, 409: {}, 422: {}})
+def pay_increase(
+    id: uuid.UUID, body: OrderPaymentIn, db: Session = Depends(get_db), me: CurrentUser = CASHIER
+) -> OrderPaymentResultOut:
+    result = order_payments.record_order_payment(db, increase_id=id, **body.model_dump(), actor=me)
+    out = payment_result_out(result)
+    db.commit()
+    return out
+
+
+@order_payments_router.get("", responses={403: {}, 422: {}})
+def list_payments_of_day(
+    day: date | None = None, db: Session = Depends(get_db), me: CurrentUser = DESK
+) -> list[OrderPaymentOut]:
+    return [order_payment_out(p) for p in order_payments.list_order_payments(db, me, day=day)]
+
+
+@order_payments_router.get("/{payment_id}/receipt", responses={404: {}})
+def order_payment_receipt(
+    payment_id: uuid.UUID, request: Request, db: Session = Depends(get_db), me: CurrentUser = DESK
+) -> OrderPaymentReceiptOut:
+    p = order_payments.get_order_payment(db, payment_id, me)
+    c = p.customer
+    return OrderPaymentReceiptOut(
+        company_name=request.app.state.settings.company_name,
+        number=p.number,
+        at=p.at,
+        customer=ReceiptCustomer(display_name=c.display_name, phone=c.phone, nif=c.nif),
+        order_number=p.order_number,
+        is_increase=p.increase_id is not None,
+        charge_ttc=p.charge_ttc,
+        method=p.method,
+        amount=p.amount,
+        left_after=p.left_after,
+        reference=p.reference,
+        bank=p.bank,
+        cashier_name=p.cashier_name,
+        cancelled_at=p.cancelled_at,
+    )
+
+
+@queue_router.get("", responses={403: {}})
+def cash_queue(db: Session = Depends(get_db), me: CurrentUser = DESK) -> list[QueueItemOut]:
+    return [
+        QueueItemOut(
+            order_id=i.charge.order.id,
+            increase_id=i.charge.increase_id,
+            number=i.charge.order.number,
+            plant_name=i.charge.order.plant.name,
+            customer_id=i.charge.order.customer_id,
+            customer_name=i.charge.order.customer.display_name,
+            since=i.charge.since,
+            total_ttc=i.charge.amount,
+            paid=i.paid,
+            left_to_pay=i.left_to_pay,
+        )
+        for i in order_payments.queue(db, me)
+    ]

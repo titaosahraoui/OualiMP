@@ -1015,8 +1015,8 @@
       "DashboardOut": {
         "description": "Admin dashboard. Period figures cover Algiers days from_day..to_day (inclusive);\ndebt, over_limit and the three pending counts are as of now.",
         "properties": {
-          "awaiting_confirmation": {
-            "title": "Awaiting Confirmation",
+          "awaiting_payment": {
+            "title": "Awaiting Payment",
             "type": "integer"
           },
           "cash_collected": {
@@ -1131,7 +1131,7 @@
           "customers_in_debt",
           "over_limit",
           "over_limit_count",
-          "awaiting_confirmation",
+          "awaiting_payment",
           "pending_increases",
           "unexited_withdrawals",
           "closing_differences",
@@ -1911,6 +1911,7 @@
           "deposit",
           "order_charge",
           "order_credit",
+          "order_payment",
           "adjustment",
           "reversal"
         ],
@@ -3078,6 +3079,307 @@
         "title": "OrderOut",
         "type": "object"
       },
+      "OrderPaymentIn": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 999999999999.99,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Amount"
+          },
+          "bank": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank"
+          },
+          "method": {
+            "$ref": "#/components/schemas/OrderPaymentMethod"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          }
+        },
+        "required": [
+          "method",
+          "amount"
+        ],
+        "title": "OrderPaymentIn",
+        "type": "object"
+      },
+      "OrderPaymentMethod": {
+        "enum": [
+          "cash",
+          "cheque"
+        ],
+        "title": "OrderPaymentMethod",
+        "type": "string"
+      },
+      "OrderPaymentOut": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "bank": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank"
+          },
+          "cancelled_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancelled At"
+          },
+          "cashier_name": {
+            "title": "Cashier Name",
+            "type": "string"
+          },
+          "charge_ttc": {
+            "title": "Charge Ttc",
+            "type": "string"
+          },
+          "customer_id": {
+            "format": "uuid",
+            "title": "Customer Id",
+            "type": "string"
+          },
+          "customer_name": {
+            "title": "Customer Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "increase_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Increase Id"
+          },
+          "left_after": {
+            "title": "Left After",
+            "type": "string"
+          },
+          "method": {
+            "$ref": "#/components/schemas/OrderPaymentMethod"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "order_id": {
+            "format": "uuid",
+            "title": "Order Id",
+            "type": "string"
+          },
+          "order_number": {
+            "title": "Order Number",
+            "type": "string"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "at",
+          "order_id",
+          "increase_id",
+          "order_number",
+          "customer_id",
+          "customer_name",
+          "method",
+          "amount",
+          "charge_ttc",
+          "left_after",
+          "reference",
+          "bank",
+          "cashier_name",
+          "cancelled_at"
+        ],
+        "title": "OrderPaymentOut",
+        "type": "object"
+      },
+      "OrderPaymentReceiptOut": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "bank": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank"
+          },
+          "cancelled_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancelled At"
+          },
+          "cashier_name": {
+            "title": "Cashier Name",
+            "type": "string"
+          },
+          "charge_ttc": {
+            "title": "Charge Ttc",
+            "type": "string"
+          },
+          "company_name": {
+            "title": "Company Name",
+            "type": "string"
+          },
+          "customer": {
+            "$ref": "#/components/schemas/ReceiptCustomer"
+          },
+          "is_increase": {
+            "title": "Is Increase",
+            "type": "boolean"
+          },
+          "left_after": {
+            "title": "Left After",
+            "type": "string"
+          },
+          "method": {
+            "$ref": "#/components/schemas/OrderPaymentMethod"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "order_number": {
+            "title": "Order Number",
+            "type": "string"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          }
+        },
+        "required": [
+          "company_name",
+          "number",
+          "at",
+          "customer",
+          "order_number",
+          "is_increase",
+          "charge_ttc",
+          "method",
+          "amount",
+          "left_after",
+          "reference",
+          "bank",
+          "cashier_name",
+          "cancelled_at"
+        ],
+        "title": "OrderPaymentReceiptOut",
+        "type": "object"
+      },
+      "OrderPaymentResultOut": {
+        "properties": {
+          "confirmation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConfirmationOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "payment": {
+            "$ref": "#/components/schemas/OrderPaymentOut"
+          }
+        },
+        "required": [
+          "payment",
+          "confirmation"
+        ],
+        "title": "OrderPaymentResultOut",
+        "type": "object"
+      },
       "OrderPlantOut": {
         "properties": {
           "code": {
@@ -3190,7 +3492,7 @@
       },
       "OrderStatus": {
         "enum": [
-          "awaiting_confirmation",
+          "awaiting_payment",
           "open",
           "in_progress",
           "completed",
@@ -3493,6 +3795,10 @@
             "title": "Customer Name",
             "type": "string"
           },
+          "left_to_pay": {
+            "title": "Left To Pay",
+            "type": "string"
+          },
           "number": {
             "title": "Number",
             "type": "string"
@@ -3512,6 +3818,10 @@
               }
             ]
           },
+          "paid": {
+            "title": "Paid",
+            "type": "string"
+          },
           "total_ttc": {
             "title": "Total Ttc",
             "type": "string"
@@ -3527,6 +3837,8 @@
           "customer_id",
           "customer_name",
           "total_ttc",
+          "paid",
+          "left_to_pay",
           "balance",
           "credit_limit",
           "balance_after",
@@ -4075,6 +4387,75 @@
           "m3"
         ],
         "title": "PumpFigure",
+        "type": "object"
+      },
+      "QueueItemOut": {
+        "properties": {
+          "customer_id": {
+            "format": "uuid",
+            "title": "Customer Id",
+            "type": "string"
+          },
+          "customer_name": {
+            "title": "Customer Name",
+            "type": "string"
+          },
+          "increase_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Increase Id"
+          },
+          "left_to_pay": {
+            "title": "Left To Pay",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "order_id": {
+            "format": "uuid",
+            "title": "Order Id",
+            "type": "string"
+          },
+          "paid": {
+            "title": "Paid",
+            "type": "string"
+          },
+          "plant_name": {
+            "title": "Plant Name",
+            "type": "string"
+          },
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          },
+          "total_ttc": {
+            "title": "Total Ttc",
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_id",
+          "increase_id",
+          "number",
+          "plant_name",
+          "customer_id",
+          "customer_name",
+          "since",
+          "total_ttc",
+          "paid",
+          "left_to_pay"
+        ],
+        "title": "QueueItemOut",
         "type": "object"
       },
       "QuoteOut": {
@@ -6160,6 +6541,34 @@
         ]
       }
     },
+    "/api/cash-queue": {
+      "get": {
+        "operationId": "cash_queue_api_cash_queue_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/QueueItemOut"
+                  },
+                  "title": "Response Cash Queue Api Cash Queue Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "summary": "Cash Queue",
+        "tags": [
+          "cashdesk"
+        ]
+      }
+    },
     "/api/customers": {
       "get": {
         "operationId": "search_customers_api_customers_get",
@@ -8042,6 +8451,157 @@
         ]
       }
     },
+    "/api/order-increases/{id}/payments": {
+      "post": {
+        "operationId": "pay_increase_api_order_increases__id__payments_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderPaymentIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderPaymentResultOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Pay Increase",
+        "tags": [
+          "cashdesk"
+        ]
+      }
+    },
+    "/api/order-payments": {
+      "get": {
+        "operationId": "list_payments_of_day_api_order_payments_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "day",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Day"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OrderPaymentOut"
+                  },
+                  "title": "Response List Payments Of Day Api Order Payments Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "List Payments Of Day",
+        "tags": [
+          "cashdesk"
+        ]
+      }
+    },
+    "/api/order-payments/{payment_id}/receipt": {
+      "get": {
+        "operationId": "order_payment_receipt_api_order_payments__payment_id__receipt_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "payment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Payment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderPaymentReceiptOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Order Payment Receipt",
+        "tags": [
+          "cashdesk"
+        ]
+      }
+    },
     "/api/orders": {
       "get": {
         "operationId": "list_orders_api_orders_get",
@@ -8835,6 +9395,109 @@
           }
         },
         "summary": "Payment Preview",
+        "tags": [
+          "cashdesk"
+        ]
+      }
+    },
+    "/api/orders/{order_id}/payments": {
+      "get": {
+        "operationId": "list_order_payments_api_orders__order_id__payments_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OrderPaymentOut"
+                  },
+                  "title": "Response List Order Payments Api Orders  Order Id  Payments Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Order Payments",
+        "tags": [
+          "cashdesk"
+        ]
+      },
+      "post": {
+        "operationId": "pay_order_api_orders__order_id__payments_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderPaymentIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderPaymentResultOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Pay Order",
         "tags": [
           "cashdesk"
         ]

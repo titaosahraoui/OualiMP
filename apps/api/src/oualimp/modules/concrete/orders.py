@@ -164,7 +164,7 @@ def create_order(db: Session, data: OrderIn, actor: CurrentUser) -> Order:
         collected=data.collected,
         quantity_m3=data.quantity_m3,
         discount_pct=Decimal(0),
-        status=OrderStatus.AWAITING_CONFIRMATION,
+        status=OrderStatus.AWAITING_PAYMENT,
         created_by=actor.id,
         created_by_name=actor.full_name,
         created_at=at,
@@ -281,7 +281,7 @@ def _run_close_hooks(db: Session, order: Order, actor: CurrentUser) -> None:
 def cancel_order(db: Session, order_id: uuid.UUID, *, reason: str, actor: CurrentUser) -> Order:
     """Only an Order still awaiting confirmation; nothing touches the ledger."""
     order = lock_order(db, order_id, actor)
-    if order.status is not OrderStatus.AWAITING_CONFIRMATION:
+    if order.status is not OrderStatus.AWAITING_PAYMENT:
         raise ConcreteError("order_not_cancellable")
     order.status = OrderStatus.CLOSED_EARLY
     order.cancelled_by = actor.id
@@ -302,7 +302,7 @@ def cancel_order(db: Session, order_id: uuid.UUID, *, reason: str, actor: Curren
 
 
 def mark_confirmed(db: Session, order: Order, actor: CurrentUser) -> None:
-    """awaiting_confirmation -> open. The caller holds the order lock and has checked the status."""
+    """awaiting_payment -> open. The caller holds the order lock and has checked the status."""
     order.status = OrderStatus.OPEN
     order.confirmed_by = actor.id
     order.confirmed_by_name = actor.full_name
@@ -359,8 +359,8 @@ def change_discount(db: Session, order_id: uuid.UUID, *, discount_pct: Decimal, 
     order = lock_order(db, order_id, actor)
     if order.kind is not OrderKind.SALE:
         raise ConcreteError("not_sale")
-    if order.status is not OrderStatus.AWAITING_CONFIRMATION:
-        raise ConcreteError("order_not_awaiting_confirmation")
+    if order.status is not OrderStatus.AWAITING_PAYMENT:
+        raise ConcreteError("order_not_awaiting_payment")
     ceiling = _check_ceiling(db, discount_pct, actor)
     if discount_pct == order.discount_pct:
         return order
@@ -392,7 +392,7 @@ def set_order_pump(db: Session, order_id: uuid.UUID, pump_vehicle_id: uuid.UUID 
     """Record (or clear, with None) the Pump sent on a live Order that uses one. Never touches a price."""
     order = lock_order(db, order_id, actor)
     if not order.with_pump or order.status not in (
-        OrderStatus.AWAITING_CONFIRMATION,
+        OrderStatus.AWAITING_PAYMENT,
         OrderStatus.OPEN,
         OrderStatus.IN_PROGRESS,
     ):
@@ -409,8 +409,8 @@ def approve_internal(db: Session, order_id: uuid.UUID, actor: CurrentUser) -> Or
     order = lock_order(db, order_id, actor)
     if order.kind is not OrderKind.INTERNAL:
         raise ConcreteError("not_internal")
-    if order.status is not OrderStatus.AWAITING_CONFIRMATION:
-        raise ConcreteError("order_not_awaiting_confirmation")
+    if order.status is not OrderStatus.AWAITING_PAYMENT:
+        raise ConcreteError("order_not_awaiting_payment")
     mark_confirmed(db, order, actor)
     record_event(
         db,

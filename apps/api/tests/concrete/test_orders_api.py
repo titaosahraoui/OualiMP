@@ -25,7 +25,7 @@ def test_create_sale_order_copies_prices_and_numbers(agent_client, db, customer,
     assert r.status_code == 201
     assert (o["number"], o["status"], o["unit_price_ht"], o["total_ttc"]) == (
         "CMD-P1-2026-000001",
-        "awaiting_confirmation",
+        "awaiting_payment",
         "11900.00",
         "150118.50",
     )
@@ -241,7 +241,7 @@ def test_internal_order_has_no_price(agent_client, db):
     assert (o["number"], o["total_ttc"], o["status"], o["internal_recipient"]) == (
         "CMD-P1-2026-000001",
         None,
-        "awaiting_confirmation",
+        "awaiting_payment",
         "Sarl Ouali",
     )
     assert (o["prices"], o["unit_price_ht"], o["total_ht"], o["vat"], o["vat_rate"]) == (None, None, None, None, None)
@@ -296,7 +296,7 @@ def test_list_filters(agent_client, cashier_client, db, customer):
     agent_client.post(f"/api/orders/{a['id']}/cancel", json={"reason": "Erreur"})
     ids = [o["id"] for o in cashier_client.get("/api/orders").json()]
     assert ids == [b["id"], a["id"]]  # newest first
-    r = cashier_client.get("/api/orders?status=awaiting_confirmation").json()
+    r = cashier_client.get("/api/orders?status=awaiting_payment").json()
     assert [o["id"] for o in r] == [b["id"]]
     r = cashier_client.get(f"/api/orders?q={b['number']}").json()
     assert [o["id"] for o in r] == [b["id"]]

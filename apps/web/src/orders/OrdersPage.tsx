@@ -10,7 +10,7 @@ import { OrderCardList } from "./OrderCardList";
 import { ORDERS_PAGE, useMyPlants, useOrders, type OrderStatus } from "./queries";
 import { displayStatus, StatusBadge } from "./StatusBadge";
 
-const STATUSES: OrderStatus[] = ["awaiting_confirmation", "open", "in_progress", "completed", "closed_early"];
+const STATUSES: OrderStatus[] = ["awaiting_payment", "open", "in_progress", "completed", "closed_early"];
 
 function isStatus(value: string | null): value is OrderStatus {
   return STATUSES.includes(value as OrderStatus);

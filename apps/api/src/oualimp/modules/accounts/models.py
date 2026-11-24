@@ -14,12 +14,13 @@ class EntryKind(StrEnum):
     DEPOSIT = "deposit"
     ORDER_CHARGE = "order_charge"
     ORDER_CREDIT = "order_credit"
+    ORDER_PAYMENT = "order_payment"
     ADJUSTMENT = "adjustment"
     REVERSAL = "reversal"
 
 
 class AccountEntry(UUIDPk, Base):
-    """One immutable line of a Customer Account (ADR 0002). Append-only, enforced by a DB trigger."""
+    """One immutable line of a Customer Account (ADR 0004). Append-only, enforced by a DB trigger."""
 
     __tablename__ = "account_entry"
     __table_args__ = (
@@ -27,6 +28,7 @@ class AccountEntry(UUIDPk, Base):
         CheckConstraint("kind <> 'deposit' or amount > 0", name="account_entry_deposit_positive"),
         CheckConstraint("kind <> 'order_charge' or amount < 0", name="account_entry_charge_negative"),
         CheckConstraint("kind <> 'order_credit' or amount > 0", name="account_entry_credit_positive"),
+        CheckConstraint("kind <> 'order_payment' or amount > 0", name="account_entry_order_payment_positive"),
         Index("ix_account_entry_customer_seq", "customer_id", "seq"),
     )
 

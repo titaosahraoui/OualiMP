@@ -75,9 +75,9 @@ def exited_m3(db: Session, order: Order) -> Decimal:
 
 def refresh_status(db: Session, order: Order) -> None:
     """Order status after any Withdrawal/Gate Exit/Adjustment/quantity change (never touches
-    awaiting_confirmation or closed_early). Completed only once the whole quantity has exited the
+    awaiting_payment or closed_early). Completed only once the whole quantity has exited the
     gate; a printed Delivery Note still at the Plant keeps the Order in progress."""
-    if order.status in (OrderStatus.AWAITING_CONFIRMATION, OrderStatus.CLOSED_EARLY):
+    if order.status in (OrderStatus.AWAITING_PAYMENT, OrderStatus.CLOSED_EARLY):
         return
     if exited_m3(db, order) >= order.quantity_m3:
         order.status = OrderStatus.COMPLETED

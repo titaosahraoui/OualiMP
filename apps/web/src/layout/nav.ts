@@ -3,7 +3,6 @@ import {
   IconBuildingStore,
   IconCash,
   IconChartBar,
-  IconClipboardCheck,
   IconClipboardList,
   IconFileText,
   IconHistory,
@@ -33,10 +32,8 @@ const ORDERS: NavItem = { to: "/orders", label: "nav.orders", icon: IconClipboar
 const NEW_ORDER: NavItem = { to: "/orders/new", label: "nav.newOrder", icon: IconPlus };
 const CLIENTS: NavItem = { to: "/customers", label: "nav.customers", icon: IconUsers };
 const GATE: NavItem = { to: "/gate", label: "nav.gate", icon: IconTruckDelivery };
-const CASH_DESK: NavItem = { to: "/cash/deposits/new", label: "nav.cashDesk", icon: IconCash };
-const CONFIRMATIONS: NavItem = { to: "/cash/orders", label: "nav.confirmations", icon: IconClipboardCheck };
-const DEPOSITS_TODAY: NavItem = { to: "/cash/deposits", label: "nav.depositsToday", icon: IconReceipt };
-const DEPOSITS: NavItem = { ...DEPOSITS_TODAY, label: "nav.deposits" };
+const CASH_DESK: NavItem = { to: "/cash", label: "nav.cashDesk", icon: IconCash };
+const DEPOSITS: NavItem = { to: "/cash/deposits", label: "nav.deposits", icon: IconReceipt };
 const CASH_CLOSING: NavItem = { to: "/cash/closing", label: "nav.cashClosing", icon: IconLock };
 const CLOSINGS: NavItem = { to: "/cash/closings", label: "nav.closings", icon: IconHistory };
 const FLEET: NavSection = {
@@ -68,16 +65,16 @@ export function navSectionsFor(role: Role): NavSection[] {
     case "commercial_agent":
       return [SALES];
     case "cashier":
-      return [{ label: "navSection.cash", items: [CASH_DESK, CONFIRMATIONS, DEPOSITS_TODAY, CASH_CLOSING, CLOSINGS] }, { label: "navSection.sales", items: [CLIENTS] }];
+      return [{ label: "navSection.cash", items: [CASH_DESK, CASH_CLOSING, CLOSINGS] }, { label: "navSection.sales", items: [CLIENTS] }];
     case "manager":
-      return [SALES, { label: "navSection.cash", items: [DEPOSITS, CLOSINGS] }, FLEET];
+      return [SALES, { label: "navSection.cash", items: [CASH_DESK, DEPOSITS, CLOSINGS] }, FLEET];
     case "gate_guard":
       return [{ items: [GATE] }];
     case "admin":
       return [
         { items: [DASHBOARD] },
         SALES,
-        { label: "navSection.cash", items: [CASH_DESK, CONFIRMATIONS, DEPOSITS_TODAY, CASH_CLOSING, CLOSINGS] },
+        { label: "navSection.cash", items: [CASH_DESK, CASH_CLOSING, CLOSINGS] },
         { label: "navSection.plant", items: [GATE] },
         FLEET,
         { label: "navSection.admin", items: ADMIN_ONLY },

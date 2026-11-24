@@ -17,7 +17,7 @@ from oualimp.modules.concrete.models import Order, OrderStatus, Withdrawal, With
 from oualimp.modules.fleet import Vehicle, VehicleKind, list_vehicles
 from oualimp.modules.identity import CurrentUser, ensure_plant_access, get_plant
 
-UNFINISHED = (OrderStatus.AWAITING_CONFIRMATION, OrderStatus.OPEN, OrderStatus.IN_PROGRESS)
+UNFINISHED = (OrderStatus.AWAITING_PAYMENT, OrderStatus.OPEN, OrderStatus.IN_PROGRESS)
 
 
 @dataclass(frozen=True)

@@ -3,7 +3,7 @@ from datetime import date, datetime
 
 from pydantic import BaseModel
 
-from oualimp.modules.cashdesk.models import DepositMethod
+from oualimp.modules.cashdesk.models import DepositMethod, OrderPaymentMethod
 from oualimp.modules.concrete import OrderStatus
 from oualimp.money import Money, PositiveMoney, SignedMoney
 from oualimp.text import optional_text, required_text
@@ -103,6 +103,8 @@ class PaymentPreviewOut(BaseModel):
     customer_id: uuid.UUID
     customer_name: str
     total_ttc: Money
+    paid: Money
+    left_to_pay: Money
     balance: SignedMoney
     credit_limit: Money
     balance_after: SignedMoney
@@ -117,3 +119,65 @@ class ConfirmationOut(BaseModel):
     total_ttc: Money
     balance_after: SignedMoney
     override_used: bool
+
+
+class OrderPaymentIn(BaseModel):
+    method: OrderPaymentMethod
+    amount: PositiveMoney
+    reference: optional_text(40) = None
+    bank: optional_text(80) = None
+
+
+class OrderPaymentOut(BaseModel):
+    id: uuid.UUID
+    number: str
+    at: datetime
+    order_id: uuid.UUID
+    increase_id: uuid.UUID | None
+    order_number: str
+    customer_id: uuid.UUID
+    customer_name: str
+    method: OrderPaymentMethod
+    amount: Money
+    charge_ttc: Money
+    left_after: Money
+    reference: str | None
+    bank: str | None
+    cashier_name: str
+    cancelled_at: datetime | None
+
+
+class OrderPaymentResultOut(BaseModel):
+    payment: OrderPaymentOut
+    # Set when this payment left nothing to pay and confirmed the Order (or applied the increase).
+    confirmation: ConfirmationOut | None
+
+
+class OrderPaymentReceiptOut(BaseModel):
+    company_name: str
+    number: str
+    at: datetime
+    customer: ReceiptCustomer
+    order_number: str
+    is_increase: bool
+    charge_ttc: Money
+    method: OrderPaymentMethod
+    amount: Money
+    left_after: Money
+    reference: str | None
+    bank: str | None
+    cashier_name: str
+    cancelled_at: datetime | None
+
+
+class QueueItemOut(BaseModel):
+    order_id: uuid.UUID
+    increase_id: uuid.UUID | None
+    number: str
+    plant_name: str
+    customer_id: uuid.UUID
+    customer_name: str
+    since: datetime
+    total_ttc: Money
+    paid: Money
+    left_to_pay: Money

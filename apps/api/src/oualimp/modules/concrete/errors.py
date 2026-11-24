@@ -6,7 +6,7 @@ class ConcreteError(DomainError):
         "order_not_found": 404,
         "discount_above_ceiling": 403,
         "order_not_cancellable": 409,
-        "order_not_awaiting_confirmation": 409,
+        "order_not_awaiting_payment": 409,
         "order_not_withdrawable": 409,
         "quantity_exceeds_remaining": 409,
         "withdrawal_not_found": 404,

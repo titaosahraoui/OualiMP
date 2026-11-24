@@ -30,7 +30,7 @@ class OrderKind(StrEnum):
 
 
 class OrderStatus(StrEnum):
-    AWAITING_CONFIRMATION = "awaiting_confirmation"
+    AWAITING_PAYMENT = "awaiting_payment"
     OPEN = "open"
     IN_PROGRESS = "in_progress"
     COMPLETED = "completed"

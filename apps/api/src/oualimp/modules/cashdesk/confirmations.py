@@ -1,7 +1,8 @@
 """Payment Confirmation and Overrides. Services never commit; the caller owns the transaction.
 
 Payment Confirmation posts one `order_charge` of the pending charge (an Order's total_ttc, or a
-quantity increase's amount_ttc) to the Customer Account, allowed when
+quantity increase's amount_ttc) to the Customer Account. It always passes once Order Payments cover the
+charge (ADR 0004: the last payment confirms); with something left to pay it is allowed when
 `balance - amount >= -credit_limit`, otherwise only with an unused Override of that Order.
 concrete decides what is payable and locks it (`open_charge`, Order row first); the cash desk only
 does its own part: Credit Limit, Override, and the ledger entry.
@@ -11,7 +12,7 @@ import uuid
 from dataclasses import dataclass
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -19,7 +20,7 @@ from oualimp.clock import now_utc
 from oualimp.modules.accounts import EntryKind, balance, lock_account, post_entry
 from oualimp.modules.audit import record_event
 from oualimp.modules.cashdesk.errors import CashdeskError
-from oualimp.modules.cashdesk.models import Override
+from oualimp.modules.cashdesk.models import OrderPayment, Override
 from oualimp.modules.concrete import Charge, Order, PendingCharge, current_charge, open_charge, peek_charge
 from oualimp.modules.customers import get_customer
 from oualimp.modules.identity import CurrentUser
@@ -33,6 +34,8 @@ class PaymentPreview:
     customer_id: uuid.UUID
     customer_name: str
     total_ttc: Decimal
+    paid: Decimal
+    left_to_pay: Decimal
     balance: Decimal
     credit_limit: Decimal
     balance_after: Decimal
@@ -48,6 +51,15 @@ class ConfirmationResult:
     amount_ttc: Decimal
 
 
+def amount_paid(db: Session, order_id: uuid.UUID, increase_id: uuid.UUID | None) -> Decimal:
+    """Sum of the non-cancelled Order Payments toward one charge (the Order itself when `increase_id` is None)."""
+    target = OrderPayment.increase_id.is_(None) if increase_id is None else OrderPayment.increase_id == increase_id
+    stmt = select(func.coalesce(func.sum(OrderPayment.amount), 0)).where(
+        OrderPayment.order_id == order_id, target, OrderPayment.cancelled_at.is_(None)
+    )
+    return Decimal(db.scalar(stmt)).quantize(Decimal("0.01"))
+
+
 def unused_override(db: Session, order_id: uuid.UUID, *, lock: bool = False) -> Override | None:
     stmt = select(Override).where(Override.order_id == order_id, Override.used_at.is_(None))
     if lock:
@@ -60,16 +72,19 @@ def _preview(db: Session, charge: Charge) -> PaymentPreview:
     customer = get_customer(db, order.customer_id)
     current = balance(db, customer.id)
     after = current - charge.amount
+    paid = amount_paid(db, order.id, charge.increase_id)
     return PaymentPreview(
         order_id=order.id,
         number=order.number,
         customer_id=customer.id,
         customer_name=customer.display_name,
         total_ttc=charge.amount,
+        paid=paid,
+        left_to_pay=max(Decimal("0.00"), charge.amount - paid),
         balance=current,
         credit_limit=customer.credit_limit,
         balance_after=after,
-        within_limit=after >= -customer.credit_limit,
+        within_limit=paid >= charge.amount or after >= -customer.credit_limit,
         override=unused_override(db, order.id),
     )
 
@@ -137,7 +152,8 @@ def _confirm(db: Session, charge: PendingCharge, actor: CurrentUser) -> Confirma
         raise CashdeskError("customer_inactive")
     lock_account(db, customer.id)  # before balance(): concurrent confirmations for one Customer serialise here
     after = balance(db, customer.id) - charge.amount
-    needed = after < -customer.credit_limit
+    fully_paid = amount_paid(db, order.id, charge.increase_id) >= charge.amount
+    needed = not fully_paid and after < -customer.credit_limit
     override = unused_override(db, order.id, lock=True)
     if needed and override is None:
         raise CashdeskError("credit_limit_exceeded")

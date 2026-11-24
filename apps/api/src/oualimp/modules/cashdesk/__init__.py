@@ -1,4 +1,4 @@
-"""Cash desk: Deposits, Receipts, Cash Closings, Payment Confirmation and Overrides. Public interface of the module."""
+"""Cash desk: Deposits, Order Payments, Receipts, Cash Closings, Payment Confirmation and Overrides. Public interface of the module."""
 
 from oualimp.modules.cashdesk.api import router
 from oualimp.modules.cashdesk.closings import (
@@ -24,7 +24,15 @@ from oualimp.modules.cashdesk.deposits import (
     record_deposit,
 )
 from oualimp.modules.cashdesk.errors import CashdeskError
-from oualimp.modules.cashdesk.models import CashClosing, Deposit, DepositMethod, Override
+from oualimp.modules.cashdesk.models import (
+    CashClosing,
+    Deposit,
+    DepositMethod,
+    OrderPayment,
+    OrderPaymentMethod,
+    Override,
+)
+from oualimp.modules.cashdesk.order_payments import list_order_payments, queue, record_order_payment
 from oualimp.modules.cashdesk.schemas import (
     ClosingIn,
     ClosingOut,
@@ -50,6 +58,8 @@ __all__ = [
     "DepositIn",
     "DepositMethod",
     "DepositOut",
+    "OrderPayment",
+    "OrderPaymentMethod",
     "Override",
     "OverrideIn",
     "OverrideOut",
@@ -67,12 +77,16 @@ __all__ = [
     "is_closed",
     "list_closings",
     "list_deposits",
+    "list_order_payments",
     "payment_preview",
+    "queue",
     "record_deposit",
+    "record_order_payment",
     "router",
     "void_unused_override",
 ]
 
 from oualimp.modules.concrete import register_close_hook, register_increase_cancel_hook
+
 register_close_hook(void_unused_override)
 register_increase_cancel_hook(void_unused_override)

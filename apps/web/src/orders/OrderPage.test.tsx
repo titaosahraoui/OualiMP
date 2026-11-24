@@ -13,7 +13,7 @@ const BASE = {
   id: "o1",
   number: "CMD-P1-2026-000001",
   kind: "sale",
-  status: "awaiting_confirmation",
+  status: "awaiting_payment",
   plant: P1,
   customer_id: "c1",
   customer_name: "Sarl Batir",
@@ -62,6 +62,8 @@ const PREVIEW = {
   customer_id: "c1",
   customer_name: "Sarl Batir",
   total_ttc: "142612.58",
+  paid: "0.00",
+  left_to_pay: "142612.58",
   balance: "-100000.00",
   credit_limit: "200000.00",
   balance_after: "-242612.58",
@@ -96,7 +98,7 @@ it("shows the stored prices and a French status", async () => {
   mockMe(agent);
   mockOrder(BASE);
   renderApp("/orders/o1");
-  expect(await screen.findByText("En attente de confirmation")).toBeInTheDocument();
+  expect(await screen.findByText("En attente de paiement")).toBeInTheDocument();
   expect(screen.getByText(money("142612.58"))).toBeInTheDocument();
   expect(screen.getByText(money("22770.08"))).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Modifier la remise" })).toBeNull();
@@ -107,7 +109,7 @@ it("a Cashier sees the Payment Confirmation above the Order details", async () =
   mockOrder(BASE);
   server.use(http.get("*/api/orders/o1/payment", () => HttpResponse.json(PREVIEW)));
   renderApp("/orders/o1");
-  const payment = await screen.findByRole("heading", { name: "Confirmation du paiement" });
+  const payment = await screen.findByRole("heading", { name: "Paiement de la commande" });
   const details = screen.getByRole("heading", { name: "Détails de la commande" });
   expect(payment.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
@@ -281,7 +283,7 @@ it("links back to the Orders list, or to the confirmation queue for a Cashier", 
   mockOrder(BASE);
   renderApp("/orders/o1");
   const main = await screen.findByRole("main");
-  expect(await within(main).findByRole("link", { name: "Commandes à confirmer" })).toHaveAttribute("href", "/cash/orders");
+  expect(await within(main).findByRole("link", { name: "Retour à la caisse" })).toHaveAttribute("href", "/cash");
 });
 
 describe("walk-in customer", () => {

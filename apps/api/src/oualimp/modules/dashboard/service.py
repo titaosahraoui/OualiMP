@@ -204,9 +204,9 @@ def dashboard_for(db: Session, start: date, end: date) -> DashboardOut:
         customers_in_debt=customers_in_debt,
         over_limit=over_limit,
         over_limit_count=over_limit_count,
-        awaiting_confirmation=db.scalar(
+        awaiting_payment=db.scalar(
             select(func.count(Order.id)).where(
-                Order.kind == OrderKind.SALE, Order.status == OrderStatus.AWAITING_CONFIRMATION
+                Order.kind == OrderKind.SALE, Order.status == OrderStatus.AWAITING_PAYMENT
             )
         ),
         pending_increases=db.scalar(

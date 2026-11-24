@@ -62,6 +62,10 @@ export const server = setupServer(
   http.get("*/api/fleet/lessors", () => HttpResponse.json([])),
   http.get("*/api/order-increases", () => HttpResponse.json([])),
   http.get("*/api/orders/:id/adjustments", () => HttpResponse.json([])),
+  http.get("*/api/orders/:id/payments", () => HttpResponse.json([])),
+  http.get("*/api/order-payments", () => HttpResponse.json([])),
+  http.get("*/api/cash-queue", () => HttpResponse.json([])),
+  http.get("*/api/deposits", () => HttpResponse.json([])),
   http.get("*/api/dashboard", ({ request }) => {
     const url = new URL(request.url);
     const day = url.searchParams.get("from") ?? "2026-01-01";
@@ -81,7 +85,7 @@ export const server = setupServer(
       customers_in_debt: 0,
       over_limit: [],
       over_limit_count: 0,
-      awaiting_confirmation: 0,
+      awaiting_payment: 0,
       pending_increases: 0,
       unexited_withdrawals: 0,
       closing_differences: [],

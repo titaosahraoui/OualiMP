@@ -46,7 +46,7 @@ def test_today_figures(admin_client, agent_client, cashier_client, guard_client,
     assert (cash["count"], cash["amount"]) == (1, "23324.00")
     p1 = next(p for p in d["plants"] if p["code"] == "P1")
     assert (p1["delivered_m3"], p1["loads"], p1["orders_confirmed"], p1["sales_ttc"]) == ("1.50", 1, 1, "23324.00")
-    assert (d["unexited_withdrawals"], d["awaiting_confirmation"], d["pending_increases"]) == (1, 0, 0)
+    assert (d["unexited_withdrawals"], d["awaiting_payment"], d["pending_increases"]) == (1, 0, 0)
     assert [r["day"] for r in d["days"]] == ["2026-11-18"]
 
 
@@ -154,7 +154,7 @@ def test_attention_lists(admin_client, agent_client, cashier_client, manager_cli
     agent_client.post(f"/api/orders/{o['id']}/increases", json={"quantity_m3": "1.00"})
     assert cashier_client.post("/api/cash-closings", json={"counted_cash": "23124.00", "note": "Manque 200"}).status_code == 201  # -200.00
     d = dash(admin_client)
-    assert (d["awaiting_confirmation"], d["pending_increases"]) == (1, 1)
+    assert (d["awaiting_payment"], d["pending_increases"]) == (1, 1)
     assert [(r["day"], r["difference"]) for r in d["closing_differences"]] == [("2026-11-18", "-200.00")]
     assert len(d["overrides"]) == 1
     ov = d["overrides"][0]
@@ -203,7 +203,7 @@ def test_big_totals_serialise():
         from_day=date(2026, 1, 1), to_day=date(2026, 12, 31),
         delivered_m3=Decimal("12000.00"), loads=900, sales_ttc=Decimal("1000000000000.00"), credits_ttc=zero,
         deposits_total=zero, cash_collected=zero, deposits_by_method=[], plants=[], total_debt=zero,
-        customers_in_debt=0, over_limit=[], over_limit_count=0, awaiting_confirmation=0, pending_increases=0, unexited_withdrawals=0,
+        customers_in_debt=0, over_limit=[], over_limit_count=0, awaiting_payment=0, pending_increases=0, unexited_withdrawals=0,
         closing_differences=[], overrides=[], days=[],
     ).model_dump(mode="json")
     assert (out["delivered_m3"], out["sales_ttc"]) == ("12000.00", "1000000000000.00")
