@@ -45,6 +45,7 @@ const PREVIEW = {
   paid: "0.00",
   left_to_pay: "119952.00",
   balance: "0.00",
+  available_balance: "0.00",
   credit_limit: "200000.00",
   balance_after: "-119952.00",
   within_limit: true,
@@ -217,6 +218,7 @@ it("over-limit increase without override disables confirm", async () => {
         paid: "0.00",
         left_to_pay: "22840.00",
         balance: "-190000.00",
+        available_balance: "0.00",
         credit_limit: "200000.00",
         balance_after: "-212840.00",
         within_limit: false,
@@ -290,4 +292,49 @@ it("an amount above what is left to pay is refused before sending", async () => 
   await user.type(amount, "20000");
   expect(screen.getByText(/Le montant dépasse le reste à payer/)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Encaisser" })).toBeDisabled();
+});
+
+it("Utiliser le solde pre-fills the available balance and pays by Account Debit, never above it", async () => {
+  mockMe(cashier);
+  mockOrderAndPreview({ ...PREVIEW, balance: "50000.00", available_balance: "50000.00" });
+  let body: unknown = null;
+  server.use(
+    http.post("*/api/orders/o1/payments", async ({ request }) => {
+      body = await request.json();
+      return HttpResponse.json({ detail: "insufficient_balance" }, { status: 409 });
+    }),
+  );
+  const { user } = renderApp("/orders/o1");
+  const available = await screen.findByText("Solde disponible");
+  expect(within(available.parentElement!).getByText(money("50000.00"))).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Utiliser le solde" }));
+  expect(screen.getByRole("radio", { name: "Solde du compte" })).toBeChecked();
+  const amount = screen.getByLabelText(/Montant \(DA\)/);
+  expect(amount).toHaveValue("50000,00");
+
+  await user.clear(amount);
+  await user.type(amount, "50 001");
+  expect(screen.getByText(/Le montant dépasse le solde disponible/)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Encaisser" })).toBeDisabled();
+
+  await user.clear(amount);
+  await user.type(amount, "50 000");
+  await user.click(screen.getByRole("button", { name: "Encaisser" }));
+  expect(await screen.findByText("Le solde disponible du client est insuffisant")).toBeInTheDocument();
+  expect(body).toEqual({ method: "account_debit", amount: "50000", reference: null, bank: null });
+});
+
+it("Utiliser le solde stops at what is left to pay", async () => {
+  mockMe(cashier);
+  mockOrderAndPreview({ ...PREVIEW, paid: "100000.00", left_to_pay: "19952.00", available_balance: "50000.00" });
+  const { user } = renderApp("/orders/o1");
+  await user.click(await screen.findByRole("button", { name: "Utiliser le solde" }));
+  expect(screen.getByLabelText(/Montant \(DA\)/)).toHaveValue("19952,00");
+});
+
+it("no available balance: Utiliser le solde is disabled", async () => {
+  mockMe(cashier);
+  mockOrderAndPreview({ ...PREVIEW, available_balance: "0.00" });
+  renderApp("/orders/o1");
+  expect(await screen.findByRole("button", { name: "Utiliser le solde" })).toBeDisabled();
 });

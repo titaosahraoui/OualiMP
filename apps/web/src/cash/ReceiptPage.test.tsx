@@ -27,7 +27,7 @@ it("shows the receipt content", async () => {
   server.use(http.get("*/api/deposits/d1/receipt", () => HttpResponse.json(RECEIPT)));
   renderApp("/cash/receipts/d1");
   expect(await screen.findByText("Béton Ouali")).toBeInTheDocument();
-  expect(screen.getByText("REÇU DE VERSEMENT")).toBeInTheDocument();
+  expect(screen.getByText("REÇU D'ALIMENTATION DE COMPTE")).toBeInTheDocument();
   expect(screen.getByText("RC-2026-000001")).toBeInTheDocument();
   expect(screen.getByText("18/11/2026 10:05")).toBeInTheDocument();
   expect(screen.getByText("Sarl Batir")).toBeInTheDocument();

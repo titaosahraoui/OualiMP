@@ -28,8 +28,6 @@ def test_deposit_credits_account_and_numbers_receipt(db, customer, freezer):
     [
         ({"method": "cheque", "bank": "BNA"}, "reference_required"),
         ({"method": "cheque", "reference": "123"}, "bank_required"),
-        ({"method": "transfer"}, "reference_required"),
-        ({"method": "bank_deposit", "reference": "9"}, "bank_required"),
     ],
 )
 def test_method_details_required(cashier_client, customer, extra, code):
@@ -37,8 +35,15 @@ def test_method_details_required(cashier_client, customer, extra, code):
 
 
 def test_blank_reference_counts_as_missing(cashier_client, customer):
-    r = deposit(cashier_client, customer, method="transfer", reference="   ")
+    r = deposit(cashier_client, customer, method="cheque", reference="   ", bank="BNA")
     assert r.json() == {"detail": "reference_required"}
+
+
+@pytest.mark.parametrize("method", ["transfer", "card", "bank_deposit"])
+def test_a_top_up_is_cash_or_cheque_only(cashier_client, customer, method):
+    """ADR 0004: past transfer/card/bank Deposits stay in history, but no new Top-up takes them."""
+    r = deposit(cashier_client, customer, method=method, reference="VIR-1", bank="BNA")
+    assert (r.status_code, r.json()) == (422, {"detail": "invalid_request"})
 
 
 def test_control_characters_refused(cashier_client, customer):
@@ -132,9 +137,8 @@ def test_deposit_just_after_algiers_midnight(db, customer, freezer):
     assert cashier_client.get("/api/deposits?day=2026-12-31").json() == []
 
 
-@pytest.mark.parametrize("method", ["cash", "card"])
-def test_cash_and_card_need_no_reference_or_bank(cashier_client, customer, method):
-    r = deposit(cashier_client, customer, method=method)
+def test_cash_needs_no_reference_or_bank(cashier_client, customer):
+    r = deposit(cashier_client, customer, method="cash")
     assert (r.status_code, r.json()["reference"], r.json()["bank"]) == (201, None, None)
 
 

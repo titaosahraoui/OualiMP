@@ -65,6 +65,7 @@ const PREVIEW = {
   paid: "0.00",
   left_to_pay: "142612.58",
   balance: "-100000.00",
+  available_balance: "0.00",
   credit_limit: "200000.00",
   balance_after: "-242612.58",
   within_limit: false,

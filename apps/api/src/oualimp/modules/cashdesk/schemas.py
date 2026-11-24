@@ -1,5 +1,6 @@
 import uuid
 from datetime import date, datetime
+from enum import StrEnum
 
 from pydantic import BaseModel
 
@@ -9,9 +10,16 @@ from oualimp.money import Money, PositiveMoney, SignedMoney
 from oualimp.text import optional_text, required_text
 
 
+class TopUpMethod(StrEnum):
+    """What a new Account Top-up accepts (ADR 0004). Past Deposits keep their method (`DepositMethod`)."""
+
+    CASH = DepositMethod.CASH.value
+    CHEQUE = DepositMethod.CHEQUE.value
+
+
 class DepositIn(BaseModel):
     customer_id: uuid.UUID
-    method: DepositMethod
+    method: TopUpMethod
     amount: PositiveMoney
     reference: optional_text(40) = None
     bank: optional_text(80) = None
@@ -106,6 +114,7 @@ class PaymentPreviewOut(BaseModel):
     paid: Money
     left_to_pay: Money
     balance: SignedMoney
+    available_balance: Money  # what an Account Debit may take now
     credit_limit: Money
     balance_after: SignedMoney
     within_limit: bool

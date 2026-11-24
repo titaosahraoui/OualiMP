@@ -167,3 +167,73 @@ def test_closed_cash_desk_refuses_payments(agent_client, cashier_client, db, cus
     o = make_order(agent_client, db, customer)
     assert cashier_client.post("/api/cash-closings", json={"counted_cash": "0.00"}).status_code == 201
     assert pay(cashier_client, o, "100.00").json() == {"detail": "cash_desk_closed"}
+
+
+def top_up(c, customer, amount):
+    r = c.post("/api/deposits", json={"customer_id": str(customer.id), "method": "cash", "amount": amount})
+    assert r.status_code == 201, r.json()
+
+
+def test_account_debit_and_cash_confirm_the_order_and_empty_the_balance(agent_client, cashier_client, db, customer):
+    top_up(cashier_client, customer, "10000.00")
+    o = make_order(agent_client, db, customer)
+    assert cashier_client.get(f"/api/orders/{o['id']}/payment").json()["available_balance"] == "10000.00"
+
+    r = pay(cashier_client, o, "10000.00", method="account_debit")
+    assert r.status_code == 201, r.json()
+    assert (r.json()["payment"]["method"], r.json()["payment"]["left_after"]) == ("account_debit", "13324.00")
+    assert r.json()["confirmation"] is None
+    prev = cashier_client.get(f"/api/orders/{o['id']}/payment").json()
+    assert (prev["paid"], prev["available_balance"]) == ("10000.00", "0.00")
+
+    r = pay(cashier_client, o, "13324.00")
+    assert r.json()["confirmation"]["status"] == "open"
+
+    acc = account(cashier_client, customer)
+    assert acc["balance"] == "0.00"
+    kinds = sorted((e["kind"], e["amount"]) for e in acc["entries"])  # the Account Debit posts no entry
+    assert kinds == [("deposit", "10000.00"), ("order_charge", "-23324.00"), ("order_payment", "13324.00")]
+
+
+def test_account_debit_over_the_available_balance_is_refused(agent_client, cashier_client, db, customer):
+    top_up(cashier_client, customer, "10000.00")
+    o = make_order(agent_client, db, customer)
+    r = pay(cashier_client, o, "10000.01", method="account_debit")
+    assert (r.status_code, r.json()) == (409, {"detail": "insufficient_balance"})
+    assert cashier_client.get(f"/api/orders/{o['id']}/payments").json() == []
+
+
+def test_account_debit_never_takes_a_balance_in_debt_lower(agent_client, cashier_client, db, customer):
+    o1 = make_order(agent_client, db, customer)
+    customer.credit_limit = 30000
+    db.flush()
+    assert cashier_client.post(f"/api/orders/{o1['id']}/confirm-payment").status_code == 200  # -23324.00
+    o2 = make_order(agent_client, db, customer)
+    assert cashier_client.get(f"/api/orders/{o2['id']}/payment").json()["available_balance"] == "0.00"
+    assert pay(cashier_client, o2, "1.00", method="account_debit").json() == {"detail": "insufficient_balance"}
+
+
+def test_a_top_up_used_by_a_pending_account_debit_cannot_be_cancelled(agent_client, cashier_client, db, customer):
+    """Otherwise the Order would still count the debit as paid with no money behind it, and its last
+    payment would confirm it into Debt."""
+    r = cashier_client.post("/api/deposits", json={"customer_id": str(customer.id), "method": "cash", "amount": "10000.00"})
+    d = r.json()
+    o = make_order(agent_client, db, customer)
+    assert pay(cashier_client, o, "6000.00", method="account_debit").status_code == 201
+
+    r = cashier_client.post(f"/api/deposits/{d['id']}/cancel", json={"reason": "Erreur de saisie"})
+    assert (r.status_code, r.json()) == (409, {"detail": "top_up_in_use"})
+    assert account(cashier_client, customer)["balance"] == "10000.00"
+
+
+def test_money_paid_toward_another_unconfirmed_order_is_not_available(agent_client, cashier_client, db, customer):
+    """Cash paid on one Order sits on the balance until that Order is confirmed: it is not the Customer's to spend."""
+    top_up(cashier_client, customer, "5000.00")
+    o1 = make_order(agent_client, db, customer)
+    o2 = make_order(agent_client, db, customer)
+    assert pay(cashier_client, o1, "3000.00", method="account_debit").status_code == 201
+    assert pay(cashier_client, o1, "8000.00").status_code == 201  # cash on o1: balance 13000.00
+
+    assert cashier_client.get(f"/api/orders/{o2['id']}/payment").json()["available_balance"] == "2000.00"
+    assert pay(cashier_client, o2, "2000.01", method="account_debit").json() == {"detail": "insufficient_balance"}
+    assert pay(cashier_client, o2, "2000.00", method="account_debit").status_code == 201
