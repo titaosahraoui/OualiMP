@@ -101,7 +101,7 @@ def test_excluded_things(admin_client, agent_client, cashier_client, guard_clien
     assert (cheque["count"], cheque["amount"]) == (0, "0.00")
 
 
-def test_internal_order_delivers_without_sales(admin_client, agent_client, manager_client, guard_client, db, freezer):
+def test_internal_order_delivers_without_sales(admin_client, agent_client, cashier_client, guard_client, db, freezer):
     freezer.move_to("2026-11-18T10:00:00Z")
     plant, b25, _ = priced_plant(db)
     body = {
@@ -109,7 +109,8 @@ def test_internal_order_delivers_without_sales(admin_client, agent_client, manag
         "km": 0, "product_id": str(b25.id), "admixture_id": None, "with_pump": False, "collected": True, "quantity_m3": "2.00",
     }
     o = agent_client.post("/api/orders", json=body).json()
-    assert manager_client.post(f"/api/orders/{o['id']}/approve").status_code == 200
+    r = cashier_client.post(f"/api/orders/{o['id']}/payments", json={"method": "internal", "amount": "0.00"})
+    assert r.status_code == 201, r.json()
     exit_load(agent_client, guard_client, o["id"], "2.00")
     d = dash(admin_client)
     assert (d["delivered_m3"], d["loads"], d["sales_ttc"]) == ("2.00", 1, "0.00")

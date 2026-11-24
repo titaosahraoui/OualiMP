@@ -28,32 +28,22 @@ function countOf(list: UseQueryResult<unknown[]>): number | string | null {
 }
 
 /** The Commercial Agent's follow-ups, which the Manager shares. */
-function SalesTasks({ manager }: { manager: boolean }) {
+function SalesTasks() {
   const { t } = useTranslation();
-  // Sales only: Internal Orders wait for a Manager, not the cash desk (and get their own card).
-  const awaiting = useOrders({ status: "awaiting_payment", kind: "sale", limit: ORDERS_MAX });
+  // Sales and Internal Orders alike wait at the cash desk.
+  const awaiting = useOrders({ status: "awaiting_payment", limit: ORDERS_MAX });
   const delivering = useOrders({ status: "in_progress", limit: ORDERS_MAX });
   return (
     <>
       <TaskCard label={t("home.awaitingCashier")} count={countOf(awaiting)} to="/orders?status=awaiting_payment" />
       <TaskCard label={t("home.delivering")} count={countOf(delivering)} to="/orders?status=in_progress" />
-      {manager && <InternalToApprove />}
     </>
-  );
-}
-
-/** Internal Orders only a Manager approves; left waiting, they hold up a site. */
-function InternalToApprove() {
-  const { t } = useTranslation();
-  const internal = useOrders({ status: "awaiting_payment", kind: "internal", limit: ORDERS_MAX });
-  return (
-    <TaskCard label={t("home.internalToApprove")} count={countOf(internal)} to="/orders?status=awaiting_payment" tone="attention" />
   );
 }
 
 function CashierTasks() {
   const { t } = useTranslation();
-  const orders = useOrders({ status: "awaiting_payment", kind: "sale", limit: ORDERS_MAX });
+  const orders = useOrders({ status: "awaiting_payment", limit: ORDERS_MAX });
   const increases = useOrderIncreases({ status: "pending", limit: ORDERS_MAX });
   return (
     <>
@@ -108,7 +98,7 @@ export function HomePage() {
         </Stack>
       </Card>
       <SimpleGrid cols={{ base: 1, sm: 2, md: 3 }}>
-        {(role === "commercial_agent" || role === "manager") && <SalesTasks manager={role === "manager"} />}
+        {(role === "commercial_agent" || role === "manager") && <SalesTasks />}
         {role === "cashier" && <CashierTasks />}
       </SimpleGrid>
       {shortcut && (

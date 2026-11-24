@@ -78,18 +78,19 @@ function mockOrder(order: object) {
 const agent = { ...AGENT, plants: [P1] };
 const manager = { ...MANAGER, plants: [P1] };
 
-it("agent sees Annuler but not Approuver on an awaiting internal order; manager sees both", async () => {
+it("an awaiting internal order can be cancelled by the agent or manager, but only the cash desk confirms it", async () => {
   mockMe(agent);
   mockOrder(INTERNAL);
   const first = renderApp("/orders/o2");
   expect(await screen.findByRole("button", { name: "Annuler" })).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Approuver" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Confirmer (interne)" })).toBeNull();
   first.unmount();
 
   mockMe(manager);
   renderApp("/orders/o2");
-  expect(await screen.findByRole("button", { name: "Approuver" })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Annuler" })).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "Annuler" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Approuver" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Confirmer (interne)" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Modifier la remise" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Accorder une dérogation" })).toBeNull();
 });
@@ -160,19 +161,20 @@ it("manager changes the discount", async () => {
   await waitFor(() => expect(bodies).toEqual([{ discount_pct: "8" }]));
 });
 
-it("manager approves an internal order", async () => {
-  mockMe(manager);
+it("the cashier confirms an internal order with the Internal method, without a money form", async () => {
+  mockMe({ ...CASHIER, plants: [P1] });
   mockOrder(INTERNAL);
-  let approved = 0;
+  const bodies: unknown[] = [];
   server.use(
-    http.post("*/api/orders/o2/approve", () => {
-      approved += 1;
-      return HttpResponse.json({ ...INTERNAL, status: "open" });
+    http.post("*/api/orders/o2/payments", async ({ request }) => {
+      bodies.push(await request.json());
+      return HttpResponse.json({}, { status: 500 });
     }),
   );
   const { user } = renderApp("/orders/o2");
-  await user.click(await screen.findByRole("button", { name: "Approuver" }));
-  await waitFor(() => expect(approved).toBe(1));
+  await user.click(await screen.findByRole("button", { name: "Confirmer (interne)" }));
+  await waitFor(() => expect(bodies).toEqual([{ method: "internal", amount: "0.00", reference: null, bank: null }]));
+  expect(screen.queryByRole("button", { name: "Encaisser" })).toBeNull();
 });
 
 it("override dialog shows balance after and the limit, then posts the reason", async () => {

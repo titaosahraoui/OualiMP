@@ -174,7 +174,7 @@ Agent: create Order ──▶ Cashier: Deposit? + Payment Confirmation ──▶
                                                                         │
                                                 Gate Guard: scan BL ──▶ Exited = delivered
 ```
-- Internal Orders (e.g. Sarl Ouali): no price, no account; Manager approval replaces Payment Confirmation.
+- Internal Orders (e.g. Sarl Ouali): no price, no account; they wait in the cash desk queue and the Cashier confirms them with an Internal Order Payment (amount 0, no ledger entry, but a Receipt). Their quantity increases are still approved by a Manager.
 - A Withdrawal never touches money. Second scan of the same BL is refused ("already exited at hh:mm").
 - Cancelled Withdrawal returns quantity; its number stays, marked cancelled.
 - Problems after exit → Manager Adjustment (quantity returned and/or credit amount) with mandatory reason.

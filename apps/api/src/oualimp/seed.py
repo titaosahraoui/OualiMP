@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from oualimp.clock import algiers_day, now_utc
 from oualimp.modules import cashdesk, gate
 from oualimp.modules.accounts import EntryKind, post_entry
-from oualimp.modules.cashdesk import DepositMethod
+from oualimp.modules.cashdesk import DepositMethod, OrderPaymentMethod
 from oualimp.modules.concrete import OrderKind, create_withdrawal
 from oualimp.modules.concrete import adjustments as concrete_adjustments
 from oualimp.modules.concrete import changes as concrete_changes
@@ -342,16 +342,19 @@ def seed(db: Session) -> list[str]:
                 dest="Barrage, Mascara")
     r.add(f"{o12.number}: Oran, awaiting confirmation, 10% Manager discount")
 
-    # 13. Internal Order approved by the Manager, delivered, then an approved increase.
+    # 13. Internal Order confirmed at the cash desk with the Internal method, delivered, then an approved increase.
     o13 = order(agent_bld, bld, "10", internal="Sarl Ouali — dépôt central", product="B15", dest="Dépôt central")
-    concrete_orders.approve_internal(db, o13.id, manager)
+    cashdesk.record_order_payment(
+        db, order_id=o13.id, method=OrderPaymentMethod.INTERNAL, amount=D("0"), reference=None, bank=None,
+        actor=cashier,
+    )
     exit_gate(load(o13, "8", truck1, drv1))
     inc13 = concrete_changes.request_increase(db, o13.id, quantity_m3=D("2"), actor=agent_bld)
     concrete_changes.approve_increase(db, inc13.id, manager)
-    r.add(f"{o13.number}: internal, approved, 8 m3 exited, +2 m3 approved")
+    r.add(f"{o13.number}: internal, confirmed at the cash desk, 8 m3 exited, +2 m3 approved")
 
-    # 14. Internal Order awaiting the Manager's approval.
+    # 14. Internal Order waiting in the cash desk queue.
     o14 = order(agent_orn, orn, "5", internal="Sarl Ouali — atelier Oran", product="B20", dest="Atelier")
-    r.add(f"{o14.number}: internal, awaiting approval")
+    r.add(f"{o14.number}: internal, awaiting the cash desk")
 
     return r.lines

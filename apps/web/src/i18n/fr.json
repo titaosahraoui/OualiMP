@@ -94,6 +94,8 @@
     "bank_required": "La banque est obligatoire pour ce mode de paiement",
     "already_cancelled": "Ce versement est déjà annulé",
     "cash_desk_closed": "La caisse de ce jour est clôturée",
+    "method_not_allowed": "Ce mode de paiement n'est pas possible pour cette commande",
+    "amount_required": "Le montant doit être supérieur à zéro",
     "cancel_not_allowed": "Vous ne pouvez pas annuler ce versement",
     "already_closed": "La caisse de ce jour est déjà clôturée",
     "note_required": "Une note est obligatoire lorsqu'il y a un écart",
@@ -340,7 +342,8 @@
     "cheque": "Chèque",
     "transfer": "Virement",
     "card": "Carte bancaire",
-    "bank_deposit": "Versement bancaire"
+    "bank_deposit": "Versement bancaire",
+    "internal": "Interne"
   },
   "orderStatus": {
     "awaiting_payment": "En attente de paiement",
@@ -458,7 +461,6 @@
     "cancelConfirm": "Confirmer l'annulation",
     "back": "Retour",
     "changeDiscount": "Modifier la remise",
-    "approve": "Approuver",
     "override": "Accorder une dérogation",
     "overrideTitle": "Dérogation pour {{number}}",
     "overrideGrant": "Accorder",
@@ -535,7 +537,11 @@
     "printReceipt": "Imprimer le reçu",
     "orOnAccount": "ou confirmer sur le compte client",
     "paymentsTitle": "Paiements reçus",
-    "increaseBadge": "Augmentation"
+    "increaseBadge": "Augmentation",
+    "internalTitle": "Commande interne",
+    "internalHelp": "Commande interne : pas de prix, aucun encaissement. Confirmez-la pour permettre les enlèvements ; un reçu est émis.",
+    "internalConfirm": "Confirmer (interne)",
+    "internalConfirmed": "Paiement interne {{number}} enregistré : la commande est confirmée"
   },
   "common": {
     "save": "Enregistrer",
@@ -953,7 +959,6 @@
   "home": {
     "awaitingCashier": "Commandes en attente de paiement",
     "delivering": "Commandes en cours de livraison",
-    "internalToApprove": "Commandes internes à approuver",
     "ordersToConfirm": "Commandes à encaisser",
     "increasesToConfirm": "Augmentations à encaisser",
     "recordDeposit": "Encaisser un versement"

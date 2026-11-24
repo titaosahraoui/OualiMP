@@ -46,7 +46,7 @@ class PaymentPreview:
 @dataclass(frozen=True)
 class ConfirmationResult:
     order: Order
-    balance_after: Decimal
+    balance_after: Decimal | None  # None for an Internal Order: no Customer Account
     override_used: bool
     amount_ttc: Decimal
 
@@ -147,6 +147,8 @@ def _confirm(db: Session, charge: PendingCharge, actor: CurrentUser) -> Confirma
     """Post the charge to the Customer Account, then apply it. An unused Override of the Order is
     consumed by this confirmation whether or not it was needed."""
     order = charge.order
+    if order.customer_id is None:
+        raise CashdeskError("method_not_allowed")  # an Internal Order is confirmed by an Internal payment only
     customer = get_customer(db, order.customer_id)
     if not customer.active:
         raise CashdeskError("customer_inactive")
