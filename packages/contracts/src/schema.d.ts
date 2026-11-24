@@ -897,23 +897,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/orders/{order_id}/approve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Approve Internal */
-        post: operations["approve_internal_api_orders__order_id__approve_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/orders/{order_id}/cancel": {
         parameters: {
             query?: never;
@@ -1555,7 +1538,7 @@ export interface components {
         /** ConfirmationOut */
         ConfirmationOut: {
             /** Balance After */
-            balance_after: string;
+            balance_after: string | null;
             /** Number */
             number: string;
             /**
@@ -1825,7 +1808,7 @@ export interface components {
              * Format: uuid
              */
             customer_id: string;
-            method: components["schemas"]["DepositMethod"];
+            method: components["schemas"]["TopUpMethod"];
             /** Note */
             note?: string | null;
             /** Reference */
@@ -2375,7 +2358,7 @@ export interface components {
          * OrderPaymentMethod
          * @enum {string}
          */
-        OrderPaymentMethod: "cash" | "cheque";
+        OrderPaymentMethod: "cash" | "cheque" | "internal" | "account_debit";
         /** OrderPaymentOut */
         OrderPaymentOut: {
             /** Amount */
@@ -2393,11 +2376,8 @@ export interface components {
             cashier_name: string;
             /** Charge Ttc */
             charge_ttc: string;
-            /**
-             * Customer Id
-             * Format: uuid
-             */
-            customer_id: string;
+            /** Customer Id */
+            customer_id: string | null;
             /** Customer Name */
             customer_name: string;
             /**
@@ -2654,6 +2634,8 @@ export interface components {
         };
         /** PaymentPreviewOut */
         PaymentPreviewOut: {
+            /** Available Balance */
+            available_balance: string;
             /** Balance */
             balance: string;
             /** Balance After */
@@ -2903,15 +2885,13 @@ export interface components {
         };
         /** QueueItemOut */
         QueueItemOut: {
-            /**
-             * Customer Id
-             * Format: uuid
-             */
-            customer_id: string;
+            /** Customer Id */
+            customer_id: string | null;
             /** Customer Name */
             customer_name: string;
             /** Increase Id */
             increase_id: string | null;
+            kind: components["schemas"]["OrderKind"];
             /** Left To Pay */
             left_to_pay: string;
             /** Number */
@@ -3042,6 +3022,12 @@ export interface components {
             /** Rented */
             rented: boolean;
         };
+        /**
+         * TopUpMethod
+         * @description What a new Account Top-up accepts (ADR 0004). Past Deposits keep their method (`DepositMethod`).
+         * @enum {string}
+         */
+        TopUpMethod: "cash" | "cheque";
         /** UserCreateIn */
         UserCreateIn: {
             /** Full Name */
@@ -5838,56 +5824,6 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Unprocessable Content */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    approve_internal_api_orders__order_id__approve_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                order_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OrderOut"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Conflict */
-            409: {
                 headers: {
                     [name: string]: unknown;
                 };

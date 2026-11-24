@@ -61,6 +61,8 @@ class Deposit(UUIDPk, Base):
 class OrderPaymentMethod(StrEnum):
     CASH = "cash"
     CHEQUE = "cheque"
+    INTERNAL = "internal"  # Internal Orders only: amount 0, no Customer, no ledger entry
+    ACCOUNT_DEBIT = "account_debit"  # from the available balance; posts no ledger entry
 
 
 class OrderPayment(UUIDPk, Base):
@@ -70,7 +72,12 @@ class OrderPayment(UUIDPk, Base):
 
     __tablename__ = "order_payment"
     __table_args__ = (
-        CheckConstraint("amount > 0", name="order_payment_amount_positive"),
+        CheckConstraint("amount > 0 or (method = 'internal' and amount = 0)", name="order_payment_amount_positive"),
+        CheckConstraint(
+            "(method = 'internal' and customer_id is null and internal_recipient is not null)"
+            " or (method <> 'internal' and customer_id is not null and internal_recipient is null)",
+            name="order_payment_internal_no_customer",
+        ),
         Index("ix_order_payment_order", "order_id", "increase_id"),
         Index("ix_order_payment_cashier_at", "cashier_id", "at"),
     )
@@ -79,7 +86,8 @@ class OrderPayment(UUIDPk, Base):
     order_id: Mapped[uuid.UUID]
     increase_id: Mapped[uuid.UUID | None]
     order_number: Mapped[str] = mapped_column(String(32))
-    customer_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("customer.id"))
+    customer_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("customer.id"))
+    internal_recipient: Mapped[str | None] = mapped_column(String(120))  # snapshot, Internal payments only
     method: Mapped[OrderPaymentMethod] = mapped_column(
         Enum(OrderPaymentMethod, name="order_payment_method", values_callable=lambda e: [m.value for m in e])
     )
@@ -96,7 +104,12 @@ class OrderPayment(UUIDPk, Base):
     cancelled_by: Mapped[uuid.UUID | None]
     cancel_reason: Mapped[str | None] = mapped_column(String(500))
 
-    customer: Mapped[Customer] = relationship(lazy="joined")
+    customer: Mapped[Customer | None] = relationship(lazy="joined")
+
+    @property
+    def payer_name(self) -> str:
+        """The Customer, or the Internal Order's recipient."""
+        return self.customer.display_name if self.customer is not None else self.internal_recipient or ""
 
 
 class CashClosing(UUIDPk, Base):

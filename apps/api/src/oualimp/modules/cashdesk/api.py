@@ -9,7 +9,14 @@ from oualimp.clock import algiers_day, now_utc
 from oualimp.db import get_db
 from oualimp.modules.accounts import balance
 from oualimp.modules.cashdesk import closings, confirmations, deposits as service, order_payments, overrides
-from oualimp.modules.cashdesk.models import CashClosing, Deposit, OrderPayment, Override, OverrideRequest
+from oualimp.modules.cashdesk.models import (
+    CashClosing,
+    Deposit,
+    DepositMethod,
+    OrderPayment,
+    Override,
+    OverrideRequest,
+)
 from oualimp.modules.cashdesk.schemas import (
     CancelIn,
     ClosingIn,
@@ -77,7 +84,8 @@ def out(d: Deposit, *, balance_after: Decimal | None = None) -> DepositOut:
 
 @deposits_router.post("", status_code=201, responses={403: {}, 404: {}, 409: {}, 422: {}})
 def record_deposit(body: DepositIn, db: Session = Depends(get_db), me: CurrentUser = CASHIER) -> DepositOut:
-    deposit = service.record_deposit(db, **body.model_dump(), actor=me)
+    fields = body.model_dump() | {"method": DepositMethod(body.method)}
+    deposit = service.record_deposit(db, **fields, actor=me)
     current = balance(db, deposit.customer_id)
     db.commit()
     return out(deposit, balance_after=current)
@@ -200,6 +208,7 @@ def payment_preview_out(p: confirmations.PaymentPreview) -> PaymentPreviewOut:
         paid=p.paid,
         left_to_pay=p.left_to_pay,
         balance=p.balance,
+        available_balance=p.available_balance,
         balance_after=p.balance_after,
         covered=p.covered,
         override=None if p.override is None else override_out(p.override),
@@ -306,7 +315,7 @@ def order_payment_out(p: OrderPayment) -> OrderPaymentOut:
         increase_id=p.increase_id,
         order_number=p.order_number,
         customer_id=p.customer_id,
-        customer_name=p.customer.display_name,
+        customer_name=p.payer_name,
         method=p.method,
         amount=p.amount,
         charge_ttc=p.charge_ttc,
@@ -377,7 +386,9 @@ def order_payment_receipt(
         company_name=request.app.state.settings.company_name,
         number=p.number,
         at=p.at,
-        customer=ReceiptCustomer(display_name=c.display_name, phone=c.phone, nif=c.nif),
+        customer=ReceiptCustomer(display_name=p.payer_name, phone=None, nif=None)
+        if c is None
+        else ReceiptCustomer(display_name=c.display_name, phone=c.phone, nif=c.nif),
         order_number=p.order_number,
         is_increase=p.increase_id is not None,
         charge_ttc=p.charge_ttc,
@@ -398,9 +409,10 @@ def cash_queue(db: Session = Depends(get_db), me: CurrentUser = DESK) -> list[Qu
             order_id=i.charge.order.id,
             increase_id=i.charge.increase_id,
             number=i.charge.order.number,
+            kind=i.charge.order.kind,
             plant_name=i.charge.order.plant.name,
             customer_id=i.charge.order.customer_id,
-            customer_name=i.charge.order.customer.display_name,
+            customer_name=i.payer_name,
             since=i.charge.since,
             total_ttc=i.charge.amount,
             paid=i.paid,

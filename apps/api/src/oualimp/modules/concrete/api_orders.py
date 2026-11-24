@@ -230,14 +230,6 @@ def set_pump(
     return out
 
 
-@router.post("/{order_id}/approve", responses={403: {}, 404: {}, 409: {}, 422: {}})
-def approve_internal(order_id: uuid.UUID, db: Session = Depends(get_db), me: CurrentUser = MANAGERS) -> OrderOut:
-    order = service.approve_internal(db, order_id, me)
-    out = order_out(db, order)
-    db.commit()
-    return out
-
-
 @router.post("/{order_id}/reduce", responses={403: {}, 404: {}, 409: {}, 422: {}})
 def reduce_quantity(
     order_id: uuid.UUID,

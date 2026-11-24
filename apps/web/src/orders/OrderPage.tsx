@@ -7,12 +7,12 @@ import { ApiError, errorMessage } from "../api/errors";
 import { useAuth } from "../auth/AuthProvider";
 import { FleetPicker } from "../fleet/FleetPicker";
 import { OrderPaymentsCard } from "../cash/OrderPaymentsCard";
+import { InternalPaymentPanel } from "../cash/InternalPaymentPanel";
 import { PaymentPanel } from "../cash/PaymentPanel";
 import { formatDateTime, formatDzd, formatM3, formatPct } from "../format";
 import { parseDiscount } from "./parse";
 import { useIncreasePaymentPreview } from "./increaseQueries";
 import {
-  useApproveOrder,
   useCancelOrder,
   useChangeDiscount,
   useConfirmPayment,
@@ -233,7 +233,6 @@ export function OrderPage() {
   const { id = "" } = useParams();
   const { user } = useAuth();
   const orderQuery = useOrder(id);
-  const approve = useApproveOrder(id);
   const confirm = useConfirmPayment(id);
   const [dialog, setDialog] = useState<Dialog>(null);
 
@@ -292,14 +291,8 @@ export function OrderPage() {
               {t("orders.override")}
             </Button>
           )}
-          {awaiting && isManager && !isSale && (
-            <Button loading={approve.isPending} onClick={() => approve.mutate()}>
-              {t("orders.approve")}
-            </Button>
-          )}
         </Group>
       </Group>
-      <ErrorAlert error={approve.error} />
       {confirm.isSuccess && (
         <Alert color="green" role="status">
           {t("payment.confirmed")}
@@ -307,6 +300,7 @@ export function OrderPage() {
       )}
       {/* The Cashier's job on this page comes first. */}
       {awaiting && isSale && isCashier && <PaymentPanel order={order} confirm={confirm} />}
+      {awaiting && !isSale && isCashier && <InternalPaymentPanel orderId={order.id} />}
       {!awaiting && isSale && !!order.pending_increase && isCashier && (
         <PaymentPanel order={order} increaseId={order.pending_increase.id} />
       )}

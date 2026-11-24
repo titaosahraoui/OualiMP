@@ -19,9 +19,10 @@ from sqlalchemy.orm import Session
 from oualimp.clock import now_utc
 from oualimp.modules.accounts import EntryKind, balance, lock_account, post_entry
 from oualimp.modules.audit import record_event
+from oualimp.modules.cashdesk.available import available_balance
 from oualimp.modules.cashdesk.errors import CashdeskError
 from oualimp.modules.cashdesk.models import OrderPayment, Override, OverrideRequest, OverrideRequestStatus
-from oualimp.modules.concrete import Charge, Order, PendingCharge, open_charge, peek_charge
+from oualimp.modules.concrete import Charge, Order, OrderKind, PendingCharge, open_charge, peek_charge
 from oualimp.modules.customers import get_customer
 from oualimp.modules.identity import CurrentUser
 from oualimp.money import to_str
@@ -37,6 +38,7 @@ class PaymentPreview:
     paid: Decimal
     left_to_pay: Decimal
     balance: Decimal
+    available_balance: Decimal  # what an Account Debit may take now
     balance_after: Decimal
     covered: bool  # confirmable without an Override: fully paid, or the balance stays >= 0
     override: Override | None
@@ -46,7 +48,7 @@ class PaymentPreview:
 @dataclass(frozen=True)
 class ConfirmationResult:
     order: Order
-    balance_after: Decimal
+    balance_after: Decimal | None  # None for an Internal Order: no Customer Account
     override_used: bool
     amount_ttc: Decimal
 
@@ -98,6 +100,7 @@ def _preview(db: Session, charge: Charge) -> PaymentPreview:
         paid=paid,
         left_to_pay=max(Decimal("0.00"), charge.amount - paid),
         balance=current,
+        available_balance=available_balance(db, customer.id),
         balance_after=after,
         covered=paid >= charge.amount or after >= 0,
         override=unused_override(db, order.id),
@@ -119,6 +122,8 @@ def _confirm(db: Session, charge: PendingCharge, actor: CurrentUser) -> Confirma
     """Post the charge to the Customer Account, then apply it. An unused Override of the Order is
     consumed by this confirmation whether or not it was needed."""
     order = charge.order
+    if order.kind is OrderKind.INTERNAL:
+        raise CashdeskError("method_not_allowed")  # an Internal Order is confirmed by an Internal payment only
     customer = get_customer(db, order.customer_id)
     if not customer.active:
         raise CashdeskError("customer_inactive")

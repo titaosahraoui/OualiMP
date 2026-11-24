@@ -1,17 +1,25 @@
 import uuid
 from datetime import date, datetime
+from enum import StrEnum
 
 from pydantic import BaseModel
 
 from oualimp.modules.cashdesk.models import DepositMethod, OrderPaymentMethod, OverrideRequestStatus
-from oualimp.modules.concrete import OrderStatus
+from oualimp.modules.concrete import OrderKind, OrderStatus
 from oualimp.money import Money, PositiveMoney, SignedMoney
 from oualimp.text import optional_text, required_text
 
 
+class TopUpMethod(StrEnum):
+    """What a new Account Top-up accepts (ADR 0004). Past Deposits keep their method (`DepositMethod`)."""
+
+    CASH = DepositMethod.CASH.value
+    CHEQUE = DepositMethod.CHEQUE.value
+
+
 class DepositIn(BaseModel):
     customer_id: uuid.UUID
-    method: DepositMethod
+    method: TopUpMethod
     amount: PositiveMoney
     reference: optional_text(40) = None
     bank: optional_text(80) = None
@@ -130,6 +138,7 @@ class PaymentPreviewOut(BaseModel):
     paid: Money
     left_to_pay: Money
     balance: SignedMoney
+    available_balance: Money  # what an Account Debit may take now
     balance_after: SignedMoney
     covered: bool  # confirmable without an Override: fully paid, or the balance stays >= 0
     override: OverrideOut | None  # the Order's unused Override, if one was granted
@@ -141,13 +150,13 @@ class ConfirmationOut(BaseModel):
     number: str
     status: OrderStatus
     total_ttc: Money
-    balance_after: SignedMoney
+    balance_after: SignedMoney | None  # None for an Internal Order: no Customer Account
     override_used: bool
 
 
 class OrderPaymentIn(BaseModel):
     method: OrderPaymentMethod
-    amount: PositiveMoney
+    amount: Money  # > 0, except 0 with the Internal method (checked by the service)
     reference: optional_text(40) = None
     bank: optional_text(80) = None
 
@@ -159,8 +168,8 @@ class OrderPaymentOut(BaseModel):
     order_id: uuid.UUID
     increase_id: uuid.UUID | None
     order_number: str
-    customer_id: uuid.UUID
-    customer_name: str
+    customer_id: uuid.UUID | None  # None for an Internal payment
+    customer_name: str  # the Customer, or the Internal Order's recipient
     method: OrderPaymentMethod
     amount: Money
     charge_ttc: Money
@@ -198,9 +207,10 @@ class QueueItemOut(BaseModel):
     order_id: uuid.UUID
     increase_id: uuid.UUID | None
     number: str
+    kind: OrderKind
     plant_name: str
-    customer_id: uuid.UUID
-    customer_name: str
+    customer_id: uuid.UUID | None  # None for an Internal Order
+    customer_name: str  # the Customer, or the Internal Order's recipient
     since: datetime
     total_ttc: Money
     paid: Money

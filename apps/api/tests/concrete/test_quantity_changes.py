@@ -101,8 +101,9 @@ def test_internal_increase_needs_manager(agent_client, cashier_client, manager_c
         "quantity_m3": "2.00",
     }
     o = agent_client.post("/api/orders", json=body).json()
-    # Manager approves it
-    manager_client.post(f"/api/orders/{o['id']}/approve")
+    # The cash desk confirms it with the Internal method
+    r = cashier_client.post(f"/api/orders/{o['id']}/payments", json={"method": "internal", "amount": "0.00"})
+    assert r.status_code == 201, r.json()
 
     # Agent requests internal increase
     inc = agent_client.post(f"/api/orders/{o['id']}/increases", json={"quantity_m3": "1.00"}).json()

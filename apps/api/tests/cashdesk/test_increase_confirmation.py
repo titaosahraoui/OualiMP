@@ -128,7 +128,8 @@ def test_increase_of_internal_order_is_not_payable(agent_client, cashier_client,
     plant, b25, _ = priced_plant(db)
     body = order_body(plant, b25, None, kind="internal", internal_recipient="Chantier Nord")
     o = manager_client.post("/api/orders", json=body).json()
-    assert manager_client.post(f"/api/orders/{o['id']}/approve").status_code == 200
+    r = cashier_client.post(f"/api/orders/{o['id']}/payments", json={"method": "internal", "amount": "0.00"})
+    assert r.status_code == 201, r.json()
     inc = manager_client.post(f"/api/orders/{o['id']}/increases", json={"quantity_m3": "1.00"}).json()
     for r in (
         cashier_client.get(f"/api/order-increases/{inc['id']}/payment"),

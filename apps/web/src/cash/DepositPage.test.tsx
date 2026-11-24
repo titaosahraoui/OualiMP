@@ -54,7 +54,7 @@ it("cheque deposit requires reference and bank before submit", async () => {
   const { user } = renderApp("/cash/deposits/new");
   await pickCustomer(user);
   await user.type(screen.getByLabelText("Montant (DA)"), "15000");
-  const submit = screen.getByRole("button", { name: "Enregistrer le versement" });
+  const submit = screen.getByRole("button", { name: "Enregistrer l'alimentation" });
   expect(screen.queryByLabelText(/Référence/)).toBeNull();
   expect(submit).toBeEnabled();
   await user.click(screen.getByText("Chèque"));
@@ -65,14 +65,13 @@ it("cheque deposit requires reference and bank before submit", async () => {
   expect(submit).toBeEnabled();
 });
 
-it("card shows an optional reference and no bank", async () => {
-  const { user } = renderApp("/cash/deposits/new");
-  await pickCustomer(user);
-  await user.type(screen.getByLabelText("Montant (DA)"), "100");
-  await user.click(screen.getByText("Carte bancaire"));
-  expect(screen.getByLabelText("Référence")).toBeInTheDocument();
-  expect(screen.queryByLabelText(/Banque/)).toBeNull();
-  expect(screen.getByRole("button", { name: "Enregistrer le versement" })).toBeEnabled();
+it("an Account Top-up is taken in Espèces or Chèque only", async () => {
+  renderApp("/cash/deposits/new");
+  expect(await screen.findByRole("heading", { name: "Nouvelle alimentation de compte" })).toBeInTheDocument();
+  const methods = screen.getAllByRole("radio").map((r) => r.getAttribute("value"));
+  expect(methods).toEqual(["cash", "cheque"]);
+  expect(screen.getByRole("radio", { name: "Espèces" })).toBeChecked();
+  expect(screen.getByRole("radio", { name: "Chèque" })).toBeInTheDocument();
 });
 
 it("amount '150.000' is refused as ambiguous", async () => {
@@ -87,7 +86,7 @@ it("amount '150.000' is refused as ambiguous", async () => {
   await pickCustomer(user);
   await user.type(screen.getByLabelText("Montant (DA)"), "150.000");
   expect(await screen.findByText(/Montant ambigu/)).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Enregistrer le versement" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Enregistrer l'alimentation" })).toBeDisabled();
   expect(posts).toBe(0);
 });
 
@@ -103,7 +102,7 @@ it("successful deposit opens the receipt", async () => {
   const { user } = renderApp("/cash/deposits/new");
   await pickCustomer(user);
   await user.type(screen.getByLabelText("Montant (DA)"), "15 000");
-  await user.click(screen.getByRole("button", { name: "Enregistrer le versement" }));
+  await user.click(screen.getByRole("button", { name: "Enregistrer l'alimentation" }));
   expect(await screen.findByText("RC-2026-000001")).toBeInTheDocument();
   expect(screen.getAllByText(/^15\s000,00\sDA$/).length).toBeGreaterThan(0);
   expect(body).toMatchObject({ customer_id: BATIR.id, method: "cash", amount: "15000" });
@@ -115,7 +114,7 @@ it("closed desk error links to the closing page", async () => {
   const { user } = renderApp("/cash/deposits/new");
   await pickCustomer(user);
   await user.type(screen.getByLabelText("Montant (DA)"), "100");
-  await user.click(screen.getByRole("button", { name: "Enregistrer le versement" }));
+  await user.click(screen.getByRole("button", { name: "Enregistrer l'alimentation" }));
   const alert = await screen.findByRole("alert");
   expect(within(alert).getByText("La caisse de ce jour est clôturée")).toBeInTheDocument();
   expect(within(alert).getByRole("link", { name: "Aller à la clôture de caisse" })).toHaveAttribute("href", "/cash/closing");
@@ -158,7 +157,7 @@ it("shows the Customer's account and the balance after the typed amount", async 
   const summary = await screen.findByRole("region", { name: "Compte client" });
   expect(await within(summary).findByText(money("-40000.00"))).toBeInTheDocument();
   await user.type(screen.getByLabelText("Montant (DA)"), "15000");
-  const after = await within(summary).findByText("Solde après versement");
+  const after = await within(summary).findByText("Solde après alimentation");
   expect(within(after.parentElement!).getByText(money("-25000.00"))).toBeInTheDocument();
 });
 

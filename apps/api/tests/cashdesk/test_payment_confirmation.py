@@ -125,6 +125,7 @@ def test_preview(cashier_client, admin_client, agent_client, db, customer):
         "paid": "0.00",
         "left_to_pay": TOTAL,
         "balance": "20000.00",
+        "available_balance": "20000.00",
         "balance_after": "-3324.00",
         "covered": False,
         "override": None,
@@ -153,12 +154,15 @@ def test_cancelled_order_cannot_be_paid(cashier_client, agent_client, db, custom
     assert (r.status_code, r.json()) == (409, {"detail": "order_not_awaiting_payment"})
 
 
-def test_internal_order_cannot_be_paid(cashier_client, admin_client, agent_client, db):
+def test_internal_order_is_not_confirmed_on_account(cashier_client, admin_client, agent_client, db):
+    """An Internal Order has no Customer Account: only an Internal Order Payment confirms it."""
     plant, b25, _ = priced_plant(db)
     body = order_body(plant, b25, None, kind="internal", internal_recipient="Sarl Ouali")
     o = agent_client.post("/api/orders", json=body).json()
+    r = cashier_client.get(f"/api/orders/{o['id']}/payment")
+    assert (r.status_code, r.json()) == (422, {"detail": "not_sale"})
     r = cashier_client.post(f"/api/orders/{o['id']}/confirm-payment")
-    assert (r.status_code, r.json()) == (409, {"detail": "order_not_awaiting_payment"})
+    assert (r.status_code, r.json()) == (422, {"detail": "method_not_allowed"})
     r = admin_client.post(f"/api/orders/{o['id']}/override", json={"reason": "Interne"})
     assert (r.status_code, r.json()) == (422, {"detail": "not_sale"})
 
