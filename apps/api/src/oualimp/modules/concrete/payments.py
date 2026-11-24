@@ -1,7 +1,8 @@
 """What a Payment Confirmation charges, as concrete sees it. Services never commit.
 
 A sale is paid twice at most in its life cycle: the Order itself while awaiting confirmation, then
-each quantity increase while pending. `open_charge` locks the target and returns a `PendingCharge`:
+each quantity increase while pending. An Internal Order is payable once, for 0 (no price): the cash desk
+confirms it with an Internal Order Payment; its quantity increases stay with the Manager. `open_charge` locks the target and returns a `PendingCharge`:
 the amount to charge and an `apply` action performing the transition once the charge is posted
 (awaiting confirmation -> open, or the increase applied and the status refreshed). The caller
 (cashdesk) never locks Orders or calls status setters itself.
@@ -34,7 +35,7 @@ from oualimp.modules.identity import CurrentUser
 @dataclass(frozen=True)
 class Charge:
     """`amount` (TTC) to charge the Customer of the sale `order`: the Order itself, or its quantity
-    increase `increase_id`."""
+    increase `increase_id`. 0 for an Internal Order, which has no price and no Customer."""
 
     order: Order
     amount: Decimal
@@ -49,9 +50,13 @@ class PendingCharge(Charge):
 
 
 def _check_order_payable(order: Order) -> None:
-    """Only a sale still awaiting confirmation (internal or confirmed -> 409)."""
-    if order.kind is not OrderKind.SALE or order.status is not OrderStatus.AWAITING_PAYMENT:
+    """Only an Order still awaiting payment (confirmed -> 409)."""
+    if order.status is not OrderStatus.AWAITING_PAYMENT:
         raise ConcreteError("order_not_awaiting_payment")
+
+
+def _order_amount(order: Order) -> Decimal:
+    return order.total_ttc if order.total_ttc is not None else Decimal("0.00")  # an Internal Order has no price
 
 
 def _check_sale(order: Order) -> None:
@@ -80,6 +85,7 @@ def peek_charge(
     _one_target(order_id, increase_id)
     if order_id is not None:
         order = get_order(db, order_id, actor)  # 404 order_not_found / 403 plant_forbidden
+        _check_sale(order)  # previews are about the Customer Account: sales only
         _check_order_payable(order)
         return Charge(order=order, amount=order.total_ttc, increase_id=None)
     inc = get_increase(db, increase_id, actor)  # 404 increase_not_found / 403 plant_forbidden
@@ -98,7 +104,7 @@ def open_charge(
         order = lock_order(db, order_id, actor)
         _check_order_payable(order)
         return PendingCharge(
-            order=order, amount=order.total_ttc, increase_id=None, apply=lambda: mark_confirmed(db, order, actor)
+            order=order, amount=_order_amount(order), increase_id=None, apply=lambda: mark_confirmed(db, order, actor)
         )
     inc = get_increase(db, increase_id, actor)
     order = lock_order(db, inc.order_id, actor)  # the Order first, then the increase
@@ -135,13 +141,11 @@ class PayableCharge(Charge):
 
 
 def list_payable(db: Session, actor: CurrentUser, *, limit: int = 200) -> list[PayableCharge]:
-    """The cash desk queue, oldest first: sales awaiting payment and pending quantity increases of the
-    actor's Plants. Read-only and lock-free."""
-    orders = list_orders(
-        db, actor, status=OrderStatus.AWAITING_PAYMENT, kind=OrderKind.SALE, oldest_first=True, limit=limit
-    )
+    """The cash desk queue, oldest first: Orders awaiting payment (sales and Internal Orders) and pending
+    quantity increases of sales, in the actor's Plants. Read-only and lock-free."""
+    orders = list_orders(db, actor, status=OrderStatus.AWAITING_PAYMENT, oldest_first=True, limit=limit)
     incs = list_increases(db, actor, status=IncreaseStatus.PENDING, kind=OrderKind.SALE, limit=limit)
-    items = [PayableCharge(order=o, amount=o.total_ttc, increase_id=None, since=o.created_at) for o in orders]
+    items = [PayableCharge(order=o, amount=_order_amount(o), increase_id=None, since=o.created_at) for o in orders]
     items += [
         PayableCharge(order=i.order, amount=_increase_amount(i), increase_id=i.id, since=i.requested_at)
         for i in incs

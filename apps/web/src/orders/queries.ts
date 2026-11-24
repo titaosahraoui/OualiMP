@@ -195,18 +195,6 @@ export function useChangeDiscount(id: string) {
   });
 }
 
-export function useApproveOrder(id: string) {
-  const after = useAfterChange();
-  return useMutation({
-    mutationFn: async () => {
-      const { data, error } = await api.POST("/api/orders/{order_id}/approve", { params: { path: { order_id: id } } });
-      if (!data) throw new ApiError(errorCode(error));
-      return data;
-    },
-    onSuccess: after,
-  });
-}
-
 export function usePaymentPreview(id: string, enabled: boolean) {
   return useQuery({
     queryKey: [...ORDERS_KEY, id, "payment"],

@@ -403,26 +403,3 @@ def set_order_pump(db: Session, order_id: uuid.UUID, pump_vehicle_id: uuid.UUID 
     db.flush()
     db.refresh(order)  # reload the joined Pump
     return order
-
-
-def approve_internal(db: Session, order_id: uuid.UUID, actor: CurrentUser) -> Order:
-    order = lock_order(db, order_id, actor)
-    if order.kind is not OrderKind.INTERNAL:
-        raise ConcreteError("not_internal")
-    if order.status is not OrderStatus.AWAITING_PAYMENT:
-        raise ConcreteError("order_not_awaiting_payment")
-    mark_confirmed(db, order, actor)
-    record_event(
-        db,
-        actor_id=actor.id,
-        actor_name=actor.username,
-        action="order.internal_approved",
-        entity_type="order",
-        entity_id=order.id,
-        data={
-            "number": order.number,
-            "internal_recipient": order.internal_recipient,
-            "quantity_m3": to_str(order.quantity_m3),
-        },
-    )
-    return order

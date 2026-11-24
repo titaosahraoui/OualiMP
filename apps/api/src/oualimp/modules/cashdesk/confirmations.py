@@ -22,7 +22,15 @@ from oualimp.modules.audit import record_event
 from oualimp.modules.cashdesk.available import available_balance
 from oualimp.modules.cashdesk.errors import CashdeskError
 from oualimp.modules.cashdesk.models import OrderPayment, Override
-from oualimp.modules.concrete import Charge, Order, PendingCharge, current_charge, open_charge, peek_charge
+from oualimp.modules.concrete import (
+    Charge,
+    Order,
+    OrderKind,
+    PendingCharge,
+    current_charge,
+    open_charge,
+    peek_charge,
+)
 from oualimp.modules.customers import get_customer
 from oualimp.modules.identity import CurrentUser
 from oualimp.money import to_str
@@ -48,7 +56,7 @@ class PaymentPreview:
 @dataclass(frozen=True)
 class ConfirmationResult:
     order: Order
-    balance_after: Decimal
+    balance_after: Decimal | None  # None for an Internal Order: no Customer Account
     override_used: bool
     amount_ttc: Decimal
 
@@ -150,6 +158,8 @@ def _confirm(db: Session, charge: PendingCharge, actor: CurrentUser) -> Confirma
     """Post the charge to the Customer Account, then apply it. An unused Override of the Order is
     consumed by this confirmation whether or not it was needed."""
     order = charge.order
+    if order.kind is OrderKind.INTERNAL:
+        raise CashdeskError("method_not_allowed")  # an Internal Order is confirmed by an Internal payment only
     customer = get_customer(db, order.customer_id)
     if not customer.active:
         raise CashdeskError("customer_inactive")

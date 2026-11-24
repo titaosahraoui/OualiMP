@@ -5,7 +5,7 @@ from enum import StrEnum
 from pydantic import BaseModel
 
 from oualimp.modules.cashdesk.models import DepositMethod, OrderPaymentMethod
-from oualimp.modules.concrete import OrderStatus
+from oualimp.modules.concrete import OrderKind, OrderStatus
 from oualimp.money import Money, PositiveMoney, SignedMoney
 from oualimp.text import optional_text, required_text
 
@@ -126,13 +126,13 @@ class ConfirmationOut(BaseModel):
     number: str
     status: OrderStatus
     total_ttc: Money
-    balance_after: SignedMoney
+    balance_after: SignedMoney | None  # None for an Internal Order: no Customer Account
     override_used: bool
 
 
 class OrderPaymentIn(BaseModel):
     method: OrderPaymentMethod
-    amount: PositiveMoney
+    amount: Money  # > 0, except 0 with the Internal method (checked by the service)
     reference: optional_text(40) = None
     bank: optional_text(80) = None
 
@@ -144,8 +144,8 @@ class OrderPaymentOut(BaseModel):
     order_id: uuid.UUID
     increase_id: uuid.UUID | None
     order_number: str
-    customer_id: uuid.UUID
-    customer_name: str
+    customer_id: uuid.UUID | None  # None for an Internal payment
+    customer_name: str  # the Customer, or the Internal Order's recipient
     method: OrderPaymentMethod
     amount: Money
     charge_ttc: Money
@@ -183,9 +183,10 @@ class QueueItemOut(BaseModel):
     order_id: uuid.UUID
     increase_id: uuid.UUID | None
     number: str
+    kind: OrderKind
     plant_name: str
-    customer_id: uuid.UUID
-    customer_name: str
+    customer_id: uuid.UUID | None  # None for an Internal Order
+    customer_name: str  # the Customer, or the Internal Order's recipient
     since: datetime
     total_ttc: Money
     paid: Money

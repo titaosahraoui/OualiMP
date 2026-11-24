@@ -13,6 +13,7 @@ import { StatCard } from "../layout/StatCard";
 import { useConfirmPayment } from "../orders/queries";
 import { sumDecimals } from "./cents";
 import { DEPOSITS_KEY } from "./DepositsPage";
+import { InternalPaymentPanel } from "./InternalPaymentPanel";
 import { useCashQueue, useOrderPaymentsOfDay, type QueueItem } from "./orderPayments";
 import { PaymentPanel } from "./PaymentPanel";
 
@@ -38,7 +39,11 @@ function ChargeModal({ item, onClose }: { item: QueueItem; onClose: () => void }
       closeButtonProps={{ "aria-label": t("common.close") }}
     >
       <Stack>
-        <PaymentPanel order={{ id: item.order_id, number: item.number }} confirm={confirm} increaseId={item.increase_id} />
+        {item.kind === "internal" ? (
+          <InternalPaymentPanel orderId={item.order_id} />
+        ) : (
+          <PaymentPanel order={{ id: item.order_id, number: item.number }} confirm={confirm} increaseId={item.increase_id} />
+        )}
         <Group justify="space-between">
           <Anchor component={Link} to={`/orders/${item.order_id}`} size="sm">
             {t("cashDesk.openOrder")}

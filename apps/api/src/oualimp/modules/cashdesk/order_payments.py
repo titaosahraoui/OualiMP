@@ -4,7 +4,13 @@ An Order Payment is money received for one charge: a sale awaiting payment, or o
 quantity increases. Cash and cheque credit the Customer Account (`order_payment` entry); an Account Debit
 posts nothing and may not exceed the available balance (available.py). When nothing is left to pay,
 the same transaction confirms the charge (`order_charge` entry, Order opened or increase applied).
-Lock order as in deposits.py: cashier -> order row (`open_charge`) -> account -> number counter -> audit."""
+
+The exception is an Internal Order, paid only with the Internal method (and the only Order that may use
+it): amount 0, no Customer Account and no ledger entry, but a Receipt and an audit event like any payment.
+It confirms the Order at once, and is taken even after the Cash Closing since no money moves.
+
+Lock order as in deposits.py: cashier -> order row (`open_charge`) -> account (sales only) -> number
+counter -> audit."""
 
 import uuid
 from dataclasses import dataclass
@@ -23,7 +29,7 @@ from oualimp.modules.cashdesk.confirmations import ConfirmationResult, _confirm,
 from oualimp.modules.cashdesk.deposits import sees_all
 from oualimp.modules.cashdesk.errors import CashdeskError
 from oualimp.modules.cashdesk.models import OrderPayment, OrderPaymentMethod
-from oualimp.modules.concrete import PayableCharge, list_payable, open_charge
+from oualimp.modules.concrete import OrderKind, PayableCharge, PendingCharge, list_payable, open_charge
 from oualimp.modules.customers import get_customer
 from oualimp.modules.identity import CurrentUser
 from oualimp.modules.numbering import next_number
@@ -44,6 +50,12 @@ class QueueItem:
     @property
     def left_to_pay(self) -> Decimal:
         return max(Decimal("0.00"), self.charge.amount - self.paid)
+
+    @property
+    def payer_name(self) -> str:
+        """The Customer, or the Internal Order's recipient (as `OrderPayment.payer_name`)."""
+        order = self.charge.order
+        return order.customer.display_name if order.customer is not None else order.internal_recipient or ""
 
 
 def record_order_payment(
@@ -69,11 +81,18 @@ def record_order_payment(
     lock_cashier(db, actor.id)  # serialise with close_cash_desk
     charge = open_charge(db, actor, order_id=order_id, increase_id=increase_id)  # locks the Order (409/403/404)
     order = charge.order
-    customer = get_customer(db, order.customer_id)
-    if not customer.active:
-        raise CashdeskError("customer_inactive")
-    lock_account(db, customer.id)
-    if is_closed(db, actor.id, algiers_day(at)):
+    internal = order.kind is OrderKind.INTERNAL
+    if internal != (method is OrderPaymentMethod.INTERNAL):
+        raise CashdeskError("method_not_allowed")  # Internal is for Internal Orders, and they take nothing else
+    if not internal and amount <= 0:
+        raise CashdeskError("amount_required")
+    customer = None
+    if not internal:
+        customer = get_customer(db, order.customer_id)
+        if not customer.active:
+            raise CashdeskError("customer_inactive")
+        lock_account(db, customer.id)
+    if not internal and is_closed(db, actor.id, algiers_day(at)):
         raise CashdeskError("cash_desk_closed")
     left = charge.amount - amount_paid(db, order.id, charge.increase_id)
     if amount > left:
@@ -89,7 +108,8 @@ def record_order_payment(
         order_id=order.id,
         increase_id=charge.increase_id,
         order_number=order.number,
-        customer_id=customer.id,
+        customer_id=None if customer is None else customer.id,
+        internal_recipient=order.internal_recipient if internal else None,
         method=method,
         amount=amount,
         charge_ttc=charge.amount,
@@ -102,7 +122,8 @@ def record_order_payment(
     )
     db.add(payment)
     db.flush()
-    if not debit:  # an Account Debit's money is already on the account: nothing to credit
+    # Internal: no Customer Account. Account Debit: the money is already on the account, nothing to credit.
+    if customer is not None and not debit:
         post_entry(
             db,
             customer_id=customer.id,
@@ -130,8 +151,18 @@ def record_order_payment(
             "left_after": to_str(payment.left_after),
         },
     )
-    confirmation = _confirm(db, charge, actor) if payment.left_after == 0 else None
+    confirmation = None
+    if internal:
+        confirmation = _confirm_internal(charge)
+    elif payment.left_after == 0:
+        confirmation = _confirm(db, charge, actor)
     return PaymentResult(payment=payment, confirmation=confirmation)
+
+
+def _confirm_internal(charge: PendingCharge) -> ConfirmationResult:
+    """An Internal Order has no price and no Customer Account: nothing to charge, only open it."""
+    charge.apply()
+    return ConfirmationResult(order=charge.order, balance_after=None, override_used=False, amount_ttc=charge.amount)
 
 
 def paid_by_charge(db: Session, order_ids: list[uuid.UUID]) -> dict[tuple[uuid.UUID, uuid.UUID | None], Decimal]:

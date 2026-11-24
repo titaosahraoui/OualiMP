@@ -125,6 +125,71 @@ it("shows today's top-ups and Order Payments with their Receipts", async () => {
   expect(within(main).getByText("Alimentation de compte")).toBeInTheDocument();
 });
 
+it("confirms an Internal Order from the queue with the Internal method, without a money form", async () => {
+  mockMe(cashier);
+  const internal = {
+    ...QUEUE[0],
+    order_id: "o3",
+    number: "CMD-P1-2026-000003",
+    kind: "internal",
+    customer_id: null,
+    customer_name: "Sarl Ouali",
+    total_ttc: "0.00",
+    paid: "0.00",
+    left_to_pay: "0.00",
+  };
+  const bodies: unknown[] = [];
+  server.use(
+    http.get("*/api/cash-queue", () => HttpResponse.json([internal])),
+    http.post("*/api/orders/o3/payments", async ({ request }) => {
+      bodies.push(await request.json());
+      return HttpResponse.json(
+        {
+          payment: {
+            id: "op3",
+            number: "RC-2026-000003",
+            at: "2026-01-05T09:00:00Z",
+            order_id: "o3",
+            increase_id: null,
+            order_number: "CMD-P1-2026-000003",
+            customer_id: null,
+            customer_name: "Sarl Ouali",
+            method: "internal",
+            amount: "0.00",
+            charge_ttc: "0.00",
+            left_after: "0.00",
+            reference: null,
+            bank: null,
+            cashier_name: "Cashier",
+            cancelled_at: null,
+          },
+          confirmation: {
+            order_id: "o3",
+            number: "CMD-P1-2026-000003",
+            status: "open",
+            total_ttc: "0.00",
+            balance_after: null,
+            override_used: false,
+          },
+        },
+        { status: 201 },
+      );
+    }),
+  );
+  const { user } = renderApp("/cash");
+  const main = await screen.findByRole("main");
+  await user.click(await within(main).findByText("CMD-P1-2026-000003"));
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).queryByRole("button", { name: "Encaisser" })).toBeNull();
+  expect(within(dialog).queryByLabelText("Montant (DA)")).toBeNull();
+  await user.click(within(dialog).getByRole("button", { name: "Confirmer (interne)" }));
+  expect(await within(dialog).findByRole("link", { name: "Imprimer le reçu" })).toHaveAttribute(
+    "href",
+    "/cash/order-receipts/op3",
+  );
+  expect(bodies).toEqual([{ method: "internal", amount: "0.00", reference: null, bank: null }]);
+});
+
 it("a manager sees the queue but has no top-up button", async () => {
   mockMe({ ...MANAGER, plants: [P1] });
   server.use(http.get("*/api/cash-queue", () => HttpResponse.json(QUEUE)));

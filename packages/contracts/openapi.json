@@ -638,8 +638,15 @@
       "ConfirmationOut": {
         "properties": {
           "balance_after": {
-            "title": "Balance After",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Balance After"
           },
           "number": {
             "title": "Number",
@@ -3084,8 +3091,8 @@
           "amount": {
             "anyOf": [
               {
-                "exclusiveMinimum": 0.0,
                 "maximum": 999999999999.99,
+                "minimum": 0.0,
                 "type": "number"
               },
               {
@@ -3133,6 +3140,7 @@
         "enum": [
           "cash",
           "cheque",
+          "internal",
           "account_debit"
         ],
         "title": "OrderPaymentMethod",
@@ -3181,9 +3189,16 @@
             "type": "string"
           },
           "customer_id": {
-            "format": "uuid",
-            "title": "Customer Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Id"
           },
           "customer_name": {
             "title": "Customer Name",
@@ -4398,9 +4413,16 @@
       "QueueItemOut": {
         "properties": {
           "customer_id": {
-            "format": "uuid",
-            "title": "Customer Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Id"
           },
           "customer_name": {
             "title": "Customer Name",
@@ -4417,6 +4439,9 @@
               }
             ],
             "title": "Increase Id"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/OrderKind"
           },
           "left_to_pay": {
             "title": "Left To Pay",
@@ -4453,6 +4478,7 @@
           "order_id",
           "increase_id",
           "number",
+          "kind",
           "plant_name",
           "customer_id",
           "customer_name",
@@ -8931,52 +8957,6 @@
           }
         },
         "summary": "List Adjustments",
-        "tags": [
-          "concrete",
-          "concrete"
-        ]
-      }
-    },
-    "/api/orders/{order_id}/approve": {
-      "post": {
-        "operationId": "approve_internal_api_orders__order_id__approve_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "order_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Order Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OrderOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "403": {
-            "description": "Forbidden"
-          },
-          "404": {
-            "description": "Not Found"
-          },
-          "409": {
-            "description": "Conflict"
-          },
-          "422": {
-            "description": "Unprocessable Content"
-          }
-        },
-        "summary": "Approve Internal",
         "tags": [
           "concrete",
           "concrete"
