@@ -36,7 +36,7 @@ DC="docker compose -f infrastructure/docker/compose.prod.yml --env-file infrastr
 Do these in order, the week before the first real day:
 
 - [ ] **Reference data** (Admin, in the web app): Plants, Products and Admixtures, a Price List per Plant, role ceilings (Plafonds), and one account per employee with their Plants.
-- [ ] **Export the old customer table** to CSV from Excel: "CSV UTF-8" or "CSV (séparateur : point-virgule)". The header row must contain `numero` (or `N°Client`), `solde`, `dette` and `dette max` (rename e.g. "Solde (DA)" to "Solde" first; a missing one is reported as `column_missing`). The columns it understands are `numero`, `nom`, `entreprise`, `telephone`, `nif`, `rc`, `solde`, `dette` and `dette max`. Accents, case and spacing don't matter, and `solde min` is ignored. A row with `entreprise` filled in is a business, otherwise an individual. The Credit Limit comes from `dette max`, and the Opening Balance is `solde − dette`.
+- [ ] **Export the old customer table** to CSV from Excel: "CSV UTF-8" or "CSV (séparateur : point-virgule)". The header row must contain `numero` (or `N°Client`), `solde` and `dette` (rename e.g. "Solde (DA)" to "Solde" first; a missing one is reported as `column_missing`). The columns it understands are `numero`, `nom`, `entreprise`, `telephone`, `nif`, `rc`, `solde` and `dette`. Accents, case and spacing don't matter; `dette max` and `solde min` are ignored (there is no Credit Limit: Debt only comes from an Admin Override, ADR 0004). A row with `entreprise` filled in is a business, otherwise an individual. The Opening Balance is `solde − dette`.
 - [ ] **Dry run the import:**
 
   ```sh
@@ -56,7 +56,7 @@ Do these in order, the week before the first real day:
   Line numbers are the file's own lines, as a text editor shows them (a cell typed with Alt+Enter spans several).
 
   Fix the CSV and run the dry run again until it reports no errors.
-- [ ] **Import for real:** the same command with `--commit`, outside working hours: until it finishes, every action that writes to the audit trail (Overrides, Credit Limit changes, Adjustments, cancellations, new Customers, …) waits for it. Running it again is harmless: Customers already imported are listed as `skipped` and nothing is posted twice.
+- [ ] **Import for real:** the same command with `--commit`, outside working hours: until it finishes, every action that writes to the audit trail (Overrides, Adjustments, cancellations, new Customers, …) waits for it. Running it again is harmless: Customers already imported are listed as `skipped` and nothing is posted twice.
 - [ ] **Spot-check three Customers** in the web app against the old system: one in credit, one in debt, one at zero. Search by their old number ("N° ancien").
 - [ ] **Paper booklets:** print, per Plant, pre-numbered Delivery Note booklets `BLP-<plant code>-000001`, `-000002`, … (six digits, no year). Give them to the commercial agents and keep them for outages (section 7).
 - [ ] **Backups:** cron installed, one manual `backup.sh` run, one manual `restore-check.sh` run, and both succeeded (section 5).

@@ -22,7 +22,7 @@ function Line({ label, value, color, strong }: { label: string; value: string; c
 const negative = (amount: string) => (toCents(amount) ?? 0n) < 0n;
 
 /**
- * Where a Customer stands: balance, Credit Limit, available credit.
+ * Where a Customer stands: balance and Debt.
  * `children` render below the figures (e.g. the balance after a Deposit, or a warning).
  */
 export function CustomerAccountSummary({
@@ -50,14 +50,8 @@ export function CustomerAccountSummary({
         )}
         {a && (
           <>
-            <Line label={t("account.balance")} value={a.balance} color={negative(a.balance) ? "red" : undefined} />
-            <Line label={t("account.creditLimit")} value={a.credit_limit} />
-            <Line
-              label={t("account.availableCredit")}
-              value={a.available_credit}
-              color={negative(a.available_credit) ? "red" : undefined}
-              strong
-            />
+            <Line label={t("account.balance")} value={a.balance} color={negative(a.balance) ? "red" : undefined} strong />
+            <Line label={t("account.debt")} value={a.debt} color={negative(a.balance) ? "red" : undefined} />
             {children?.(a)}
           </>
         )}

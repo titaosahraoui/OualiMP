@@ -1,4 +1,4 @@
-"""Customers and their Credit Limits. Public interface of the module."""
+"""Customers. Public interface of the module."""
 
 from oualimp.modules.customers.api import router
 from oualimp.modules.customers.models import Customer, CustomerKind
@@ -9,7 +9,6 @@ from oualimp.modules.customers.service import (
     find_or_create_walk_in,
     get_customer,
     search_customers,
-    set_credit_limit,
     update_customer,
 )
 
@@ -42,6 +41,5 @@ __all__ = [
     "parse_customer_csv",
     "router",
     "search_customers",
-    "set_credit_limit",
     "update_customer",
 ]

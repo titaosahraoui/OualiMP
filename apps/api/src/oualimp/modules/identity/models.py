@@ -49,8 +49,7 @@ class User(UUIDPk, Timestamps, Base):
 
 
 class RoleCeiling(Base):
-    """What each role may grant: the highest Credit Limit (DZD) and the highest discount (%).
-    NULL means unlimited (the Admin row)."""
+    """What each role may grant: the highest discount (%). NULL means unlimited (the Admin row)."""
 
     __tablename__ = "role_ceiling"
 
@@ -58,5 +57,4 @@ class RoleCeiling(Base):
         Enum(Role, name="role", values_callable=lambda e: [m.value for m in e], create_type=False),
         primary_key=True,
     )
-    credit_limit_max: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
     discount_max_pct: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))

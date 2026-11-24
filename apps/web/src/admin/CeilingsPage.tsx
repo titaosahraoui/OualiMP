@@ -7,7 +7,7 @@ import type { components } from "@oualimp/contracts";
 
 import { api } from "../api/client";
 import { ApiError, errorCode, errorMessage } from "../api/errors";
-import { formatDzd, formatPct, looksLikeGroupedThousands, parseDecimalInput } from "../format";
+import { formatPct, looksLikeGroupedThousands, parseDecimalInput } from "../format";
 
 type Ceiling = components["schemas"]["RoleCeilingOut"];
 const CEILINGS_KEY = ["admin", "role-ceilings"];
@@ -19,10 +19,8 @@ function messageOf(error: unknown): string {
 function CeilingForm({ ceiling, onClose }: { ceiling: Ceiling; onClose: () => void }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const [credit, setCredit] = useState(ceiling.credit_limit_max ?? "");
   const [discount, setDiscount] = useState(ceiling.discount_max_pct ?? "");
 
-  const creditValue = parseDecimalInput(credit);
   const discountValue = parseDecimalInput(discount);
   const fieldError = (raw: string, value: string | null) =>
     !raw.trim() || value !== null
@@ -35,7 +33,7 @@ function CeilingForm({ ceiling, onClose }: { ceiling: Ceiling; onClose: () => vo
     mutationFn: async () => {
       const { data, error } = await api.PUT("/api/admin/role-ceilings/{role}", {
         params: { path: { role: ceiling.role } },
-        body: { credit_limit_max: creditValue ?? "", discount_max_pct: discountValue ?? "" },
+        body: { discount_max_pct: discountValue ?? "" },
       });
       if (!data) throw new ApiError(errorCode(error));
       return data;
@@ -66,32 +64,19 @@ function CeilingForm({ ceiling, onClose }: { ceiling: Ceiling; onClose: () => vo
             </Alert>
           )}
           <TextInput
-            label={t("ceilings.creditLabel")}
-            description={t("ceilings.creditHelp")}
-            inputMode="decimal"
-            value={credit}
-            error={fieldError(credit, creditValue)}
-            onChange={(e) => setCredit(e.currentTarget.value)}
-            data-autofocus
-          />
-          {creditValue !== null && (
-            <Text size="sm" c="dimmed" mt={-8}>
-              = {formatDzd(creditValue)}
-            </Text>
-          )}
-          <TextInput
             label={t("ceilings.discountLabel")}
             description={t("ceilings.discountHelp")}
             inputMode="decimal"
             value={discount}
             error={fieldError(discount, discountValue)}
             onChange={(e) => setDiscount(e.currentTarget.value)}
+            data-autofocus
           />
           <Group justify="flex-end">
             <Button variant="default" onClick={onClose}>
               {t("common.cancel")}
             </Button>
-            <Button type="submit" loading={save.isPending} disabled={creditValue === null || discountValue === null}>
+            <Button type="submit" loading={save.isPending} disabled={discountValue === null}>
               {t("common.save")}
             </Button>
           </Group>
@@ -131,7 +116,6 @@ export function CeilingsPage() {
             <Table.Thead>
               <Table.Tr>
                 <Table.Th>{t("users.role")}</Table.Th>
-                <Table.Th>{t("ceilings.credit")}</Table.Th>
                 <Table.Th>{t("ceilings.discount")}</Table.Th>
                 <Table.Th />
               </Table.Tr>
@@ -140,7 +124,6 @@ export function CeilingsPage() {
               {ceilings.data.map((c) => (
                 <Table.Tr key={c.role}>
                   <Table.Td>{t(`roles.${c.role}`)}</Table.Td>
-                  <Table.Td>{c.credit_limit_max === null ? t("ceilings.unlimited") : formatDzd(c.credit_limit_max)}</Table.Td>
                   <Table.Td>{c.discount_max_pct === null ? t("ceilings.unlimited") : formatPct(c.discount_max_pct)}</Table.Td>
                   <Table.Td>
                     {c.role !== "admin" && (

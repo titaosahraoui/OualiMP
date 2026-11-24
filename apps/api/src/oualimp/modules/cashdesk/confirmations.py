@@ -1,11 +1,12 @@
-"""Payment Confirmation and Overrides. Services never commit; the caller owns the transaction.
+"""Payment Confirmation. Services never commit; the caller owns the transaction.
 
 Payment Confirmation posts one `order_charge` of the pending charge (an Order's total_ttc, or a
 quantity increase's amount_ttc) to the Customer Account. It always passes once Order Payments cover the
-charge (ADR 0004: the last payment confirms); with something left to pay it is allowed when
-`balance - amount >= -credit_limit`, otherwise only with an unused Override of that Order.
+charge (ADR 0004: the last payment confirms); with something left to pay it passes when the balance
+stays at or above zero, otherwise only with an unused Admin Override of that Order (overrides.py)
+covering what is left to pay: Debt only ever comes from an Override.
 concrete decides what is payable and locks it (`open_charge`, Order row first); the cash desk only
-does its own part: Credit Limit, Override, and the ledger entry.
+does its own part: Override, and the ledger entry.
 Lock order: order row (`open_charge`) -> Customer account (`lock_account`) -> audit (see deposits.py)."""
 
 import uuid
@@ -13,15 +14,14 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from sqlalchemy import func, select
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from oualimp.clock import now_utc
 from oualimp.modules.accounts import EntryKind, balance, lock_account, post_entry
 from oualimp.modules.audit import record_event
 from oualimp.modules.cashdesk.errors import CashdeskError
-from oualimp.modules.cashdesk.models import OrderPayment, Override
-from oualimp.modules.concrete import Charge, Order, PendingCharge, current_charge, open_charge, peek_charge
+from oualimp.modules.cashdesk.models import OrderPayment, Override, OverrideRequest, OverrideRequestStatus
+from oualimp.modules.concrete import Charge, Order, PendingCharge, open_charge, peek_charge
 from oualimp.modules.customers import get_customer
 from oualimp.modules.identity import CurrentUser
 from oualimp.money import to_str
@@ -37,10 +37,10 @@ class PaymentPreview:
     paid: Decimal
     left_to_pay: Decimal
     balance: Decimal
-    credit_limit: Decimal
     balance_after: Decimal
-    within_limit: bool
+    covered: bool  # confirmable without an Override: fully paid, or the balance stays >= 0
     override: Override | None
+    override_request: OverrideRequest | None
 
 
 @dataclass(frozen=True)
@@ -67,6 +67,22 @@ def unused_override(db: Session, order_id: uuid.UUID, *, lock: bool = False) -> 
     return db.scalar(stmt)
 
 
+def pending_request(db: Session, order_id: uuid.UUID) -> OverrideRequest | None:
+    stmt = select(OverrideRequest).where(
+        OverrideRequest.order_id == order_id, OverrideRequest.status == OverrideRequestStatus.PENDING
+    )
+    return db.scalar(stmt)
+
+
+def void_pending_request(db: Session, order_id: uuid.UUID, actor: CurrentUser) -> None:
+    """Close the Order's pending Override request once nothing is left to decide (confirmed, closed)."""
+    req = pending_request(db, order_id)
+    if req is None:
+        return
+    req.decide(OverrideRequestStatus.VOIDED, by=actor.id, by_name=actor.full_name, at=now_utc())
+    db.flush()
+
+
 def _preview(db: Session, charge: Charge) -> PaymentPreview:
     order = charge.order
     customer = get_customer(db, order.customer_id)
@@ -82,10 +98,10 @@ def _preview(db: Session, charge: Charge) -> PaymentPreview:
         paid=paid,
         left_to_pay=max(Decimal("0.00"), charge.amount - paid),
         balance=current,
-        credit_limit=customer.credit_limit,
         balance_after=after,
-        within_limit=paid >= charge.amount or after >= -customer.credit_limit,
+        covered=paid >= charge.amount or after >= 0,
         override=unused_override(db, order.id),
+        override_request=pending_request(db, order.id),
     )
 
 
@@ -99,50 +115,6 @@ def increase_preview(db: Session, increase_id: uuid.UUID, actor: CurrentUser) ->
     return _preview(db, peek_charge(db, actor, increase_id=increase_id))
 
 
-def grant_override(db: Session, order_id: uuid.UUID, *, reason: str, actor: CurrentUser) -> Override:
-    """A Manager's (or Admin's) approval for one sale awaiting confirmation or with a pending increase."""
-    charge = current_charge(db, order_id, actor)  # locks the Order: serialises with confirmations and grants
-    order = charge.order
-    if unused_override(db, order.id) is not None:
-        raise CashdeskError("override_exists")
-    customer = get_customer(db, order.customer_id)
-    if customer.occasional:
-        raise CashdeskError("occasional_override_forbidden")  # a Walk-in pays in full: no debt, no Override
-    current = balance(db, customer.id)  # a snapshot for the record; the confirmation re-reads it under lock
-    override = Override(
-        order_id=order.id,
-        customer_id=customer.id,
-        approved_by=actor.id,
-        approved_by_name=actor.full_name,
-        reason=reason,
-        balance_at_grant=current,
-        created_at=now_utc(),
-    )
-    try:
-        with db.begin_nested():
-            db.add(override)
-            db.flush()
-    except IntegrityError:  # the partial unique index; unreachable while the order lock is held
-        raise CashdeskError("override_exists") from None
-    record_event(
-        db,
-        actor_id=actor.id,
-        actor_name=actor.username,
-        action="override.granted",
-        entity_type="override",
-        entity_id=override.id,
-        data={
-            "number": order.number,
-            "customer_id": str(customer.id),
-            "total_ttc": to_str(charge.amount),
-            "balance": to_str(current),
-            "credit_limit": to_str(customer.credit_limit),
-            "reason": reason,
-        },
-    )
-    return override
-
-
 def _confirm(db: Session, charge: PendingCharge, actor: CurrentUser) -> ConfirmationResult:
     """Post the charge to the Customer Account, then apply it. An unused Override of the Order is
     consumed by this confirmation whether or not it was needed."""
@@ -152,11 +124,13 @@ def _confirm(db: Session, charge: PendingCharge, actor: CurrentUser) -> Confirma
         raise CashdeskError("customer_inactive")
     lock_account(db, customer.id)  # before balance(): concurrent confirmations for one Customer serialise here
     after = balance(db, customer.id) - charge.amount
-    fully_paid = amount_paid(db, order.id, charge.increase_id) >= charge.amount
-    needed = not fully_paid and after < -customer.credit_limit
+    left = charge.amount - amount_paid(db, order.id, charge.increase_id)
+    needed = left > 0 and after < 0
     override = unused_override(db, order.id, lock=True)
     if needed and override is None:
-        raise CashdeskError("credit_limit_exceeded")
+        raise CashdeskError("override_required")
+    if needed and override.remainder is not None and left > override.remainder:
+        raise CashdeskError("override_too_small")  # e.g. a payment cancelled since the grant
 
     post_entry(
         db,
@@ -169,6 +143,7 @@ def _confirm(db: Session, charge: PendingCharge, actor: CurrentUser) -> Confirma
         ref_id=order.id,
     )
     charge.apply()
+    void_pending_request(db, order.id, actor)
     if override is not None:
         override.used_at = now_utc()
         override.debt_after = max(Decimal(0), -after)
@@ -180,7 +155,7 @@ def _confirm(db: Session, charge: PendingCharge, actor: CurrentUser) -> Confirma
             action="override.used",
             entity_type="override",
             entity_id=override.id,
-            data={"number": order.number, "debt_after": to_str(override.debt_after), "needed": needed},
+            data={"number": order.number, "debt_after": to_str(override.debt_after)},
         )
     return ConfirmationResult(
         order=order, balance_after=after, override_used=override is not None, amount_ttc=charge.amount
@@ -198,6 +173,8 @@ def confirm_increase(db: Session, increase_id: uuid.UUID, actor: CurrentUser) ->
 
 
 def void_unused_override(db: Session, order: Order, actor: CurrentUser) -> None:
+    """Close hook (Order cancelled or closed, increase cancelled): drop what was granted or asked for it."""
+    void_pending_request(db, order.id, actor)
     override = unused_override(db, order.id, lock=True)
     if override is None:
         return

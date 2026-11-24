@@ -3,7 +3,7 @@ from datetime import date, datetime
 
 from pydantic import BaseModel
 
-from oualimp.modules.cashdesk.models import DepositMethod, OrderPaymentMethod
+from oualimp.modules.cashdesk.models import DepositMethod, OrderPaymentMethod, OverrideRequestStatus
 from oualimp.modules.concrete import OrderStatus
 from oualimp.money import Money, PositiveMoney, SignedMoney
 from oualimp.text import optional_text, required_text
@@ -92,9 +92,33 @@ class OverrideOut(BaseModel):
     order_id: uuid.UUID
     approved_by_name: str
     reason: str
+    remainder: Money | None  # what is left to pay it covers; None on Overrides granted before requests
     created_at: datetime
     used_at: datetime | None
     debt_after: Money | None
+
+
+class OverrideRequestOut(BaseModel):
+    id: uuid.UUID
+    order_id: uuid.UUID
+    increase_id: uuid.UUID | None
+    order_number: str
+    customer_id: uuid.UUID
+    customer_name: str
+    total_ttc: Money
+    paid: Money
+    remainder: Money
+    status: OverrideRequestStatus
+    requested_by_name: str
+    requested_at: datetime
+    decided_by_name: str | None
+    decided_at: datetime | None
+    decision_reason: str | None
+
+
+class InboxItemOut(OverrideRequestOut):
+    balance: SignedMoney  # the Customer's balance now
+    debt: Money  # the Customer's existing Debt now (0 when the balance is not negative)
 
 
 class PaymentPreviewOut(BaseModel):
@@ -106,10 +130,10 @@ class PaymentPreviewOut(BaseModel):
     paid: Money
     left_to_pay: Money
     balance: SignedMoney
-    credit_limit: Money
     balance_after: SignedMoney
-    within_limit: bool
+    covered: bool  # confirmable without an Override: fully paid, or the balance stays >= 0
     override: OverrideOut | None  # the Order's unused Override, if one was granted
+    override_request: OverrideRequestOut | None  # the Order's pending Override request, if any
 
 
 class ConfirmationOut(BaseModel):

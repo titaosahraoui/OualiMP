@@ -69,7 +69,7 @@ describe("DashboardPage", () => {
     await waitFor(() => expect(urls.some((u) => u.searchParams.get("from") === "2026-11-05")).toBe(true));
   });
 
-  it("links over-limit customers and overrides", async () => {
+  it("links customers in debt and overrides", async () => {
     mockMe(ADMIN);
     serve(() => HttpResponse.json(dashboardFixture()));
     renderApp("/admin/dashboard");
@@ -79,9 +79,9 @@ describe("DashboardPage", () => {
     expect(screen.getByText("Ali Caissier")).toBeInTheDocument();
   });
 
-  it("says when the over-limit list is cut", async () => {
+  it("says when the list of debts is cut", async () => {
     mockMe(ADMIN);
-    serve(() => HttpResponse.json(dashboardFixture({ over_limit_count: 35 })));
+    serve(() => HttpResponse.json(dashboardFixture({ customers_in_debt: 35 })));
     renderApp("/admin/dashboard");
     expect(await screen.findByText("1 sur 35 affichés (les plus grosses dettes)")).toBeInTheDocument();
   });

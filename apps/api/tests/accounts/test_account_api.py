@@ -6,10 +6,8 @@ from oualimp.modules.accounts import EntryKind, post_entry
 def test_statement_has_running_balance_and_pages(agent_client, db, customer):
     for a in ("100.00", "-30.00", "50.00"):
         post_entry(db, customer_id=customer.id, kind=EntryKind.ADJUSTMENT, amount=Decimal(a), actor=None)
-    customer.credit_limit = Decimal("200.00")
-    db.flush()
     first = agent_client.get(f"/api/customers/{customer.id}/account?limit=2").json()
-    assert (first["balance"], first["debt"], first["available_credit"]) == ("120.00", "0.00", "320.00")
+    assert (first["balance"], first["debt"]) == ("120.00", "0.00")
     assert [e["balance_after"] for e in first["entries"]] == ["120.00", "70.00"]
     rest = agent_client.get(f"/api/customers/{customer.id}/account?limit=2&before={first['next_before']}").json()
     assert [e["balance_after"] for e in rest["entries"]] == ["100.00"] and rest["next_before"] is None
@@ -18,7 +16,7 @@ def test_statement_has_running_balance_and_pages(agent_client, db, customer):
 def test_debt_shown_when_negative(agent_client, db, customer):
     post_entry(db, customer_id=customer.id, kind=EntryKind.ORDER_CHARGE, amount=Decimal("-75.00"), actor=None)
     body = agent_client.get(f"/api/customers/{customer.id}/account").json()
-    assert body["debt"] == "75.00" and body["available_credit"] == "-75.00"
+    assert (body["balance"], body["debt"]) == ("-75.00", "75.00")
     assert body["entries"][0]["actor_name"] is None
 
 

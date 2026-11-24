@@ -11,7 +11,8 @@ def test_create_business_and_find_it(agent_client):
     )
     assert r.status_code == 201
     c = r.json()
-    assert (c["display_name"], c["phone"], c["credit_limit"]) == ("Sarl Batir", "0550123456", "0.00")
+    assert (c["display_name"], c["phone"]) == ("Sarl Batir", "0550123456")
+    assert "credit_limit" not in c
     assert [x["id"] for x in agent_client.get("/api/customers?q=batir").json()] == [c["id"]]
     assert agent_client.get("/api/customers?q=1234567").json()[0]["id"] == c["id"]
 

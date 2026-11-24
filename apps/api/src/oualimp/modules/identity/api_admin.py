@@ -116,7 +116,7 @@ def reset_password(
 
 
 def ceiling_out(c) -> RoleCeilingOut:
-    return RoleCeilingOut(role=c.role, credit_limit_max=c.credit_limit_max, discount_max_pct=c.discount_max_pct)
+    return RoleCeilingOut(role=c.role, discount_max_pct=c.discount_max_pct)
 
 
 @router.get("/role-ceilings")
@@ -129,7 +129,7 @@ def update_role_ceiling(
     role: Role, body: RoleCeilingIn, db: Session = Depends(get_db), me: CurrentUser = Depends(get_current_user)
 ) -> RoleCeilingOut:
     ceiling = ceilings.update_ceiling(
-        db, role, credit_limit_max=body.credit_limit_max, discount_max_pct=body.discount_max_pct, actor=me
+        db, role, discount_max_pct=body.discount_max_pct, actor=me
     )
     db.commit()
     return ceiling_out(ceiling)

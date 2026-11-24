@@ -6,7 +6,6 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 from oualimp.modules.customers.models import CustomerKind
-from oualimp.money import Money
 from oualimp.text import optional_text
 
 Name = optional_text(120)
@@ -47,10 +46,6 @@ class WalkInIn(BaseModel):
     phone: Phone = None
 
 
-class CreditLimitIn(BaseModel):
-    credit_limit: Money
-
-
 class CustomerOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -63,7 +58,6 @@ class CustomerOut(BaseModel):
     nif: str | None
     rc: str | None
     legacy_number: str | None
-    credit_limit: Money
     active: bool
     occasional: bool
     created_at: datetime

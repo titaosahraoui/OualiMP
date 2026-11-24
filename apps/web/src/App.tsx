@@ -14,6 +14,7 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes } from "react-router-dom
 import { AuditPage } from "./admin/AuditPage";
 import { CataloguePage } from "./admin/CataloguePage";
 import { CeilingsPage } from "./admin/CeilingsPage";
+import { ApprovalsPage } from "./approvals/ApprovalsPage";
 import { PriceListsPage } from "./admin/PriceListsPage";
 import { PlantsPage } from "./admin/PlantsPage";
 import { UsersPage } from "./admin/UsersPage";
@@ -157,6 +158,7 @@ export function App() {
                     }
                   >
                     <Route path="dashboard" element={<DashboardPage />} />
+                    <Route path="approvals" element={<ApprovalsPage />} />
                     <Route path="plants" element={<PlantsPage />} />
                     <Route path="users" element={<UsersPage />} />
                     <Route path="audit" element={<AuditPage />} />

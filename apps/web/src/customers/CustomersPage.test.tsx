@@ -18,7 +18,6 @@ const BATIR: Customer = {
   nif: "123456789012345",
   rc: null,
   legacy_number: "C001",
-  credit_limit: "100000.00",
   active: true,
   occasional: false,
   created_at: "2026-11-01T08:00:00Z",
@@ -42,7 +41,7 @@ it("searching customers queries the API with q and lists the match", async () =>
   expect(screen.getByText("+213550123456")).toBeInTheDocument();
   expect(screen.getByText("123456789012345")).toBeInTheDocument();
   expect(screen.getByText("C001")).toBeInTheDocument();
-  expect(screen.getByText(/^100\s000,00\sDA$/)).toBeInTheDocument();
+  expect(screen.queryByText(/crédit/i)).toBeNull(); // no Credit Limit column
 });
 
 it("asks for inactive customers too and shows the Inactif badge", async () => {
@@ -100,8 +99,6 @@ it("creates an individual customer sending the individual's name", async () => {
         customer_id: BATIR.id,
         balance: "0.00",
         debt: "0.00",
-        credit_limit: "0.00",
-        available_credit: "0.00",
         entries: [],
         next_before: null,
       }),

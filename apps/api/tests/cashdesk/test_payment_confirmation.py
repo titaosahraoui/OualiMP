@@ -9,6 +9,7 @@ from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from concrete.helpers import client_for_plant, make_order, order_body, priced_plant
+from oualimp.modules.accounts import EntryKind, post_entry
 from oualimp.modules.audit import AuditEvent
 from oualimp.modules.cashdesk import CashdeskError, Override, confirm_payment
 from oualimp.modules.concrete import Order, OrderKind, OrderStatus
@@ -19,11 +20,9 @@ from oualimp.modules.pricing import Product
 TOTAL = "23324.00"  # make_order: collected 2 m3 B25 + Plastifiant, no pump
 
 
-def funded(cashier_client, db, customer, credit_limit: str) -> None:
-    """Balance 20000.00 and the given Credit Limit: confirming a 23324.00 Order ends at -3324.00."""
-    assert deposit(cashier_client, customer, amount="20000.00").status_code == 201
-    customer.credit_limit = Decimal(credit_limit)
-    db.flush()
+def funded(cashier_client, customer, amount: str = "20000.00") -> None:
+    """An Account Top-up of `amount`: with 20000.00, confirming a 23324.00 Order would end at -3324.00."""
+    assert deposit(cashier_client, customer, amount=amount).status_code == 201
 
 
 def account(c, customer) -> dict:
@@ -34,18 +33,18 @@ def events(db, action: str) -> list[AuditEvent]:
     return list(db.scalars(select(AuditEvent).where(AuditEvent.action == action).order_by(AuditEvent.seq)))
 
 
-def test_confirm_within_limit_charges_account(cashier_client, agent_client, db, customer):
+def test_confirm_covered_by_balance_charges_account(cashier_client, agent_client, db, customer):
     o = make_order(agent_client, db, customer)
     assert o["total_ttc"] == TOTAL
-    funded(cashier_client, db, customer, "3324.00")
+    funded(cashier_client, customer, TOTAL)
     r = cashier_client.post(f"/api/orders/{o['id']}/confirm-payment")
-    assert (r.status_code, r.json()["balance_after"], r.json()["status"]) == (200, "-3324.00", "open")  # exactly -limit
+    assert (r.status_code, r.json()["balance_after"], r.json()["status"]) == (200, "0.00", "open")  # exactly zero
     assert r.json() == {
         "order_id": o["id"],
         "number": o["number"],
         "status": "open",
         "total_ttc": TOTAL,
-        "balance_after": "-3324.00",
+        "balance_after": "0.00",
         "override_used": False,
     }
     e = account(cashier_client, customer)["entries"][0]
@@ -54,30 +53,31 @@ def test_confirm_within_limit_charges_account(cashier_client, agent_client, db, 
     assert (order["status"], order["confirmed_by_name"]) == ("open", "Cashier")
 
 
-def test_one_cent_over_limit_is_refused_and_posts_nothing(cashier_client, agent_client, db, customer):
+def test_one_cent_of_debt_needs_an_override_and_posts_nothing(cashier_client, agent_client, db, customer):
     o = make_order(agent_client, db, customer)
-    funded(cashier_client, db, customer, "3323.99")
+    funded(cashier_client, customer, "23323.99")
     r = cashier_client.post(f"/api/orders/{o['id']}/confirm-payment")
-    assert (r.status_code, r.json()) == (409, {"detail": "credit_limit_exceeded"})
+    assert (r.status_code, r.json()) == (409, {"detail": "override_required"})
     acc = account(cashier_client, customer)
-    assert (acc["balance"], [e["kind"] for e in acc["entries"]]) == ("20000.00", ["deposit"])
+    assert (acc["balance"], [e["kind"] for e in acc["entries"]]) == ("23323.99", ["deposit"])
     assert cashier_client.get(f"/api/orders/{o['id']}").json()["status"] == "awaiting_payment"
 
 
-def test_override_lets_it_pass_once(manager_client, cashier_client, agent_client, db, customer):
+def test_override_lets_it_pass_once(admin_client, cashier_client, agent_client, db, customer):
     o = make_order(agent_client, db, customer)
-    funded(cashier_client, db, customer, "3323.99")
-    r = manager_client.post(f"/api/orders/{o['id']}/override", json={"reason": "  Client fidèle "})
+    funded(cashier_client, customer)
+    r = admin_client.post(f"/api/orders/{o['id']}/override", json={"reason": "  Client fidèle "})
     assert r.status_code == 201
     ov = r.json()
-    assert (ov["order_id"], ov["approved_by_name"], ov["reason"], ov["used_at"], ov["debt_after"]) == (
+    assert (ov["order_id"], ov["approved_by_name"], ov["reason"], ov["remainder"], ov["used_at"], ov["debt_after"]) == (
         o["id"],
-        "Manager",
+        "Admin",
         "Client fidèle",
+        TOTAL,
         None,
         None,
     )
-    r2 = manager_client.post(f"/api/orders/{o['id']}/override", json={"reason": "Encore"})
+    r2 = admin_client.post(f"/api/orders/{o['id']}/override", json={"reason": "Encore"})
     assert (r2.status_code, r2.json()) == (409, {"detail": "override_exists"})
 
     r = cashier_client.post(f"/api/orders/{o['id']}/confirm-payment")
@@ -91,38 +91,29 @@ def test_override_lets_it_pass_once(manager_client, cashier_client, agent_client
     assert granted[0].data == {
         "number": o["number"],
         "customer_id": str(customer.id),
-        "total_ttc": TOTAL,
+        "remainder": TOTAL,
         "balance": "20000.00",
-        "credit_limit": "3323.99",
         "reason": "Client fidèle",
+        "request_id": None,
     }
-    assert used[0].data == {"number": o["number"], "debt_after": "3324.00", "needed": True}
+    assert used[0].data == {"number": o["number"], "debt_after": "3324.00"}
     # Consumed: the Order is confirmed, so no further Override or confirmation is possible.
-    r3 = manager_client.post(f"/api/orders/{o['id']}/override", json={"reason": "Encore"})
+    r3 = admin_client.post(f"/api/orders/{o['id']}/override", json={"reason": "Encore"})
     assert (r3.status_code, r3.json()) == (409, {"detail": "order_not_awaiting_payment"})
 
 
-def test_unneeded_override_is_consumed_too(manager_client, cashier_client, agent_client, db, customer):
+def test_unneeded_override_is_consumed_with_zero_debt(admin_client, cashier_client, agent_client, db, customer):
     o = make_order(agent_client, db, customer)
-    funded(cashier_client, db, customer, "10000.00")
-    assert manager_client.post(f"/api/orders/{o['id']}/override", json={"reason": "Au cas où"}).status_code == 201
-    r = cashier_client.post(f"/api/orders/{o['id']}/confirm-payment")
-    assert (r.status_code, r.json()["override_used"]) == (200, True)
-    assert events(db, "override.used")[0].data == {"number": o["number"], "debt_after": "3324.00", "needed": False}
-
-
-def test_debt_after_is_zero_when_balance_stays_positive(manager_client, cashier_client, agent_client, db, customer):
-    o = make_order(agent_client, db, customer)
+    assert admin_client.post(f"/api/orders/{o['id']}/override", json={"reason": "Au cas où"}).status_code == 201
     assert deposit(cashier_client, customer, amount="30000.00").status_code == 201
-    assert manager_client.post(f"/api/orders/{o['id']}/override", json={"reason": "Au cas où"}).status_code == 201
-    r = cashier_client.post(f"/api/orders/{o['id']}/confirm-payment")
-    assert (r.status_code, r.json()["balance_after"]) == (200, "6676.00")
-    assert events(db, "override.used")[0].data["debt_after"] == "0.00"
+    r =cashier_client.post(f"/api/orders/{o['id']}/confirm-payment")
+    assert (r.status_code, r.json()["balance_after"], r.json()["override_used"]) == (200, "6676.00", True)
+    assert events(db, "override.used")[0].data == {"number": o["number"], "debt_after": "0.00"}
 
 
-def test_preview(cashier_client, manager_client, agent_client, db, customer):
+def test_preview(cashier_client, admin_client, agent_client, db, customer):
     o = make_order(agent_client, db, customer)
-    funded(cashier_client, db, customer, "3323.99")
+    funded(cashier_client, customer)
     r = cashier_client.get(f"/api/orders/{o['id']}/payment")
     assert r.status_code == 200
     assert r.json() == {
@@ -134,20 +125,20 @@ def test_preview(cashier_client, manager_client, agent_client, db, customer):
         "paid": "0.00",
         "left_to_pay": TOTAL,
         "balance": "20000.00",
-        "credit_limit": "3323.99",
         "balance_after": "-3324.00",
-        "within_limit": False,
+        "covered": False,
         "override": None,
+        "override_request": None,
     }
-    ov = manager_client.post(f"/api/orders/{o['id']}/override", json={"reason": "Client fidèle"}).json()
-    p = manager_client.get(f"/api/orders/{o['id']}/payment").json()
-    assert p["override"]["id"] == ov["id"] and p["within_limit"] is False
+    ov = admin_client.post(f"/api/orders/{o['id']}/override", json={"reason": "Client fidèle"}).json()
+    p = admin_client.get(f"/api/orders/{o['id']}/payment").json()
+    assert p["override"]["id"] == ov["id"] and p["covered"] is False
     assert agent_client.get(f"/api/orders/{o['id']}/payment").status_code == 403
 
 
 def test_double_confirmation_refused(cashier_client, agent_client, db, customer):
     o = make_order(agent_client, db, customer)
-    funded(cashier_client, db, customer, "5000.00")
+    funded(cashier_client, customer, TOTAL)
     assert cashier_client.post(f"/api/orders/{o['id']}/confirm-payment").status_code == 200
     r = cashier_client.post(f"/api/orders/{o['id']}/confirm-payment")
     assert (r.status_code, r.json()) == (409, {"detail": "order_not_awaiting_payment"})
@@ -162,13 +153,13 @@ def test_cancelled_order_cannot_be_paid(cashier_client, agent_client, db, custom
     assert (r.status_code, r.json()) == (409, {"detail": "order_not_awaiting_payment"})
 
 
-def test_internal_order_cannot_be_paid(cashier_client, manager_client, agent_client, db):
+def test_internal_order_cannot_be_paid(cashier_client, admin_client, agent_client, db):
     plant, b25, _ = priced_plant(db)
     body = order_body(plant, b25, None, kind="internal", internal_recipient="Sarl Ouali")
     o = agent_client.post("/api/orders", json=body).json()
     r = cashier_client.post(f"/api/orders/{o['id']}/confirm-payment")
     assert (r.status_code, r.json()) == (409, {"detail": "order_not_awaiting_payment"})
-    r = manager_client.post(f"/api/orders/{o['id']}/override", json={"reason": "Interne"})
+    r = admin_client.post(f"/api/orders/{o['id']}/override", json={"reason": "Interne"})
     assert (r.status_code, r.json()) == (422, {"detail": "not_sale"})
 
 
@@ -180,17 +171,18 @@ def test_inactive_customer_cannot_be_confirmed(cashier_client, agent_client, db,
     assert (r.status_code, r.json()) == (422, {"detail": "customer_inactive"})
 
 
-def test_unknown_order(cashier_client, manager_client):
+def test_unknown_order(cashier_client, admin_client):
     missing = uuid.uuid4()
     for r in (
         cashier_client.post(f"/api/orders/{missing}/confirm-payment"),
         cashier_client.get(f"/api/orders/{missing}/payment"),
-        manager_client.post(f"/api/orders/{missing}/override", json={"reason": "Client fidèle"}),
+        cashier_client.post(f"/api/orders/{missing}/override-requests"),
+        admin_client.post(f"/api/orders/{missing}/override", json={"reason": "Client fidèle"}),
     ):
         assert (r.status_code, r.json()) == (404, {"detail": "order_not_found"})
 
 
-def test_cashier_of_other_plant_forbidden(db, cashier_client, manager_client, customer):
+def test_cashier_of_other_plant_forbidden(db, cashier_client, customer):
     p2, b25, _ = priced_plant(db, "P2")
     agent2 = client_for_plant(db, p2, "agent2")
     r = agent2.post("/api/orders", json=order_body(p2, b25, customer, collected=True, km=0))
@@ -198,7 +190,7 @@ def test_cashier_of_other_plant_forbidden(db, cashier_client, manager_client, cu
     for r in (
         cashier_client.post(f"/api/orders/{o['id']}/confirm-payment"),
         cashier_client.get(f"/api/orders/{o['id']}/payment"),
-        manager_client.post(f"/api/orders/{o['id']}/override", json={"reason": "Client fidèle"}),
+        cashier_client.post(f"/api/orders/{o['id']}/override-requests"),
     ):
         assert (r.status_code, r.json()) == (403, {"detail": "plant_forbidden"})
 
@@ -210,17 +202,17 @@ def test_agent_cannot_confirm(agent_client, manager_client, db, customer):
         assert (r.status_code, r.json()) == (403, {"detail": "forbidden_role"})
 
 
-def test_only_managers_grant_overrides(cashier_client, agent_client, db, customer):
+def test_only_admins_grant_overrides(cashier_client, manager_client, agent_client, db, customer):
     o = make_order(agent_client, db, customer)
-    for c in (cashier_client, agent_client):
+    for c in (cashier_client, manager_client, agent_client):
         r = c.post(f"/api/orders/{o['id']}/override", json={"reason": "Client fidèle"})
         assert (r.status_code, r.json()) == (403, {"detail": "forbidden_role"})
 
 
 @pytest.mark.parametrize("reason", ["ab", "x" * 501, "a\x00bc"])
-def test_override_reason_validated(manager_client, agent_client, db, customer, reason):
+def test_override_reason_validated(admin_client, agent_client, db, customer, reason):
     o = make_order(agent_client, db, customer)
-    assert manager_client.post(f"/api/orders/{o['id']}/override", json={"reason": reason}).status_code == 422
+    assert admin_client.post(f"/api/orders/{o['id']}/override", json={"reason": reason}).status_code == 422
 
 
 # --- concurrency: real committed rows on separate connections -----------------------------------
@@ -254,15 +246,18 @@ def cleanup(engine, *, customer_id, plant_id, product_id) -> None:
         c.execute(text("delete from plant where id = :id"), {"id": plant_id})
 
 
-def test_concurrent_confirmations_respect_limit(engine):
+def test_concurrent_confirmations_never_create_debt(engine):
     tag = uuid.uuid4().hex[:5].upper()
     plant = Plant(code=f"Z{tag}", name="Centrale concurrence")
     product = Product(code=f"Z-{tag}", name="Béton test")
-    # The limit fits one 23324.00 Order (-23324 >= -30000) but not two (-46648).
-    customer = Customer(kind=CustomerKind.INDIVIDUAL, name="Client concurrent", credit_limit=Decimal("30000.00"))
+    # A balance of 30000.00 covers one 23324.00 Order but not two (-16648.00 would be Debt).
+    customer = Customer(kind=CustomerKind.INDIVIDUAL, name="Client concurrent")
     with Session(engine, expire_on_commit=False) as s:
         s.add_all([plant, product, customer])
         s.flush()
+        post_entry(
+            s, customer_id=customer.id, kind=EntryKind.OPENING_BALANCE, amount=Decimal("30000.00"), actor=None
+        )
         orders = [
             Order(
                 number=f"CMD-Z{tag}-T{i}",
@@ -324,15 +319,15 @@ def test_concurrent_confirmations_respect_limit(engine):
         for t in threads:
             t.join(30)
         assert not any(t.is_alive() for t in threads)
-        assert outcome["A"] == Decimal("-23324.00")
+        assert outcome["A"] == Decimal("6676.00")
         assert outcome["B_blocked"] is True  # B really waited on the account lock held by A
-        assert isinstance(outcome["B"], CashdeskError) and outcome["B"].code == "credit_limit_exceeded"
+        assert isinstance(outcome["B"], CashdeskError) and outcome["B"].code == "override_required"
         with Session(engine) as s:
             statuses = {o.number: o.status for o in s.scalars(select(Order).where(Order.plant_id == plant.id))}
             charges = s.execute(
                 text("select count(*), sum(amount) from account_entry where customer_id = :id"), {"id": customer.id}
             ).one()
         assert statuses == {orders[0].number: OrderStatus.OPEN, orders[1].number: OrderStatus.AWAITING_PAYMENT}
-        assert tuple(charges) == (1, Decimal("-23324.00"))
+        assert tuple(charges) == (2, Decimal("6676.00"))  # the opening balance and one charge
     finally:
         cleanup(engine, **ids)

@@ -1,4 +1,4 @@
-"""Role ceilings: the most each role may grant (Credit Limit in DZD, discount in %)."""
+"""Role ceilings: the most each role may grant (discount in %)."""
 
 from decimal import Decimal
 
@@ -31,7 +31,7 @@ def list_ceilings(db: Session) -> list[RoleCeiling]:
 
 
 def get_role_ceiling(db: Session, role: Role) -> RoleCeiling:
-    """What `role` may grant. Used by later modules (cash desk Credit Limits, Order discounts)."""
+    """What `role` may grant. Used by later modules (Order discounts)."""
     ceiling = db.get(RoleCeiling, role)
     if ceiling is None:  # seeded by migration 0005 for every role
         raise LookupError(f"no ceiling row for role {role}")
@@ -39,16 +39,15 @@ def get_role_ceiling(db: Session, role: Role) -> RoleCeiling:
 
 
 def update_ceiling(
-    db: Session, role: Role, *, credit_limit_max: Decimal, discount_max_pct: Decimal, actor: CurrentUser | None
+    db: Session, role: Role, *, discount_max_pct: Decimal, actor: CurrentUser | None
 ) -> RoleCeiling:
     if role is Role.ADMIN:
         raise IdentityError("admin_ceiling_fixed")
     ceiling = db.scalar(select(RoleCeiling).where(RoleCeiling.role == role).with_for_update())
-    before = {"credit_limit_max": _money(ceiling.credit_limit_max), "discount_max_pct": _money(ceiling.discount_max_pct)}
-    ceiling.credit_limit_max = _cents(credit_limit_max)
+    before = {"discount_max_pct": _money(ceiling.discount_max_pct)}
     ceiling.discount_max_pct = _cents(discount_max_pct)
     db.flush()
-    after = {"credit_limit_max": _money(ceiling.credit_limit_max), "discount_max_pct": _money(ceiling.discount_max_pct)}
+    after = {"discount_max_pct": _money(ceiling.discount_max_pct)}
     if diff := changes(before, after):
         audit(db, actor, "role_ceiling.updated", "role_ceiling", None, {"role": role.value, "changes": diff})
     return ceiling

@@ -59,14 +59,11 @@ def test_overpaying_is_refused_and_posts_nothing(cashier_client, agent_client, d
     assert account(cashier_client, customer)["entries"] == []
 
 
-def test_a_customer_in_debt_can_still_pay_in_full(cashier_client, agent_client, db, customer):
-    """A full payment confirms whatever the balance: the Credit Limit only matters for what is left unpaid."""
+def test_a_customer_in_debt_can_still_pay_in_full(cashier_client, admin_client, agent_client, db, customer):
+    """A full payment confirms whatever the balance: an Override only matters for what is left unpaid."""
     o1 = make_order(agent_client, db, customer)
-    customer.credit_limit = 30000
-    db.flush()
+    assert admin_client.post(f"/api/orders/{o1['id']}/override", json={"reason": "Accord"}).status_code == 201
     assert cashier_client.post(f"/api/orders/{o1['id']}/confirm-payment").status_code == 200  # -23324.00
-    customer.credit_limit = 0
-    db.flush()
     o2 = make_order(agent_client, db, customer)
     r = pay(cashier_client, o2, TOTAL)
     assert r.status_code == 201, r.json()

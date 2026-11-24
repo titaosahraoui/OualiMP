@@ -38,7 +38,7 @@ def test_me_ceiling(agent_client, admin_client, db):
     ceil = agent_client.get("/api/auth/me/ceiling").json()
     assert ceil["discount_max_pct"] == "5.00"
     admin_ceil = admin_client.get("/api/auth/me/ceiling").json()
-    assert admin_ceil == {"credit_limit_max": None, "discount_max_pct": None}
+    assert admin_ceil == {"discount_max_pct": None}
 
 
 def test_wrong_password_and_unknown_user_look_the_same(client, db):

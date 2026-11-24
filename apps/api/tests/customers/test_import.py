@@ -44,10 +44,10 @@ def test_parse_excel_semicolon_cp1252():
     a, b, c = p.rows
     assert (a.line, a.legacy_number, a.kind, a.company_name, a.name, a.phone) == (
         2, "C001", CustomerKind.BUSINESS, "Sarl Atlas", None, "0550 12 34 56")
-    assert (a.credit_limit, a.opening_balance) == (Decimal("50000.00"), Decimal("12500.00"))
+    assert a.opening_balance == Decimal("12500.00")  # the old system's "Dette max" is ignored
     assert (b.kind, b.name, b.company_name, b.opening_balance) == (
         CustomerKind.INDIVIDUAL, "Amine B.", None, Decimal("-2500.00"))
-    assert (c.opening_balance, c.credit_limit) == (Decimal("0.00"), Decimal("0.00"))
+    assert c.opening_balance == Decimal("0.00")
 
 
 def test_parse_utf8_bom_and_commas():
@@ -55,7 +55,7 @@ def test_parse_utf8_bom_and_commas():
            'C1,Ali,,"12 500.00",0,"1,000.50"\n').encode("utf-8")
     p = parse_customer_csv(raw)
     assert p.errors == []
-    assert (p.rows[0].opening_balance, p.rows[0].credit_limit) == (Decimal("12500.00"), Decimal("1000.50"))
+    assert p.rows[0].opening_balance == Decimal("12500.00")
 
 
 @pytest.mark.parametrize(
@@ -119,7 +119,7 @@ def test_parse_numero_longer_than_the_column_names_the_line():
     assert p.errors == [RowError(3, "numero_invalid", "9" * 21)]
 
 
-@pytest.mark.parametrize("field, column", [("solde", 0), ("dette", 1), ("dette_max", 2)])
+@pytest.mark.parametrize("field, column", [("solde", 0), ("dette", 1)])
 def test_parse_amount_too_large_for_the_column_names_the_line(field, column):
     amounts = ["0", "0", "0"]
     amounts[column] = "1 000 000 000 000"
@@ -146,7 +146,7 @@ def test_import_creates_customers_and_opening_balances(db, admin_user):
     report = import_customers(db, _rows(), admin_user)
     assert (report.created, report.skipped, report.errors, report.opening_total) == (3, [], [], Decimal("10000.00"))
     atlas = db.scalar(select(Customer).where(Customer.legacy_number == "C001"))
-    assert (atlas.kind, atlas.phone, atlas.credit_limit) == (CustomerKind.BUSINESS, "0550123456", Decimal("50000.00"))
+    assert (atlas.kind, atlas.phone) == (CustomerKind.BUSINESS, "0550123456")
     assert balance(db, atlas.id) == Decimal("12500.00")
     amine = db.scalar(select(Customer).where(Customer.legacy_number == "C002"))
     entries = db.scalars(select(AccountEntry).where(AccountEntry.customer_id == amine.id)).all()

@@ -12,7 +12,6 @@ from oualimp.modules.cashdesk.confirmations import (
     PaymentPreview,
     confirm_increase,
     confirm_payment,
-    grant_override,
     increase_preview,
     payment_preview,
     void_unused_override,
@@ -31,7 +30,10 @@ from oualimp.modules.cashdesk.models import (
     OrderPayment,
     OrderPaymentMethod,
     Override,
+    OverrideRequest,
+    OverrideRequestStatus,
 )
+from oualimp.modules.cashdesk.overrides import approve_request, grant_override, inbox, refuse_request, request_override
 from oualimp.modules.cashdesk.order_payments import list_order_payments, queue, record_order_payment
 from oualimp.modules.cashdesk.schemas import (
     ClosingIn,
@@ -62,10 +64,13 @@ __all__ = [
     "OrderPaymentMethod",
     "Override",
     "OverrideIn",
+    "OverrideRequest",
+    "OverrideRequestStatus",
     "OverrideOut",
     "PaymentPreview",
     "PaymentPreviewOut",
     "ReceiptOut",
+    "approve_request",
     "cancel_deposit",
     "close_cash_desk",
     "confirm_increase",
@@ -73,6 +78,7 @@ __all__ = [
     "expected_cash",
     "get_deposit",
     "grant_override",
+    "inbox",
     "increase_preview",
     "is_closed",
     "list_closings",
@@ -82,6 +88,8 @@ __all__ = [
     "queue",
     "record_deposit",
     "record_order_payment",
+    "refuse_request",
+    "request_override",
     "router",
     "void_unused_override",
 ]

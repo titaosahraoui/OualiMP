@@ -4,7 +4,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from oualimp.money import Money, Percent
+from oualimp.money import Percent
 from oualimp.modules.identity.models import Role
 from oualimp.modules.identity.passwords import MAX_PASSWORD_LENGTH
 
@@ -79,17 +79,14 @@ class PasswordResetIn(BaseModel):
 
 class RoleCeilingOut(BaseModel):
     role: Role
-    credit_limit_max: Decimal | None  # DZD; None = unlimited (Admin)
     discount_max_pct: Decimal | None  # 0–100; None = unlimited (Admin)
 
 
 class RoleCeilingIn(BaseModel):
-    credit_limit_max: Money
     discount_max_pct: Percent
 
 
 class MyCeilingOut(BaseModel):
-    credit_limit_max: Money | None = None
     discount_max_pct: Percent | None = None
 
 

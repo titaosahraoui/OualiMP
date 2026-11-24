@@ -4,6 +4,8 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
 import { ApiError, errorMessage } from "../api/errors";
+import { useRequestOverride } from "../approvals/queries";
+import { useAuth } from "../auth/AuthProvider";
 import { formatDzd, looksLikeGroupedThousands, parseDecimalInput } from "../format";
 import { useConfirmIncrease, useIncreasePaymentPreview } from "../orders/increaseQueries";
 import { usePaymentPreview, type ConfirmPayment, type Order } from "../orders/queries";
@@ -151,8 +153,9 @@ function PayForm({
 
 /**
  * The cash desk for one charge (an Order awaiting payment, or its pending quantity increase): take Order
- * Payments until nothing is left to pay, which confirms it. The remainder can still be confirmed against the
- * Customer's balance and Credit Limit (or an Override) until Account Debit and Admin Overrides replace it.
+ * Payments until nothing is left to pay, which confirms it. The remainder can be confirmed against the
+ * Customer's balance when it covers it; otherwise only with an Admin Override, which the Cashier requests
+ * here ("Demander une dérogation") and uses once approved ("Confirmer avec dérogation"): it becomes Debt.
  */
 export function PaymentPanel({
   order,
@@ -167,6 +170,9 @@ export function PaymentPanel({
 }) {
   const { t } = useTranslation();
   const [asking, setAsking] = useState(false);
+  const requestOverride = useRequestOverride(order.id);
+  const { user } = useAuth();
+  const canRequest = user?.role === "cashier" || user?.role === "admin"; // a Manager at the desk cannot
 
   const isIncrease = !!increaseId;
   const orderPreview = usePaymentPreview(order.id, !isIncrease);
@@ -177,7 +183,8 @@ export function PaymentPanel({
   const confirmMutation = isIncrease ? defaultIncreaseConfirm : confirm!;
 
   const p = preview.data;
-  const allowed = !!p && (p.within_limit || p.override !== null);
+  const allowed = !!p && (p.covered || p.override !== null);
+  const withOverride = !!p && !p.covered && p.override !== null;
   const hasLeft = !!p && (toCents(p.left_to_pay) ?? 0n) > 0n;
 
   return (
@@ -216,11 +223,10 @@ export function PaymentPanel({
                 <>
                   <Divider label={t("payment.orOnAccount")} labelPosition="center" />
                   <Line label={t("payment.balance")} value={formatDzd(p.balance)} />
-                  <Line label={t("payment.creditLimit")} value={formatDzd(p.credit_limit)} />
                   <Line
                     label={t("payment.balanceAfter")}
                     value={formatDzd(p.balance_after)}
-                    color={p.within_limit ? undefined : "red"}
+                    color={p.covered ? undefined : "red"}
                     bold
                   />
                   {p.override && (
@@ -230,10 +236,32 @@ export function PaymentPanel({
                   )}
                   {!allowed && (
                     <Alert color="orange" role="alert">
-                      <Text size="sm">{t("payment.overLimit")}</Text>
-                      <Anchor component={Link} to={`/cash/deposits/new?customer=${p.customer_id}`} size="sm">
-                        {t("payment.newDeposit")}
-                      </Anchor>
+                      <Stack gap={6} align="flex-start">
+                        <Text size="sm">
+                          {p.override_request
+                            ? t("payment.overrideRequested", { name: p.override_request.requested_by_name })
+                            : t("payment.overrideNeeded")}
+                        </Text>
+                        {!p.override_request && canRequest && (
+                          <Button
+                            size="xs"
+                            variant="light"
+                            color="orange"
+                            loading={requestOverride.isPending}
+                            onClick={() => requestOverride.mutate()}
+                          >
+                            {t("payment.requestOverride")}
+                          </Button>
+                        )}
+                        <Anchor component={Link} to={`/cash/deposits/new?customer=${p.customer_id}`} size="sm">
+                          {t("payment.newDeposit")}
+                        </Anchor>
+                      </Stack>
+                    </Alert>
+                  )}
+                  {requestOverride.error && (
+                    <Alert color="red" role="alert">
+                      {messageOf(requestOverride.error)}
                     </Alert>
                   )}
                   <Group justify="flex-end">
@@ -245,7 +273,7 @@ export function PaymentPanel({
                         void preview.refetch();
                       }}
                     >
-                      {t("payment.confirm")}
+                      {withOverride ? t("payment.confirmWithOverride") : t("payment.confirm")}
                     </Button>
                   </Group>
                 </>

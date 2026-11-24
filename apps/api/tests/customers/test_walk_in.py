@@ -1,8 +1,6 @@
 import uuid
-from decimal import Decimal
 
 import pytest
-from conftest import client_as
 from sqlalchemy import select
 
 from oualimp.modules.audit import AuditEvent
@@ -23,9 +21,9 @@ def last_event(db) -> AuditEvent:
     return db.scalars(select(AuditEvent).order_by(AuditEvent.seq.desc())).first()
 
 
-def test_walk_in_created_occasional_with_zero_credit(db):
+def test_walk_in_created_occasional(db):
     c = walk_in(db)
-    assert (c.occasional, c.credit_limit, c.phone, c.display_name) == (True, Decimal("0.00"), "0555123456", "Karim")
+    assert (c.occasional, c.phone, c.display_name) == (True, "0555123456", "Karim")
     ev = last_event(db)
     assert (ev.action, ev.entity_id, ev.data["occasional"]) == ("customer.created", c.id, True)
 
@@ -73,14 +71,6 @@ def test_search_excludes_occasional_by_default(db, agent_client):
     assert names("&occasional=only") == ["Karim"]
     found = agent_client.get("/api/customers?q=Karim&occasional=only").json()[0]
     assert found["occasional"] is True
-
-
-def test_credit_limit_refused_while_occasional(db):
-    c = walk_in(db)
-    manager = client_as(db, Role.MANAGER)
-    r = manager.put(f"/api/customers/{c.id}/credit-limit", json={"credit_limit": "1000.00"})
-    assert (r.status_code, r.json()) == (403, {"detail": "occasional_credit_forbidden"})
-    assert manager.put(f"/api/customers/{c.id}/credit-limit", json={"credit_limit": "0.00"}).status_code == 200
 
 
 def test_promote_keeps_id_and_audits(db, agent_client):

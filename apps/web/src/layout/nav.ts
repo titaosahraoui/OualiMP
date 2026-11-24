@@ -3,6 +3,7 @@ import {
   IconBuildingStore,
   IconCash,
   IconChartBar,
+  IconClipboardCheck,
   IconClipboardList,
   IconFileText,
   IconHistory,
@@ -22,12 +23,13 @@ import {
 
 import type { Role } from "../auth/AuthProvider";
 
-/** `label` is an i18n key. */
-export type NavItem = { to: string; label: string; icon: Icon };
+/** `label` is an i18n key; `badge` names a live count shown next to the entry. */
+export type NavItem = { to: string; label: string; icon: Icon; badge?: "approvals" };
 /** A titled group of entries; `label` is an i18n key, or absent for an untitled group. */
 export type NavSection = { label?: string; items: NavItem[] };
 
 const DASHBOARD: NavItem = { to: "/admin/dashboard", label: "nav.dashboard", icon: IconChartBar };
+const APPROVALS: NavItem = { to: "/admin/approvals", label: "nav.approvals", icon: IconClipboardCheck, badge: "approvals" };
 const ORDERS: NavItem = { to: "/orders", label: "nav.orders", icon: IconClipboardList };
 const NEW_ORDER: NavItem = { to: "/orders/new", label: "nav.newOrder", icon: IconPlus };
 const CLIENTS: NavItem = { to: "/customers", label: "nav.customers", icon: IconUsers };
@@ -72,7 +74,7 @@ export function navSectionsFor(role: Role): NavSection[] {
       return [{ items: [GATE] }];
     case "admin":
       return [
-        { items: [DASHBOARD] },
+        { items: [DASHBOARD, APPROVALS] },
         SALES,
         { label: "navSection.cash", items: [CASH_DESK, CASH_CLOSING, CLOSINGS] },
         { label: "navSection.plant", items: [GATE] },

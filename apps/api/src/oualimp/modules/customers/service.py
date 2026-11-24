@@ -1,8 +1,7 @@
-"""Customers and Credit Limits. Raises CustomerError with stable codes; the API layer maps them to HTTP."""
+"""Customers. Raises CustomerError with stable codes; the API layer maps them to HTTP."""
 
 import re
 import uuid
-from decimal import Decimal
 from typing import Any, Literal
 
 from sqlalchemy import case, func, or_, select
@@ -13,8 +12,7 @@ from oualimp.errors import DomainError
 from oualimp.modules.audit import changes, record_event
 from oualimp.modules.customers.models import Customer, CustomerKind
 from oualimp.modules.customers.schemas import CustomerIn, CustomerPatch, WalkInIn
-from oualimp.modules.identity import CurrentUser, Role, get_role_ceiling
-from oualimp.money import CENTS, to_str
+from oualimp.modules.identity import CurrentUser, Role
 
 PHONE_STRIP = re.compile(r"[\s.\-]")
 PHONE_OK = re.compile(r"\+?\d{9,15}")
@@ -26,9 +24,7 @@ class CustomerError(DomainError):
         "customer_not_found": 404,
         "nif_taken": 409,
         "forbidden_role": 403,
-        "credit_limit_above_ceiling": 403,
         "walk_in_phone_is_customer": 409,
-        "occasional_credit_forbidden": 403,
     }
 
 Occasional = Literal["exclude", "include", "only"]
@@ -155,7 +151,6 @@ def insert_customer(db: Session, data: CustomerIn) -> Customer:
         phone=phone,
         nif=nif,
         rc=data.rc,
-        credit_limit=Decimal("0.00"),
         active=True,
     )
     _flush_unique_nif(db, customer)
@@ -165,7 +160,7 @@ def insert_customer(db: Session, data: CustomerIn) -> Customer:
 
 def find_or_create_walk_in(db: Session, data: WalkInIn, actor: CurrentUser) -> Customer:
     """The Walk-in Customer for `data`: the latest active occasional Customer with the same phone (its stored
-    name is kept), else a new one with credit limit 0. A phone held by a regular Customer is refused, so the
+    name is kept), else a new one. A phone held by a regular Customer is refused, so the
     agent picks that Customer instead. No phone, no match: a new record each time."""
     _check_kind_rule(data.kind, data.name, data.company_name)
     phone = _normalise_phone(data.phone)
@@ -181,7 +176,6 @@ def find_or_create_walk_in(db: Session, data: WalkInIn, actor: CurrentUser) -> C
         name=data.name,
         company_name=data.company_name,
         phone=phone,
-        credit_limit=Decimal("0.00"),
         active=True,
         occasional=True,
     )
@@ -224,27 +218,3 @@ def update_customer(db: Session, customer_id: uuid.UUID, data: CustomerPatch, ac
         _audit(db, actor, "customer.updated", customer, {"display_name": customer.display_name, "changes": diff})
     return customer
 
-
-def set_credit_limit(db: Session, customer_id: uuid.UUID, amount: Decimal, actor: CurrentUser) -> Customer:
-    """Any value up to the setter's ceiling (NULL = unlimited), lowering included."""
-    customer = db.scalar(select(Customer).where(Customer.id == customer_id).with_for_update())
-    if customer is None:
-        raise CustomerError("customer_not_found")
-    amount = amount.quantize(CENTS) + 0
-    if customer.occasional and amount > 0:
-        raise CustomerError("occasional_credit_forbidden")  # a Walk-in pays in full until promoted
-    ceiling = get_role_ceiling(db, actor.role).credit_limit_max
-    if ceiling is not None and amount > ceiling:
-        raise CustomerError("credit_limit_above_ceiling")
-    old = customer.credit_limit.quantize(CENTS) + 0
-    if amount != old:
-        customer.credit_limit = amount
-        db.flush()
-        _audit(
-            db,
-            actor,
-            "customer.credit_limit_changed",
-            customer,
-            {"from": to_str(old), "to": to_str(amount), "ceiling": None if ceiling is None else to_str(ceiling)},
-        )
-    return customer
