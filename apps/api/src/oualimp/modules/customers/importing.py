@@ -35,9 +35,9 @@ _COLUMNS = {
     "rc": "rc",
     "solde": "solde",
     "dette": "dette",
-    "dettemax": "dette_max",
 }
-_AMOUNTS = ("solde", "dette", "dette_max")
+# A `Dette max` column from the old system is ignored: Debt only comes from an Override (ADR 0004).
+_AMOUNTS = ("solde", "dette")
 # Database limits: `customer.legacy_number` is String(20); amounts are Numeric(14, 2).
 _NUMERO_MAX = 20
 _AMOUNT_LIMIT = Decimal("1000000000000")
@@ -62,7 +62,6 @@ class ImportRow:
     phone: str | None
     nif: str | None
     rc: str | None
-    credit_limit: Decimal
     opening_balance: Decimal
 
 
@@ -177,7 +176,6 @@ def parse_customer_csv(raw: bytes) -> ParsedFile:
                     phone=_text(values.get("telephone")),
                     nif=_text(values.get("nif")),
                     rc=_text(values.get("rc")),
-                    credit_limit=amounts["dette_max"],
                     opening_balance=amounts["solde"] - amounts["dette"],
                 )
             )
@@ -187,7 +185,7 @@ def parse_customer_csv(raw: bytes) -> ParsedFile:
 def import_customers(
     db: Session, rows: list[ImportRow], actor: CurrentUser, *, dry_run: bool = False
 ) -> ImportReport:
-    """Create each new Customer with its Credit Limit and Opening Balance. Rows whose legacy number
+    """Create each new Customer with its Opening Balance. Rows whose legacy number
     already exists are skipped, so a rerun posts nothing twice. Invalid rows are reported, not raised.
 
     `dry_run` reports the same thing, then undoes its writes itself (a savepoint), so nothing is left
@@ -237,7 +235,6 @@ def _import(db: Session, rows: list[ImportRow], actor: CurrentUser, *, audited: 
                 customer = insert_customer(db, data)
                 audit("customer.created", customer.id, created_event(customer))
                 customer.legacy_number = row.legacy_number
-                customer.credit_limit = row.credit_limit
                 db.flush()
                 if row.opening_balance != ZERO:
                     post_entry(
@@ -254,7 +251,6 @@ def _import(db: Session, rows: list[ImportRow], actor: CurrentUser, *, audited: 
                     customer.id,
                     {
                         "numero": row.legacy_number,
-                        "credit_limit": to_str(row.credit_limit),
                         "opening_balance": to_str(row.opening_balance),
                     },
                 )

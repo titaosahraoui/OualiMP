@@ -27,7 +27,5 @@ class AccountOut(BaseModel):
     customer_id: uuid.UUID
     balance: SignedMoney
     debt: SignedMoney
-    credit_limit: SignedMoney
-    available_credit: SignedMoney
     entries: list[EntryOut]
     next_before: int | None

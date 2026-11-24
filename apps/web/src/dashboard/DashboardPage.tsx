@@ -32,7 +32,7 @@ function Attention({ d }: { d: Dashboard }) {
     d.awaiting_payment === 0 &&
     d.pending_increases === 0 &&
     d.unexited_withdrawals === 0 &&
-    d.over_limit.length === 0 &&
+    d.largest_debts.length === 0 &&
     d.closing_differences.length === 0 &&
     d.overrides.length === 0;
   return (
@@ -48,24 +48,24 @@ function Attention({ d }: { d: Dashboard }) {
               <Text size="sm">{t("dashboard.pendingIncreases", { count: d.pending_increases })}</Text>
               <Text size="sm">{t("dashboard.unexited", { count: d.unexited_withdrawals })}</Text>
             </Group>
-            {d.over_limit.length > 0 && (
+            {d.largest_debts.length > 0 && (
               <Stack gap={4}>
-                <Text fw={600}>{t("dashboard.overLimit")}</Text>
-                {d.over_limit_count > d.over_limit.length && (
+                <Text fw={600}>{t("dashboard.largestDebts")}</Text>
+                {d.customers_in_debt > d.largest_debts.length && (
                   <Text size="sm" c="dimmed">
-                    {t("dashboard.overLimitShown", { shown: d.over_limit.length, total: d.over_limit_count })}
+                    {t("dashboard.largestDebtsShown", { shown: d.largest_debts.length, total: d.customers_in_debt })}
                   </Text>
                 )}
                 <Table withTableBorder>
                   <Table.Tbody>
-                    {d.over_limit.map((c) => (
+                    {d.largest_debts.map((c) => (
                       <Table.Tr key={c.customer_id}>
                         <Table.Td>
                           <Anchor component={Link} to={`/customers/${c.customer_id}`}>
                             {c.name}
                           </Anchor>
                         </Table.Td>
-                        <Table.Td>{t("dashboard.debtOf", { debt: formatDzd(c.debt), limit: formatDzd(c.credit_limit) })}</Table.Td>
+                        <Table.Td>{t("dashboard.debtOf", { debt: formatDzd(c.debt) })}</Table.Td>
                       </Table.Tr>
                     ))}
                   </Table.Tbody>

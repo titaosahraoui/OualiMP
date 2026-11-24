@@ -23,15 +23,13 @@ def get_account(
     db: Session = Depends(get_db),
     _: CurrentUser = DESK,
 ) -> AccountOut:
-    customer = get_customer(db, customer_id)
+    get_customer(db, customer_id)  # 404 customer_not_found
     current = service.balance(db, customer_id)
     lines, next_before = service.statement(db, customer_id, limit=limit, before=before)
     return AccountOut(
         customer_id=customer_id,
         balance=current,
         debt=max(-current, Decimal(0)),
-        credit_limit=customer.credit_limit,
-        available_credit=customer.credit_limit + current,
         entries=[EntryOut.model_validate(line) for line in lines],
         next_before=next_before,
     )

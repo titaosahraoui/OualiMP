@@ -1,6 +1,5 @@
 
 import uuid
-from decimal import Decimal
 
 from sqlalchemy import select
 
@@ -32,16 +31,14 @@ def test_agent_cannot_confirm_increase(agent_client, cashier_client, db, custome
     assert r.status_code == 403
 
 
-# --- Credit Limit and Override on a quantity increase (same rules as an Order's confirmation) ------
+# --- Override on a quantity increase (same rules as an Order's confirmation) -----------------------
 
 INCREASE = "11662.00"  # 1.00 m3 more on confirmed_order's 2.00 m3
 
 
-def pending_increase_of(agent_client, cashier_client, db, customer, credit_limit: str) -> tuple[dict, dict]:
-    """A confirmed Order (balance back to 0.00) with a pending 1.00 m3 increase, and the Credit Limit set."""
+def pending_increase_of(agent_client, cashier_client, db, customer) -> tuple[dict, dict]:
+    """A confirmed Order (balance back to 0.00) with a pending 1.00 m3 increase."""
     o = confirmed_order(agent_client, cashier_client, db, customer)
-    customer.credit_limit = Decimal(credit_limit)
-    db.flush()
     inc = agent_client.post(f"/api/orders/{o['id']}/increases", json={"quantity_m3": "1.00"}).json()
     assert inc["amount_ttc"] == INCREASE
     return o, inc
@@ -55,21 +52,21 @@ def account(c, customer) -> dict:
     return c.get(f"/api/customers/{customer.id}/account").json()
 
 
-def test_increase_beyond_limit_without_override_posts_nothing(agent_client, cashier_client, db, customer, freezer):
+def test_increase_with_a_remainder_without_override_posts_nothing(agent_client, cashier_client, db, customer, freezer):
     freezer.move_to("2026-11-18T10:00:00Z")
-    o, inc = pending_increase_of(agent_client, cashier_client, db, customer, "11661.99")
+    o, inc = pending_increase_of(agent_client, cashier_client, db, customer)
     r = cashier_client.post(f"/api/order-increases/{inc['id']}/confirm-payment")
-    assert (r.status_code, r.json()) == (409, {"detail": "credit_limit_exceeded"})
+    assert (r.status_code, r.json()) == (409, {"detail": "override_required"})
     acc = account(cashier_client, customer)
     assert (acc["balance"], [e["kind"] for e in acc["entries"]]) == ("0.00", ["order_charge", "deposit"])
     order = agent_client.get(f"/api/orders/{o['id']}").json()
     assert (order["quantity_m3"], order["pending_increase"]["id"]) == ("2.00", inc["id"])
 
 
-def test_override_lets_increase_pass_beyond_limit(agent_client, cashier_client, manager_client, db, customer, freezer):
+def test_override_lets_increase_pass_into_debt(agent_client, cashier_client, admin_client, db, customer, freezer):
     freezer.move_to("2026-11-18T10:00:00Z")
-    o, inc = pending_increase_of(agent_client, cashier_client, db, customer, "11661.99")
-    ov = manager_client.post(f"/api/orders/{o['id']}/override", json={"reason": "Client fidèle"}).json()
+    o, inc = pending_increase_of(agent_client, cashier_client, db, customer)
+    ov = admin_client.post(f"/api/orders/{o['id']}/override", json={"reason": "Client fidèle"}).json()
     r = cashier_client.post(f"/api/order-increases/{inc['id']}/confirm-payment")
     assert r.status_code == 200
     assert r.json() == {
@@ -82,40 +79,43 @@ def test_override_lets_increase_pass_beyond_limit(agent_client, cashier_client, 
     }
     used = events(db, "override.used")
     assert [(e.entity_id, e.data) for e in used] == [
-        (uuid.UUID(ov["id"]), {"number": o["number"], "debt_after": "11662.00", "needed": True})
+        (uuid.UUID(ov["id"]), {"number": o["number"], "debt_after": "11662.00"})
     ]
     assert account(cashier_client, customer)["entries"][0]["amount"] == "-11662.00"
     order = agent_client.get(f"/api/orders/{o['id']}").json()
     assert (order["quantity_m3"], order["pending_increase"]) == ("3.00", None)
 
 
-def test_unneeded_override_is_consumed_by_increase(agent_client, cashier_client, manager_client, db, customer, freezer):
+def test_unneeded_override_is_consumed_by_increase(agent_client, cashier_client, admin_client, db, customer, freezer):
     freezer.move_to("2026-11-18T10:00:00Z")
-    o, inc = pending_increase_of(agent_client, cashier_client, db, customer, "50000.00")
-    assert manager_client.post(f"/api/orders/{o['id']}/override", json={"reason": "Au cas où"}).status_code == 201
+    o, inc = pending_increase_of(agent_client, cashier_client, db, customer)
+    assert admin_client.post(f"/api/orders/{o['id']}/override", json={"reason": "Au cas où"}).status_code == 201
+    assert cashier_client.post(
+        "/api/deposits", json={"customer_id": str(customer.id), "method": "cash", "amount": INCREASE}
+    ).status_code == 201
     r = cashier_client.post(f"/api/order-increases/{inc['id']}/confirm-payment")
-    assert (r.status_code, r.json()["override_used"], r.json()["balance_after"]) == (200, True, "-11662.00")
-    assert events(db, "override.used")[0].data == {"number": o["number"], "debt_after": "11662.00", "needed": False}
+    assert (r.status_code, r.json()["override_used"], r.json()["balance_after"]) == (200, True, "0.00")
+    assert events(db, "override.used")[0].data == {"number": o["number"], "debt_after": "0.00"}
     # Consumed: nothing is payable any more, so no new Override can be granted.
-    r2 = manager_client.post(f"/api/orders/{o['id']}/override", json={"reason": "Encore"})
+    r2 = admin_client.post(f"/api/orders/{o['id']}/override", json={"reason": "Encore"})
     assert (r2.status_code, r2.json()) == (409, {"detail": "order_not_awaiting_payment"})
 
 
-def test_override_for_increase_records_its_amount(agent_client, cashier_client, manager_client, db, customer, freezer):
+def test_override_for_increase_records_its_amount(agent_client, cashier_client, admin_client, db, customer, freezer):
     freezer.move_to("2026-11-18T10:00:00Z")
-    o, inc = pending_increase_of(agent_client, cashier_client, db, customer, "1000.00")
-    r = manager_client.post(f"/api/orders/{o['id']}/override", json={"reason": "Client fidèle"})
+    o, inc = pending_increase_of(agent_client, cashier_client, db, customer)
+    r = admin_client.post(f"/api/orders/{o['id']}/override", json={"reason": "Client fidèle"})
     assert r.status_code == 201
     assert events(db, "override.granted")[0].data == {
         "number": o["number"],
         "customer_id": str(customer.id),
-        "total_ttc": INCREASE,
+        "remainder": INCREASE,
         "balance": "0.00",
-        "credit_limit": "1000.00",
         "reason": "Client fidèle",
+        "request_id": None,
     }
     p = cashier_client.get(f"/api/order-increases/{inc['id']}/payment").json()
-    assert (p["total_ttc"], p["balance_after"], p["within_limit"], p["override"]["id"]) == (
+    assert (p["total_ttc"], p["balance_after"], p["covered"], p["override"]["id"]) == (
         INCREASE,
         "-11662.00",
         False,
@@ -123,7 +123,7 @@ def test_override_for_increase_records_its_amount(agent_client, cashier_client, 
     )
 
 
-def test_increase_of_internal_order_is_not_payable(agent_client, cashier_client, manager_client, db, freezer):
+def test_increase_of_internal_order_is_not_payable(agent_client, cashier_client, manager_client, admin_client, db, freezer):
     freezer.move_to("2026-11-18T10:00:00Z")
     plant, b25, _ = priced_plant(db)
     body = order_body(plant, b25, None, kind="internal", internal_recipient="Chantier Nord")
@@ -134,15 +134,16 @@ def test_increase_of_internal_order_is_not_payable(agent_client, cashier_client,
     for r in (
         cashier_client.get(f"/api/order-increases/{inc['id']}/payment"),
         cashier_client.post(f"/api/order-increases/{inc['id']}/confirm-payment"),
-        manager_client.post(f"/api/orders/{o['id']}/override", json={"reason": "Interne"}),
+        admin_client.post(f"/api/orders/{o['id']}/override", json={"reason": "Interne"}),
     ):
         assert (r.status_code, r.json()) == (422, {"detail": "not_sale"})
 
 
 def test_increase_not_pending_any_more(agent_client, cashier_client, db, customer, freezer):
     freezer.move_to("2026-11-18T10:00:00Z")
-    _, inc = pending_increase_of(agent_client, cashier_client, db, customer, "50000.00")
-    assert cashier_client.post(f"/api/order-increases/{inc['id']}/confirm-payment").status_code == 200
+    _, inc = pending_increase_of(agent_client, cashier_client, db, customer)
+    pay = {"method": "cash", "amount": INCREASE}
+    assert cashier_client.post(f"/api/order-increases/{inc['id']}/payments", json=pay).status_code == 201
     for r in (
         cashier_client.get(f"/api/order-increases/{inc['id']}/payment"),
         cashier_client.post(f"/api/order-increases/{inc['id']}/confirm-payment"),

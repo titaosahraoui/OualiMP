@@ -47,8 +47,8 @@ function codeOf(error: unknown): string | null {
   return error instanceof ApiError ? error.code : "network";
 }
 
-/** The API's total against the account's available credit: a hint only, the Payment Confirmation decides. */
-function overCredit(totalTtc: string | null, available: string): boolean {
+/** The API's total against the account's balance: a hint only, the cash desk decides. */
+function overBalance(totalTtc: string | null, available: string): boolean {
   if (totalTtc === null) return false;
   const total = toCents(totalTtc);
   const room = toCents(available);
@@ -306,9 +306,9 @@ export function OrderForm() {
                 <CustomerAccountSummary customerId={customerId}>
                   {(account) =>
                     // Only against a settled Quote, never the previous one shown while recalculating.
-                    shownQuote && !quoteLoading && overCredit(shownQuote.total_ttc, account.available_credit) ? (
+                    shownQuote && !quoteLoading && overBalance(shownQuote.total_ttc, account.balance) ? (
                       <Alert color="orange" p="xs" mt={4} role="alert">
-                        <Text size="sm">{t("orders.overCredit")}</Text>
+                        <Text size="sm">{t("orders.overBalance")}</Text>
                       </Alert>
                     ) : null
                   }

@@ -5,7 +5,6 @@ import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
 
 import { errorMessage } from "../api/errors";
-import { formatDzd } from "../format";
 import { CustomerForm } from "./CustomerForm";
 import { OccasionalBadge } from "./OccasionalBadge";
 import { errorText, useCustomerSearch } from "./queries";
@@ -56,7 +55,6 @@ export function CustomersPage() {
                 <Table.Th>{t("customers.kind")}</Table.Th>
                 <Table.Th>{t("customers.phone")}</Table.Th>
                 <Table.Th>{t("customers.nif")}</Table.Th>
-                <Table.Th>{t("customers.creditLimit")}</Table.Th>
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
@@ -83,7 +81,6 @@ export function CustomersPage() {
                   <Table.Td>{t(`customers.${c.kind}`)}</Table.Td>
                   <Table.Td>{c.phone ?? "—"}</Table.Td>
                   <Table.Td>{c.nif ?? "—"}</Table.Td>
-                  <Table.Td>{formatDzd(c.credit_limit)}</Table.Td>
                 </Table.Tr>
               ))}
             </Table.Tbody>

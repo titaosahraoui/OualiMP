@@ -350,23 +350,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/customers/{customer_id}/credit-limit": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Set Credit Limit */
-        put: operations["set_credit_limit_api_customers__customer_id__credit_limit_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/dashboard": {
         parameters: {
             query?: never;
@@ -1016,6 +999,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orders/{order_id}/override-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Request Override */
+        post: operations["request_override_api_orders__order_id__override_requests_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/orders/{order_id}/paper-withdrawals": {
         parameters: {
             query?: never;
@@ -1114,6 +1114,60 @@ export interface paths {
         put?: never;
         /** Create Withdrawal */
         post: operations["create_withdrawal_api_orders__order_id__withdrawals_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/override-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Override Inbox
+         * @description The À valider inbox: pending Override requests, oldest first.
+         */
+        get: operations["override_inbox_api_override_requests_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/override-requests/{request_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve Override Request */
+        post: operations["approve_override_request_api_override_requests__request_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/override-requests/{request_id}/refuse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Refuse Override Request */
+        post: operations["refuse_override_request_api_override_requests__request_id__refuse_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1247,12 +1301,8 @@ export interface components {
     schemas: {
         /** AccountOut */
         AccountOut: {
-            /** Available Credit */
-            available_credit: string;
             /** Balance */
             balance: string;
-            /** Credit Limit */
-            credit_limit: string;
             /**
              * Customer Id
              * Format: uuid
@@ -1502,11 +1552,6 @@ export interface components {
             /** Total Ttc */
             total_ttc: string;
         };
-        /** CreditLimitIn */
-        CreditLimitIn: {
-            /** Credit Limit */
-            credit_limit: number | string;
-        };
         /** CustomerIn */
         CustomerIn: {
             /** Company Name */
@@ -1537,8 +1582,6 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
-            /** Credit Limit */
-            credit_limit: string;
             /** Display Name */
             display_name: string;
             /**
@@ -1591,7 +1634,7 @@ export interface components {
         /**
          * DashboardOut
          * @description Admin dashboard. Period figures cover Algiers days from_day..to_day (inclusive);
-         *     debt, over_limit and the three pending counts are as of now.
+         *     debt, largest_debts and the three pending counts are as of now.
          */
         DashboardOut: {
             /** Awaiting Payment */
@@ -1617,12 +1660,10 @@ export interface components {
              * Format: date
              */
             from_day: string;
+            /** Largest Debts */
+            largest_debts: components["schemas"]["DebtRow"][];
             /** Loads */
             loads: number;
-            /** Over Limit */
-            over_limit: components["schemas"]["OverLimitRow"][];
-            /** Over Limit Count */
-            over_limit_count: number;
             /** Overrides */
             overrides: components["schemas"]["OverrideRow"][];
             /** Pending Increases */
@@ -1658,6 +1699,18 @@ export interface components {
             loads: number;
             /** Sales Ttc */
             sales_ttc: string;
+        };
+        /** DebtRow */
+        DebtRow: {
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /** Debt */
+            debt: string;
+            /** Name */
+            name: string;
         };
         /** DeliveryNoteAdmixtureOut */
         DeliveryNoteAdmixtureOut: {
@@ -1970,6 +2023,54 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** InboxItemOut */
+        InboxItemOut: {
+            /** Balance */
+            balance: string;
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /** Customer Name */
+            customer_name: string;
+            /** Debt */
+            debt: string;
+            /** Decided At */
+            decided_at: string | null;
+            /** Decided By Name */
+            decided_by_name: string | null;
+            /** Decision Reason */
+            decision_reason: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Increase Id */
+            increase_id: string | null;
+            /**
+             * Order Id
+             * Format: uuid
+             */
+            order_id: string;
+            /** Order Number */
+            order_number: string;
+            /** Paid */
+            paid: string;
+            /** Remainder */
+            remainder: string;
+            /**
+             * Requested At
+             * Format: date-time
+             */
+            requested_at: string;
+            /** Requested By Name */
+            requested_by_name: string;
+            status: components["schemas"]["OverrideRequestStatus"];
+            /** Total Ttc */
+            total_ttc: string;
+        };
         /** IncreaseIn */
         IncreaseIn: {
             /** Quantity M3 */
@@ -2065,8 +2166,6 @@ export interface components {
         };
         /** MyCeilingOut */
         MyCeilingOut: {
-            /** Credit Limit Max */
-            credit_limit_max?: string | null;
             /** Discount Max Pct */
             discount_max_pct?: string | null;
         };
@@ -2395,20 +2494,6 @@ export interface components {
             /** Reason */
             reason: string;
         };
-        /** OverLimitRow */
-        OverLimitRow: {
-            /** Credit Limit */
-            credit_limit: string;
-            /**
-             * Customer Id
-             * Format: uuid
-             */
-            customer_id: string;
-            /** Debt */
-            debt: string;
-            /** Name */
-            name: string;
-        };
         /** OverrideIn */
         OverrideIn: {
             /** Reason */
@@ -2437,9 +2522,60 @@ export interface components {
             order_id: string;
             /** Reason */
             reason: string;
+            /** Remainder */
+            remainder: string | null;
             /** Used At */
             used_at: string | null;
         };
+        /** OverrideRequestOut */
+        OverrideRequestOut: {
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /** Customer Name */
+            customer_name: string;
+            /** Decided At */
+            decided_at: string | null;
+            /** Decided By Name */
+            decided_by_name: string | null;
+            /** Decision Reason */
+            decision_reason: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Increase Id */
+            increase_id: string | null;
+            /**
+             * Order Id
+             * Format: uuid
+             */
+            order_id: string;
+            /** Order Number */
+            order_number: string;
+            /** Paid */
+            paid: string;
+            /** Remainder */
+            remainder: string;
+            /**
+             * Requested At
+             * Format: date-time
+             */
+            requested_at: string;
+            /** Requested By Name */
+            requested_by_name: string;
+            status: components["schemas"]["OverrideRequestStatus"];
+            /** Total Ttc */
+            total_ttc: string;
+        };
+        /**
+         * OverrideRequestStatus
+         * @enum {string}
+         */
+        OverrideRequestStatus: "pending" | "approved" | "refused" | "voided";
         /** OverrideRow */
         OverrideRow: {
             /** Approved By Name */
@@ -2504,8 +2640,8 @@ export interface components {
             balance: string;
             /** Balance After */
             balance_after: string;
-            /** Credit Limit */
-            credit_limit: string;
+            /** Covered */
+            covered: boolean;
             /**
              * Customer Id
              * Format: uuid
@@ -2523,12 +2659,11 @@ export interface components {
              */
             order_id: string;
             override: components["schemas"]["OverrideOut"] | null;
+            override_request: components["schemas"]["OverrideRequestOut"] | null;
             /** Paid */
             paid: string;
             /** Total Ttc */
             total_ttc: string;
-            /** Within Limit */
-            within_limit: boolean;
         };
         /** PendingIncreaseOut */
         PendingIncreaseOut: {
@@ -2843,15 +2978,11 @@ export interface components {
         Role: "commercial_agent" | "cashier" | "gate_guard" | "manager" | "admin";
         /** RoleCeilingIn */
         RoleCeilingIn: {
-            /** Credit Limit Max */
-            credit_limit_max: number | string;
             /** Discount Max Pct */
             discount_max_pct: number | string;
         };
         /** RoleCeilingOut */
         RoleCeilingOut: {
-            /** Credit Limit Max */
-            credit_limit_max: string | null;
             /** Discount Max Pct */
             discount_max_pct: string | null;
             role: components["schemas"]["Role"];
@@ -4065,53 +4196,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
-            };
-        };
-    };
-    set_credit_limit_api_customers__customer_id__credit_limit_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                customer_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreditLimitIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CustomerOut"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Unprocessable Content */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };
@@ -6074,6 +6158,56 @@ export interface operations {
             };
         };
     };
+    request_override_api_orders__order_id__override_requests_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OverrideRequestOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     create_paper_withdrawal_api_orders__order_id__paper_withdrawals_post: {
         parameters: {
             query?: never;
@@ -6445,6 +6579,141 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WithdrawalOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    override_inbox_api_override_requests_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxItemOut"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    approve_override_request_api_override_requests__request_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OverrideIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OverrideOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    refuse_override_request_api_override_requests__request_id__refuse_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OverrideIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OverrideRequestOut"];
                 };
             };
             /** @description Forbidden */

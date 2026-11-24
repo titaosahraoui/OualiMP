@@ -8,8 +8,15 @@ from sqlalchemy.orm import Session
 from oualimp.clock import algiers_day, now_utc
 from oualimp.db import get_db
 from oualimp.modules.accounts import balance
-from oualimp.modules.cashdesk import closings, confirmations, deposits as service, order_payments
-from oualimp.modules.cashdesk.models import CashClosing, Deposit, DepositMethod, OrderPayment, Override
+from oualimp.modules.cashdesk import closings, confirmations, deposits as service, order_payments, overrides
+from oualimp.modules.cashdesk.models import (
+    CashClosing,
+    Deposit,
+    DepositMethod,
+    OrderPayment,
+    Override,
+    OverrideRequest,
+)
 from oualimp.modules.cashdesk.schemas import (
     CancelIn,
     ClosingIn,
@@ -18,12 +25,14 @@ from oualimp.modules.cashdesk.schemas import (
     ConfirmationOut,
     DepositIn,
     DepositOut,
+    InboxItemOut,
     OrderPaymentIn,
     OrderPaymentOut,
     OrderPaymentReceiptOut,
     OrderPaymentResultOut,
     OverrideIn,
     OverrideOut,
+    OverrideRequestOut,
     PaymentPreviewOut,
     QueueItemOut,
     ReceiptCustomer,
@@ -38,6 +47,7 @@ orders_router = APIRouter(prefix="/orders", tags=["cashdesk"])
 increases_router = APIRouter(prefix="/order-increases", tags=["cashdesk"])
 order_payments_router = APIRouter(prefix="/order-payments", tags=["cashdesk"])
 queue_router = APIRouter(prefix="/cash-queue", tags=["cashdesk"])
+override_requests_router = APIRouter(prefix="/override-requests", tags=["cashdesk"])
 router = APIRouter()
 router.include_router(deposits_router)
 router.include_router(closings_router)
@@ -45,11 +55,12 @@ router.include_router(orders_router)
 router.include_router(increases_router)
 router.include_router(order_payments_router)
 router.include_router(queue_router)
+router.include_router(override_requests_router)
 
 
 CASHIER = Depends(require_roles(Role.CASHIER))
 DESK = Depends(require_roles(Role.CASHIER, Role.MANAGER))
-MANAGERS = Depends(require_roles(Role.MANAGER))
+ADMIN = Depends(require_roles())  # Admin only: Overrides (ADR 0004)
 
 
 def out(d: Deposit, *, balance_after: Decimal | None = None) -> DepositOut:
@@ -163,6 +174,30 @@ def override_out(o: Override) -> OverrideOut:
     return OverrideOut.model_validate(o, from_attributes=True)
 
 
+def override_request_fields(r: OverrideRequest) -> dict:
+    return {
+        "id": r.id,
+        "order_id": r.order_id,
+        "increase_id": r.increase_id,
+        "order_number": r.order_number,
+        "customer_id": r.customer_id,
+        "customer_name": r.customer.display_name,
+        "total_ttc": r.charge_ttc,
+        "paid": r.paid,
+        "remainder": r.remainder,
+        "status": r.status,
+        "requested_by_name": r.requested_by_name,
+        "requested_at": r.requested_at,
+        "decided_by_name": r.decided_by_name,
+        "decided_at": r.decided_at,
+        "decision_reason": r.decision_reason,
+    }
+
+
+def override_request_out(r: OverrideRequest) -> OverrideRequestOut:
+    return OverrideRequestOut(**override_request_fields(r))
+
+
 def payment_preview_out(p: confirmations.PaymentPreview) -> PaymentPreviewOut:
     return PaymentPreviewOut(
         order_id=p.order_id,
@@ -174,10 +209,10 @@ def payment_preview_out(p: confirmations.PaymentPreview) -> PaymentPreviewOut:
         left_to_pay=p.left_to_pay,
         balance=p.balance,
         available_balance=p.available_balance,
-        credit_limit=p.credit_limit,
         balance_after=p.balance_after,
-        within_limit=p.within_limit,
+        covered=p.covered,
         override=None if p.override is None else override_out(p.override),
+        override_request=None if p.override_request is None else override_request_out(p.override_request),
     )
 
 
@@ -205,10 +240,46 @@ def confirm_payment(order_id: uuid.UUID, db: Session = Depends(get_db), me: Curr
 
 @orders_router.post("/{order_id}/override", status_code=201, responses={403: {}, 404: {}, 409: {}, 422: {}})
 def grant_override(
-    order_id: uuid.UUID, body: OverrideIn, db: Session = Depends(get_db), me: CurrentUser = MANAGERS
+    order_id: uuid.UUID, body: OverrideIn, db: Session = Depends(get_db), me: CurrentUser = ADMIN
 ) -> OverrideOut:
-    override = confirmations.grant_override(db, order_id, reason=body.reason, actor=me)
+    override = overrides.grant_override(db, order_id, reason=body.reason, actor=me)
     out = override_out(override)
+    db.commit()
+    return out
+
+
+@orders_router.post("/{order_id}/override-requests", status_code=201, responses={403: {}, 404: {}, 409: {}, 422: {}})
+def request_override(order_id: uuid.UUID, db: Session = Depends(get_db), me: CurrentUser = CASHIER) -> OverrideRequestOut:
+    req = overrides.request_override(db, order_id, actor=me)
+    out = override_request_out(req)
+    db.commit()
+    return out
+
+
+@override_requests_router.get("", responses={403: {}})
+def override_inbox(db: Session = Depends(get_db), me: CurrentUser = ADMIN) -> list[InboxItemOut]:
+    """The À valider inbox: pending Override requests, oldest first."""
+    return [
+        InboxItemOut(**override_request_fields(i.request), balance=i.balance, debt=i.debt) for i in overrides.inbox(db)
+    ]
+
+
+@override_requests_router.post("/{request_id}/approve", responses={403: {}, 404: {}, 409: {}, 422: {}})
+def approve_override_request(
+    request_id: uuid.UUID, body: OverrideIn, db: Session = Depends(get_db), me: CurrentUser = ADMIN
+) -> OverrideOut:
+    override = overrides.approve_request(db, request_id, reason=body.reason, actor=me)
+    out = override_out(override)
+    db.commit()
+    return out
+
+
+@override_requests_router.post("/{request_id}/refuse", responses={403: {}, 404: {}, 409: {}, 422: {}})
+def refuse_override_request(
+    request_id: uuid.UUID, body: OverrideIn, db: Session = Depends(get_db), me: CurrentUser = ADMIN
+) -> OverrideRequestOut:
+    req = overrides.refuse_request(db, request_id, reason=body.reason, actor=me)
+    out = override_request_out(req)
     db.commit()
     return out
 

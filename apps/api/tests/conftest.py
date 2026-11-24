@@ -1,6 +1,5 @@
 import pathlib
 from collections.abc import Iterator, Sequence
-from decimal import Decimal
 
 import pytest
 from alembic import command
@@ -12,7 +11,7 @@ from sqlalchemy.orm import Session
 from oualimp.config import Settings, get_settings
 from oualimp.db import get_db
 from oualimp.main import create_app
-from oualimp.modules.identity import Plant, Role, RoleCeiling, User, hash_password
+from oualimp.modules.identity import Plant, Role, User, hash_password
 
 API_ROOT = pathlib.Path(__file__).parents[1]
 
@@ -159,8 +158,3 @@ def customer(db: Session):
     db.refresh(c)
     return c
 
-
-def set_ceiling(db: Session, role: Role, credit_limit_max: str) -> None:
-    ceiling = db.get(RoleCeiling, role)
-    ceiling.credit_limit_max = Decimal(credit_limit_max)
-    db.flush()

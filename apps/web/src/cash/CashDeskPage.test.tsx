@@ -42,10 +42,10 @@ const PREVIEW = {
   left_to_pay: "100000.00",
   balance: "19952.00",
   available_balance: "0.00",
-  credit_limit: "0.00",
   balance_after: "-100000.00",
-  within_limit: false,
+  covered: false,
   override: null,
+  override_request: null,
 };
 const cashier = { ...CASHIER, plants: [P1] };
 

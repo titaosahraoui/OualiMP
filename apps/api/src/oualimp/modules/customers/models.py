@@ -1,7 +1,6 @@
-from decimal import Decimal
 from enum import StrEnum
 
-from sqlalchemy import CheckConstraint, Enum, Index, Numeric, String, text
+from sqlalchemy import CheckConstraint, Enum, Index, String, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from oualimp.db import Base, Timestamps, UUIDPk
@@ -15,7 +14,6 @@ class CustomerKind(StrEnum):
 class Customer(UUIDPk, Timestamps, Base):
     __tablename__ = "customer"
     __table_args__ = (
-        CheckConstraint("credit_limit >= 0", name="customer_credit_limit_non_negative"),
         CheckConstraint(
             "(kind = 'individual' and name is not null) or (kind = 'business' and company_name is not null)",
             name="customer_kind_name",
@@ -33,9 +31,8 @@ class Customer(UUIDPk, Timestamps, Base):
     nif: Mapped[str | None] = mapped_column(String(20))
     rc: Mapped[str | None] = mapped_column(String(32))
     legacy_number: Mapped[str | None] = mapped_column(String(20), unique=True)  # number in the system used before OualiMP
-    credit_limit: Mapped[Decimal] = mapped_column(Numeric(14, 2), server_default="0", default=Decimal("0"))
     active: Mapped[bool] = mapped_column(default=True)
-    # A Walk-in Customer: created from a name when an Order is taken; credit limit stays 0 until promoted.
+    # A Walk-in Customer: created from a name when an Order is taken; pays in full (no Override) until promoted.
     occasional: Mapped[bool] = mapped_column(default=False, server_default="false")
 
     @property

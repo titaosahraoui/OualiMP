@@ -77,18 +77,16 @@ def test_increase_beyond_max_quantity(agent_client, cashier_client, db, customer
 
 
 # #19-4: cancelling an increase voids the override granted for it.
-def test_cancelled_increase_voids_its_override(agent_client, cashier_client, manager_client, db, customer, freezer):
+def test_cancelled_increase_voids_its_override(agent_client, cashier_client, admin_client, db, customer, freezer):
     freezer.move_to("2026-11-18T10:00:00Z")
     o = confirmed_order(agent_client, cashier_client, db, customer)
-    customer.credit_limit = Decimal("0.00")
-    db.flush()
     inc = agent_client.post(f"/api/orders/{o['id']}/increases", json={"quantity_m3": "0.10"}).json()
-    assert manager_client.post(f"/api/orders/{o['id']}/override", json={"reason": "Petit ajout"}).status_code == 201
+    assert admin_client.post(f"/api/orders/{o['id']}/override", json={"reason": "Petit ajout"}).status_code == 201
     assert agent_client.post(f"/api/order-increases/{inc['id']}/cancel").status_code == 200
 
     inc2 = agent_client.post(f"/api/orders/{o['id']}/increases", json={"quantity_m3": "5.00"}).json()
     r = cashier_client.post(f"/api/order-increases/{inc2['id']}/confirm-payment")
-    assert (r.status_code, r.json()) == (409, {"detail": "credit_limit_exceeded"})
+    assert (r.status_code, r.json()) == (409, {"detail": "override_required"})
 
 
 # #19-6: the order list counts returned concrete like the order page does.

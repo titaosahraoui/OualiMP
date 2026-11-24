@@ -15,7 +15,7 @@ export function errorText(error: unknown, translate: (code: string) => string): 
   return translate(error instanceof ApiError ? error.code : "network");
 }
 
-/** A Customer's balance, Credit Limit and available credit (the statement's first line only). */
+/** A Customer's balance and Debt (the statement's first line only). */
 export function useCustomerAccount(customerId: string | null) {
   return useQuery({
     queryKey: [...CUSTOMERS_KEY, customerId, "account", "summary"],

@@ -15,6 +15,12 @@ class CashdeskError(DomainError):
         "cancel_not_allowed": 403,
         "already_closed": 409,
         "override_exists": 409,
-        "credit_limit_exceeded": 409,
+        "override_required": 409,
+        "override_too_small": 409,
+        "override_request_exists": 409,
+        "override_request_not_found": 404,
+        "override_request_not_pending": 409,
+        "override_request_outdated": 409,
+        "nothing_left_to_pay": 409,
         "occasional_override_forbidden": 409,
     }
