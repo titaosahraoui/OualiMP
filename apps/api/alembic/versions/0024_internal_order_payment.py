@@ -1,7 +1,7 @@
 """order_payment: the Internal method for Internal Orders (ADR 0004): no money, no Customer
 
-Revision ID: 0023
-Revises: 0022
+Revision ID: 0024
+Revises: 0023
 """
 
 from typing import Sequence, Union
@@ -9,8 +9,8 @@ from typing import Sequence, Union
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0023"
-down_revision: Union[str, Sequence[str], None] = "0022"
+revision: str = "0024"
+down_revision: Union[str, Sequence[str], None] = "0023"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

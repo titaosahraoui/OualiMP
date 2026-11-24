@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from oualimp.clock import algiers_day, day_bounds_utc, now_utc
 from oualimp.modules.accounts import EntryKind, lock_account, post_entry
 from oualimp.modules.audit import record_event
+from oualimp.modules.cashdesk.available import would_unback_pending_debits
 from oualimp.modules.cashdesk.closings import is_closed, lock_cashier
 from oualimp.modules.cashdesk.errors import CashdeskError
 from oualimp.modules.cashdesk.models import Deposit, DepositMethod
@@ -119,6 +120,8 @@ def cancel_deposit(db: Session, deposit_id: uuid.UUID, *, reason: str, actor: Cu
             raise CashdeskError("cancel_not_allowed")
     if deposit.cancelled_at is not None:
         raise CashdeskError("already_cancelled")
+    if would_unback_pending_debits(db, deposit.customer_id, deposit.amount):  # under the account lock above
+        raise CashdeskError("top_up_in_use")
 
     deposit.cancelled_at = now_utc()
     deposit.cancelled_by = actor.id

@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from oualimp.clock import now_utc
 from oualimp.modules.accounts import EntryKind, balance, lock_account, post_entry
 from oualimp.modules.audit import record_event
+from oualimp.modules.cashdesk.available import available_balance
 from oualimp.modules.cashdesk.errors import CashdeskError
 from oualimp.modules.cashdesk.models import OrderPayment, Override
 from oualimp.modules.concrete import (
@@ -45,6 +46,7 @@ class PaymentPreview:
     paid: Decimal
     left_to_pay: Decimal
     balance: Decimal
+    available_balance: Decimal  # what an Account Debit may take now
     credit_limit: Decimal
     balance_after: Decimal
     within_limit: bool
@@ -90,6 +92,7 @@ def _preview(db: Session, charge: Charge) -> PaymentPreview:
         paid=paid,
         left_to_pay=max(Decimal("0.00"), charge.amount - paid),
         balance=current,
+        available_balance=available_balance(db, customer.id),
         credit_limit=customer.credit_limit,
         balance_after=after,
         within_limit=paid >= charge.amount or after >= -customer.credit_limit,

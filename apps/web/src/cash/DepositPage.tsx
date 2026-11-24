@@ -14,13 +14,11 @@ import { CUSTOMERS_KEY } from "../customers/queries";
 import { formatDzd, looksLikeGroupedThousands, parseDecimalInput } from "../format";
 import { fromCents, toCents } from "./cents";
 
-type Method = components["schemas"]["DepositMethod"];
+type Method = components["schemas"]["TopUpMethod"];
 
-const METHODS: Method[] = ["cash", "cheque", "transfer", "card", "bank_deposit"];
-const NEEDS_REFERENCE: Method[] = ["cheque", "transfer", "bank_deposit"];
-const SHOWS_REFERENCE: Method[] = [...NEEDS_REFERENCE, "card"];
-const NEEDS_BANK: Method[] = ["cheque", "bank_deposit"];
+const METHODS: Method[] = ["cash", "cheque"];
 
+/** Account Top-up (stored as a Deposit): money onto the Customer Account without an Order, in cash or by cheque. */
 export function DepositPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -53,13 +51,8 @@ export function DepositPage() {
       ? t("cash.ambiguous")
       : t("cash.invalidNumber");
 
-  const showReference = SHOWS_REFERENCE.includes(method);
-  const showBank = NEEDS_BANK.includes(method);
-  const valid =
-    customerId !== null &&
-    amountOk &&
-    (!NEEDS_REFERENCE.includes(method) || reference.trim() !== "") &&
-    (!showBank || bank.trim() !== "");
+  const isCheque = method === "cheque"; // a cheque needs its reference and bank
+  const valid = customerId !== null && amountOk && (!isCheque || (reference.trim() !== "" && bank.trim() !== ""));
 
   const save = useMutation({
     mutationFn: async () => {
@@ -68,8 +61,8 @@ export function DepositPage() {
           customer_id: customerId ?? "",
           method,
           amount: amountValue ?? "",
-          reference: showReference && reference.trim() ? reference.trim() : null,
-          bank: showBank ? bank.trim() : null,
+          reference: isCheque ? reference.trim() : null,
+          bank: isCheque ? bank.trim() : null,
           note: note.trim() || null,
         },
       });
@@ -133,16 +126,11 @@ export function DepositPage() {
                     = {formatDzd(amountValue)}
                   </Text>
                 )}
-                {showReference && (
-                  <TextInput
-                    label={t("cash.reference")}
-                    required={NEEDS_REFERENCE.includes(method)}
-                    value={reference}
-                    onChange={(e) => setReference(e.currentTarget.value)}
-                  />
-                )}
-                {showBank && (
-                  <TextInput label={t("cash.bank")} required value={bank} onChange={(e) => setBank(e.currentTarget.value)} />
+                {isCheque && (
+                  <>
+                    <TextInput label={t("cash.reference")} required value={reference} onChange={(e) => setReference(e.currentTarget.value)} />
+                    <TextInput label={t("cash.bank")} required value={bank} onChange={(e) => setBank(e.currentTarget.value)} />
+                  </>
                 )}
                 <TextInput label={t("cash.note")} value={note} onChange={(e) => setNote(e.currentTarget.value)} />
               </Stack>

@@ -38,7 +38,7 @@ it("a cashier sees their queues with counts and a deposit shortcut", async () =>
   const increases = await card("Augmentations à encaisser");
   await waitFor(() => expect(within(increases).getByText("1")).toBeInTheDocument());
   expect(increases).toHaveAttribute("href", "/cash");
-  expect(within(screen.getByRole("main")).getByRole("link", { name: "Encaisser un versement" })).toHaveAttribute("href", "/cash/deposits/new");
+  expect(within(screen.getByRole("main")).getByRole("link", { name: "Alimenter un compte" })).toHaveAttribute("href", "/cash/deposits/new");
 });
 
 it("an agent's cards link to the filtered order lists", async () => {

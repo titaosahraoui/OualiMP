@@ -62,6 +62,7 @@ class OrderPaymentMethod(StrEnum):
     CASH = "cash"
     CHEQUE = "cheque"
     INTERNAL = "internal"  # Internal Orders only: amount 0, no Customer, no ledger entry
+    ACCOUNT_DEBIT = "account_debit"  # from the available balance; posts no ledger entry
 
 
 class OrderPayment(UUIDPk, Base):

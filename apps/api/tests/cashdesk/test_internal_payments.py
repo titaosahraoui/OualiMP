@@ -60,7 +60,7 @@ def test_internal_method_is_refused_for_a_customer_order(agent_client, cashier_c
 
 def test_an_internal_order_takes_no_money_method(agent_client, cashier_client, db):
     o = make_internal(agent_client, db)
-    for method, kw in (("cash", {}), ("cheque", {"reference": "CH-1", "bank": "BNA"})):
+    for method, kw in (("cash", {}), ("cheque", {"reference": "CH-1", "bank": "BNA"}), ("account_debit", {})):
         r = pay(cashier_client, o, method=method, amount="100.00", **kw)
         assert (r.status_code, r.json()) == (422, {"detail": "method_not_allowed"}), method
     r = pay(cashier_client, o, amount="100.00")

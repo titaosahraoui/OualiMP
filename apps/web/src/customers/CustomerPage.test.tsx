@@ -64,7 +64,7 @@ it("shows debt, account figures and the running balance", async () => {
   const rows = screen.getAllByRole("row");
   expect(within(rows[1]).getByText("Commande")).toBeInTheDocument();
   expect(within(rows[1]).getAllByText(/75,00\sDA/)).toHaveLength(2);
-  expect(within(rows[2]).getByText("Versement")).toBeInTheDocument();
+  expect(within(rows[2]).getByText("Alimentation de compte")).toBeInTheDocument();
   expect(within(rows[2]).getByText("RC-2026-000001")).toBeInTheDocument();
 });
 

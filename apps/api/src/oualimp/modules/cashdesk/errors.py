@@ -8,6 +8,8 @@ class CashdeskError(DomainError):
         "amount_exceeds_left_to_pay": 409,
         "method_not_allowed": 422,
         "amount_required": 422,
+        "insufficient_balance": 409,
+        "top_up_in_use": 409,
         "already_cancelled": 409,
         "cash_desk_closed": 409,
         "cancel_not_allowed": 403,

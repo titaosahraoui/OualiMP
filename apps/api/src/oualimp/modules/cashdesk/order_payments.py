@@ -1,8 +1,9 @@
 """Order Payments at the cash desk (ADR 0004). Services never commit; the caller owns the transaction.
 
 An Order Payment is money received for one charge: a sale awaiting payment, or one of its pending
-quantity increases. It credits the Customer Account (`order_payment` entry) and, when nothing is left
-to pay, the same transaction confirms the charge (`order_charge` entry, Order opened or increase applied).
+quantity increases. Cash and cheque credit the Customer Account (`order_payment` entry); an Account Debit
+posts nothing and may not exceed the available balance (available.py). When nothing is left to pay,
+the same transaction confirms the charge (`order_charge` entry, Order opened or increase applied).
 
 The exception is an Internal Order, paid only with the Internal method (and the only Order that may use
 it): amount 0, no Customer Account and no ledger entry, but a Receipt and an audit event like any payment.
@@ -22,6 +23,7 @@ from sqlalchemy.orm import Session
 from oualimp.clock import algiers_day, day_bounds_utc, now_utc
 from oualimp.modules.accounts import EntryKind, lock_account, post_entry
 from oualimp.modules.audit import record_event
+from oualimp.modules.cashdesk.available import available_balance
 from oualimp.modules.cashdesk.closings import is_closed, lock_cashier
 from oualimp.modules.cashdesk.confirmations import ConfirmationResult, _confirm, amount_paid
 from oualimp.modules.cashdesk.deposits import sees_all
@@ -95,6 +97,11 @@ def record_order_payment(
     left = charge.amount - amount_paid(db, order.id, charge.increase_id)
     if amount > left:
         raise CashdeskError("amount_exceeds_left_to_pay")
+    debit = method is OrderPaymentMethod.ACCOUNT_DEBIT
+    if debit:
+        reference = bank = None
+        if amount > available_balance(db, customer.id):  # read under the account lock taken above
+            raise CashdeskError("insufficient_balance")
 
     payment = OrderPayment(
         number=next_number(db, "RC", at=at),
@@ -115,7 +122,8 @@ def record_order_payment(
     )
     db.add(payment)
     db.flush()
-    if customer is not None:
+    # Internal: no Customer Account. Account Debit: the money is already on the account, nothing to credit.
+    if customer is not None and not debit:
         post_entry(
             db,
             customer_id=customer.id,

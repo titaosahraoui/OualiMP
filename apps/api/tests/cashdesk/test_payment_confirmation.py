@@ -134,6 +134,7 @@ def test_preview(cashier_client, manager_client, agent_client, db, customer):
         "paid": "0.00",
         "left_to_pay": TOTAL,
         "balance": "20000.00",
+        "available_balance": "20000.00",
         "credit_limit": "3323.99",
         "balance_after": "-3324.00",
         "within_limit": False,

@@ -9,7 +9,7 @@ from oualimp.clock import algiers_day, now_utc
 from oualimp.db import get_db
 from oualimp.modules.accounts import balance
 from oualimp.modules.cashdesk import closings, confirmations, deposits as service, order_payments
-from oualimp.modules.cashdesk.models import CashClosing, Deposit, OrderPayment, Override
+from oualimp.modules.cashdesk.models import CashClosing, Deposit, DepositMethod, OrderPayment, Override
 from oualimp.modules.cashdesk.schemas import (
     CancelIn,
     ClosingIn,
@@ -73,7 +73,8 @@ def out(d: Deposit, *, balance_after: Decimal | None = None) -> DepositOut:
 
 @deposits_router.post("", status_code=201, responses={403: {}, 404: {}, 409: {}, 422: {}})
 def record_deposit(body: DepositIn, db: Session = Depends(get_db), me: CurrentUser = CASHIER) -> DepositOut:
-    deposit = service.record_deposit(db, **body.model_dump(), actor=me)
+    fields = body.model_dump() | {"method": DepositMethod(body.method)}
+    deposit = service.record_deposit(db, **fields, actor=me)
     current = balance(db, deposit.customer_id)
     db.commit()
     return out(deposit, balance_after=current)
@@ -172,6 +173,7 @@ def payment_preview_out(p: confirmations.PaymentPreview) -> PaymentPreviewOut:
         paid=p.paid,
         left_to_pay=p.left_to_pay,
         balance=p.balance,
+        available_balance=p.available_balance,
         credit_limit=p.credit_limit,
         balance_after=p.balance_after,
         within_limit=p.within_limit,

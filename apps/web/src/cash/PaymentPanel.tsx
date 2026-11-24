@@ -7,10 +7,10 @@ import { ApiError, errorMessage } from "../api/errors";
 import { formatDzd, looksLikeGroupedThousands, parseDecimalInput } from "../format";
 import { useConfirmIncrease, useIncreasePaymentPreview } from "../orders/increaseQueries";
 import { usePaymentPreview, type ConfirmPayment, type Order } from "../orders/queries";
-import { toCents } from "./cents";
+import { fromCents, toCents } from "./cents";
 import { usePayCharge, type OrderPaymentMethod } from "./orderPayments";
 
-const METHODS: OrderPaymentMethod[] = ["cash", "cheque"];
+const METHODS: OrderPaymentMethod[] = ["cash", "cheque", "account_debit"];
 
 function messageOf(error: unknown): string {
   return errorMessage(error instanceof ApiError ? error.code : "network");
@@ -32,16 +32,21 @@ function asInput(decimal: string): string {
   return decimal.replace(".", ",");
 }
 
-/** Encaisser: one Order Payment toward the charge; the payment that leaves nothing to pay confirms it. */
+/**
+ * Encaisser: one Order Payment toward the charge; the payment that leaves nothing to pay confirms it.
+ * An Account Debit takes from the Customer's available balance, never more; it combines with cash or cheque.
+ */
 function PayForm({
   orderId,
   increaseId,
   leftToPay,
+  availableBalance,
   onConfirmed,
 }: {
   orderId: string;
   increaseId: string | null;
   leftToPay: string;
+  availableBalance: string;
   onConfirmed?: () => void;
 }) {
   const { t } = useTranslation();
@@ -54,17 +59,27 @@ function PayForm({
   const amountValue = parseDecimalInput(amount);
   const cents = amountValue === null ? null : toCents(amountValue);
   const left = toCents(leftToPay) ?? 0n;
-  const amountOk = cents !== null && cents > 0n && cents <= left;
+  const available = toCents(availableBalance) ?? 0n;
+  const isDebit = method === "account_debit";
+  const amountOk = cents !== null && cents > 0n && cents <= left && (!isDebit || cents <= available);
   const amountError =
     !amount.trim() || amountOk
       ? undefined
       : cents !== null && cents > left
         ? t("payment.overLeft", { amount: formatDzd(leftToPay) })
-        : looksLikeGroupedThousands(amount)
-          ? t("cash.ambiguous")
-          : t("cash.invalidNumber");
+        : cents !== null && isDebit && cents > available
+          ? t("payment.overAvailable", { amount: formatDzd(availableBalance) })
+          : looksLikeGroupedThousands(amount)
+            ? t("cash.ambiguous")
+            : t("cash.invalidNumber");
   const isCheque = method === "cheque";
   const valid = amountOk && (!isCheque || (reference.trim() !== "" && bank.trim() !== ""));
+
+  /** "Utiliser le solde": an Account Debit of min(available balance, left to pay). */
+  function fillFromBalance() {
+    setMethod("account_debit");
+    setAmount(asInput(fromCents(available < left ? available : left)));
+  }
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -80,6 +95,7 @@ function PayForm({
         onSuccess: (result) => {
           setReference("");
           setBank("");
+          if (isDebit) setMethod("cash"); // the balance is used up to here: the rest comes in cash or cheque
           setAmount(asInput(result.payment.left_after));
           if (result.confirmation) onConfirmed?.();
         },
@@ -116,6 +132,12 @@ function PayForm({
         )}
         {left > 0n && (
           <>
+            <Group justify="space-between">
+              <Line label={t("payment.availableBalance")} value={formatDzd(availableBalance)} />
+              <Button variant="light" size="xs" disabled={available <= 0n} onClick={fillFromBalance}>
+                {t("payment.useBalance")}
+              </Button>
+            </Group>
             <SegmentedControl
               fullWidth
               aria-label={t("cash.method")}
@@ -210,6 +232,7 @@ export function PaymentPanel({
                 orderId={order.id}
                 increaseId={increaseId ?? null}
                 leftToPay={p.left_to_pay}
+                availableBalance={p.available_balance}
                 onConfirmed={onConfirmed}
               />
               {hasLeft && (

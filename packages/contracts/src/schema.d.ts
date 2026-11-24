@@ -1755,7 +1755,7 @@ export interface components {
              * Format: uuid
              */
             customer_id: string;
-            method: components["schemas"]["DepositMethod"];
+            method: components["schemas"]["TopUpMethod"];
             /** Note */
             note?: string | null;
             /** Reference */
@@ -2259,7 +2259,7 @@ export interface components {
          * OrderPaymentMethod
          * @enum {string}
          */
-        OrderPaymentMethod: "cash" | "cheque" | "internal";
+        OrderPaymentMethod: "cash" | "cheque" | "internal" | "account_debit";
         /** OrderPaymentOut */
         OrderPaymentOut: {
             /** Amount */
@@ -2498,6 +2498,8 @@ export interface components {
         };
         /** PaymentPreviewOut */
         PaymentPreviewOut: {
+            /** Available Balance */
+            available_balance: string;
             /** Balance */
             balance: string;
             /** Balance After */
@@ -2889,6 +2891,12 @@ export interface components {
             /** Rented */
             rented: boolean;
         };
+        /**
+         * TopUpMethod
+         * @description What a new Account Top-up accepts (ADR 0004). Past Deposits keep their method (`DepositMethod`).
+         * @enum {string}
+         */
+        TopUpMethod: "cash" | "cheque";
         /** UserCreateIn */
         UserCreateIn: {
             /** Full Name */
