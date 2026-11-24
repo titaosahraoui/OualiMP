@@ -1486,7 +1486,7 @@
             "type": "string"
           },
           "method": {
-            "$ref": "#/components/schemas/DepositMethod"
+            "$ref": "#/components/schemas/TopUpMethod"
           },
           "note": {
             "anyOf": [
@@ -3132,7 +3132,8 @@
       "OrderPaymentMethod": {
         "enum": [
           "cash",
-          "cheque"
+          "cheque",
+          "account_debit"
         ],
         "title": "OrderPaymentMethod",
         "type": "string"
@@ -3774,6 +3775,10 @@
       },
       "PaymentPreviewOut": {
         "properties": {
+          "available_balance": {
+            "title": "Available Balance",
+            "type": "string"
+          },
           "balance": {
             "title": "Balance",
             "type": "string"
@@ -3840,6 +3845,7 @@
           "paid",
           "left_to_pay",
           "balance",
+          "available_balance",
           "credit_limit",
           "balance_after",
           "within_limit",
@@ -4851,6 +4857,15 @@
         ],
         "title": "SuggestedTruckOut",
         "type": "object"
+      },
+      "TopUpMethod": {
+        "description": "What a new Account Top-up accepts (ADR 0004). Past Deposits keep their method (`DepositMethod`).",
+        "enum": [
+          "cash",
+          "cheque"
+        ],
+        "title": "TopUpMethod",
+        "type": "string"
       },
       "UserCreateIn": {
         "properties": {

@@ -25,6 +25,7 @@ from oualimp.modules.concrete.payments import (
     current_charge,
     list_payable,
     open_charge,
+    payable_charges_of,
     peek_charge,
 )
 from oualimp.modules.concrete.withdrawals import (
@@ -53,6 +54,7 @@ __all__ = [
     "list_payable",
     "lookup_delivery_note",
     "open_charge",
+    "payable_charges_of",
     "peek_charge",
     "record_gate_exit",
     "register_close_hook",

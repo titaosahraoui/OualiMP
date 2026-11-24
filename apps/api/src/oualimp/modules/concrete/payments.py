@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from oualimp.modules.concrete.changes import (
@@ -148,3 +149,16 @@ def list_payable(db: Session, actor: CurrentUser, *, limit: int = 200) -> list[P
     ]
     items.sort(key=lambda c: c.since)
     return items[:limit]
+
+
+def payable_charges_of(db: Session, customer_id: uuid.UUID) -> set[tuple[uuid.UUID, uuid.UUID | None]]:
+    """Every charge of the Customer still payable, across all Plants, as (order_id, increase_id): sales
+    awaiting payment (increase_id None) and pending quantity increases. Read-only and lock-free."""
+    of_customer = (Order.customer_id == customer_id, Order.kind == OrderKind.SALE)
+    orders = select(Order.id).where(*of_customer, Order.status == OrderStatus.AWAITING_PAYMENT)
+    incs = (
+        select(OrderIncrease.order_id, OrderIncrease.id)
+        .join(Order, Order.id == OrderIncrease.order_id)
+        .where(*of_customer, OrderIncrease.status == IncreaseStatus.PENDING)
+    )
+    return {(o, None) for o in db.scalars(orders)} | {(o, i) for o, i in db.execute(incs)}

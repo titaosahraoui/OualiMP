@@ -188,8 +188,8 @@ it("shows French labels and DZD amounts for customer and cash desk actions", asy
   expect(within(closing).getByText(/^Espèces comptées : 990,00\sDA$/)).toBeInTheDocument();
   expect(within(closing).getByText(/^Écart : .?10,00\sDA$/)).toBeInTheDocument();
 
-  const cancelled = screen.getByRole("row", { name: /Versement annulé/ });
-  expect(within(cancelled).getByText("Versement RC-2026-000001")).toBeInTheDocument();
+  const cancelled = screen.getByRole("row", { name: /Alimentation de compte annulée/ });
+  expect(within(cancelled).getByText("Alimentation RC-2026-000001")).toBeInTheDocument();
   expect(within(cancelled).getByText(/^Montant : 15\s000,00\sDA$/)).toBeInTheDocument();
   expect(within(cancelled).getByText("Mode : Chèque")).toBeInTheDocument();
   expect(within(cancelled).getByText("Motif : Erreur")).toBeInTheDocument();

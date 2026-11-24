@@ -127,7 +127,7 @@ it("a gate guard sees Sortie menu and lands on /gate", async () => {
   expect(await screen.findByText("Sortie usine")).toBeInTheDocument();
 });
 
-it("a commercial agent sees Commandes, Nouvelle commande and Clients; a manager adds Versements, Clôtures and Commandes", async () => {
+it("a commercial agent sees Commandes, Nouvelle commande and Clients; a manager adds Alimentations de compte, Clôtures and Commandes", async () => {
   mockMe(AGENT);
   const first = renderApp("/");
   for (const label of ["Commandes", "Nouvelle commande", "Clients"]) {
@@ -139,7 +139,7 @@ it("a commercial agent sees Commandes, Nouvelle commande and Clients; a manager 
   const second = renderApp("/");
   await openSection(second.user, "Ventes");
   await openSection(second.user, "Trésorerie");
-  for (const label of ["Clients", "Versements", "Clôtures", "Commandes", "Nouvelle commande"]) {
+  for (const label of ["Clients", "Alimentations de compte", "Clôtures", "Commandes", "Nouvelle commande"]) {
     expect(await within(await screen.findByRole("navigation")).findByRole("link", { name: label })).toBeInTheDocument();
   }
   second.unmount();
