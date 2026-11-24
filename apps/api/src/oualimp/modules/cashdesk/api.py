@@ -339,9 +339,7 @@ def cash_queue(db: Session = Depends(get_db), me: CurrentUser = DESK) -> list[Qu
             kind=i.charge.order.kind,
             plant_name=i.charge.order.plant.name,
             customer_id=i.charge.order.customer_id,
-            customer_name=i.charge.order.customer.display_name
-            if i.charge.order.customer is not None
-            else i.charge.order.internal_recipient or "",
+            customer_name=i.payer_name,
             since=i.charge.since,
             total_ttc=i.charge.amount,
             paid=i.paid,

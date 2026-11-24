@@ -98,3 +98,12 @@ def test_internal_payment_does_not_count_in_the_cash_closing(agent_client, cashi
     freezer.move_to("2026-11-18T09:00:00Z")
     pay(cashier_client, make_internal(agent_client, db))
     assert cashier_client.get("/api/cash-closings/preview").json()["expected_cash"] == "0.00"
+
+
+def test_an_internal_order_can_be_confirmed_after_the_cash_closing(agent_client, cashier_client, db, freezer):
+    """No money moves, so a closed desk does not hold up the site until the next day."""
+    freezer.move_to("2026-11-18T09:00:00Z")
+    o = make_internal(agent_client, db)
+    assert cashier_client.post("/api/cash-closings", json={"counted_cash": "0.00"}).status_code == 201
+    r = pay(cashier_client, o)
+    assert r.status_code == 201, r.json()

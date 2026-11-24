@@ -3,9 +3,13 @@
 An Order Payment is money received for one charge: a sale awaiting payment, or one of its pending
 quantity increases. It credits the Customer Account (`order_payment` entry) and, when nothing is left
 to pay, the same transaction confirms the charge (`order_charge` entry, Order opened or increase applied).
-An Internal Order is paid only with the Internal method (and only it is): amount 0, no Customer Account,
-no ledger entry, but a Receipt and an audit event like any payment; it confirms the Order at once.
-Lock order as in deposits.py: cashier -> order row (`open_charge`) -> account -> number counter -> audit."""
+
+The exception is an Internal Order, paid only with the Internal method (and the only Order that may use
+it): amount 0, no Customer Account and no ledger entry, but a Receipt and an audit event like any payment.
+It confirms the Order at once, and is taken even after the Cash Closing since no money moves.
+
+Lock order as in deposits.py: cashier -> order row (`open_charge`) -> account (sales only) -> number
+counter -> audit."""
 
 import uuid
 from dataclasses import dataclass
@@ -45,6 +49,12 @@ class QueueItem:
     def left_to_pay(self) -> Decimal:
         return max(Decimal("0.00"), self.charge.amount - self.paid)
 
+    @property
+    def payer_name(self) -> str:
+        """The Customer, or the Internal Order's recipient (as `OrderPayment.payer_name`)."""
+        order = self.charge.order
+        return order.customer.display_name if order.customer is not None else order.internal_recipient or ""
+
 
 def record_order_payment(
     db: Session,
@@ -80,7 +90,7 @@ def record_order_payment(
         if not customer.active:
             raise CashdeskError("customer_inactive")
         lock_account(db, customer.id)
-    if is_closed(db, actor.id, algiers_day(at)):
+    if not internal and is_closed(db, actor.id, algiers_day(at)):
         raise CashdeskError("cash_desk_closed")
     left = charge.amount - amount_paid(db, order.id, charge.increase_id)
     if amount > left:
