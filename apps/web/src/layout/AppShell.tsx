@@ -7,12 +7,12 @@ import {
   Button,
   Collapse,
   Group,
+  Image,
   AppShell as MantineShell,
   NavLink,
   ScrollArea,
   Stack,
   Text,
-  ThemeIcon,
   Title,
   Tooltip,
   UnstyledButton,
@@ -20,12 +20,14 @@ import {
   useMantineColorScheme,
 } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
-import { IconBuildingFactory, IconChevronRight, IconLogout, IconMoon, IconRefresh, IconSun } from "../icons";
+import { IconChevronRight, IconLogout, IconMoon, IconRefresh, IconSun } from "../icons";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Link, Outlet, useLocation } from "react-router-dom";
 
 import { useOverrideInbox, useRefundDecisions } from "../approvals/queries";
+import markDark from "../assets/ouali-mark-dark.png";
+import markLight from "../assets/ouali-mark-light.png";
 import { useAuth } from "../auth/AuthProvider";
 import { COLLAPSE_FROM, navSectionsFor, type NavItem } from "./nav";
 import { useOpenSections } from "./useOpenSections";
@@ -111,9 +113,8 @@ export function AppShell() {
             {hasMenu && (
               <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" aria-label={t("shell.menu")} />
             )}
-            <ThemeIcon size={34} radius="md" variant="gradient" gradient={{ from: "indigo.7", to: "indigo.4", deg: 135 }}>
-              <IconBuildingFactory size={20} stroke={1.8} />
-            </ThemeIcon>
+            <Image src={markLight} alt="" w={34} h={34} radius="md" darkHidden />
+            <Image src={markDark} alt="" w={34} h={34} radius="md" lightHidden />
             <Title order={3} fz="lg" fw={700}>
               {t("app.name")}
             </Title>
