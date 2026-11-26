@@ -49,7 +49,8 @@ class OverrideRow(BaseModel):
     reason: str
     created_at: datetime
     used: bool  # consumed by the Order's confirmation
-    expired: bool  # voided unused: the Order was cancelled or closed, or the Override predates Admin-only ones
+    expired: bool  # expired unused when Overrides became Admin-only (granted by a Manager before)
+    voided: bool  # dropped unused: its Order was cancelled or closed, or its increase cancelled
 
 
 class DayRow(BaseModel):

@@ -13,7 +13,7 @@ import uuid
 from dataclasses import dataclass
 from decimal import Decimal
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from oualimp.clock import now_utc
@@ -22,7 +22,15 @@ from oualimp.modules.audit import record_event
 from oualimp.modules.cashdesk.available import available_balance
 from oualimp.modules.cashdesk.errors import CashdeskError
 from oualimp.modules.cashdesk.models import OrderPayment, Override, OverrideRequest, OverrideRequestStatus
-from oualimp.modules.concrete import Charge, Order, OrderKind, PendingCharge, open_charge, peek_charge
+from oualimp.modules.concrete import (
+    Charge,
+    Order,
+    OrderKind,
+    PendingCharge,
+    applied_increase_ids,
+    open_charge,
+    peek_charge,
+)
 from oualimp.modules.customers import get_customer
 from oualimp.modules.identity import CurrentUser
 from oualimp.money import to_str
@@ -54,8 +62,16 @@ class ConfirmationResult:
 
 
 def amount_paid(db: Session, order_id: uuid.UUID, increase_id: uuid.UUID | None) -> Decimal:
-    """Sum of the non-cancelled Order Payments toward one charge (the Order itself when `increase_id` is None)."""
-    target = OrderPayment.increase_id.is_(None) if increase_id is None else OrderPayment.increase_id == increase_id
+    """Sum of the non-cancelled Order Payments toward one charge: the increase `increase_id`, or the Order
+    itself when None. An applied increase is part of its Order, so its payments count toward the Order
+    (they matter once an Admin reopens it); a cancelled increase's payments are held, never counted."""
+    if increase_id is None:
+        applied = applied_increase_ids(db, [order_id])
+        target = OrderPayment.increase_id.is_(None)
+        if applied:
+            target = or_(target, OrderPayment.increase_id.in_(applied))
+    else:
+        target = OrderPayment.increase_id == increase_id
     stmt = select(func.coalesce(func.sum(OrderPayment.amount), 0)).where(
         OrderPayment.order_id == order_id, target, OrderPayment.cancelled_at.is_(None)
     )

@@ -11,9 +11,10 @@ from oualimp.clock import algiers_day, day_bounds_utc, now_utc
 from oualimp.modules.accounts import EntryKind, lock_account, post_entry
 from oualimp.modules.audit import record_event
 from oualimp.modules.cashdesk.closings import is_closed, lock_cashier
+from oualimp.modules.cashdesk.confirmations import amount_paid
 from oualimp.modules.cashdesk.deposits import sees_all
 from oualimp.modules.cashdesk.errors import CashdeskError
-from oualimp.modules.cashdesk.models import OrderPayment, Refund, RefundDecision, RefundDecisionStatus, RefundSource
+from oualimp.modules.cashdesk.models import Refund, RefundDecision, RefundDecisionStatus, RefundSource
 from oualimp.modules.concrete import Order, OrderIncrease, OrderKind, PendingReturn
 from oualimp.modules.identity import CurrentUser
 from oualimp.modules.numbering import next_number
@@ -62,13 +63,7 @@ def hold_cancelled_order_payments(db: Session, order: Order, reason: str, actor:
     """Cancel hook: if an unconfirmed sale Order had non-cancelled Order Payments, hold their sum in a Refund Decision."""
     if order.kind is not OrderKind.SALE or order.customer_id is None:
         return
-    paid = Decimal(
-        db.scalar(
-            select(func.coalesce(func.sum(OrderPayment.amount), 0)).where(
-                OrderPayment.order_id == order.id, OrderPayment.cancelled_at.is_(None)
-            )
-        )
-    ).quantize(Decimal("0.01"))
+    paid = amount_paid(db, order.id, None)  # a cancelled increase's payments are already held
     if paid <= 0:
         return
     record_refund_decision(
@@ -90,13 +85,7 @@ def hold_cancelled_increase_payments(db: Session, order: Order, increase: OrderI
     """Increase cancel hook: money already paid toward the cancelled increase is held, never released (ADR 0004)."""
     if order.kind is not OrderKind.SALE or order.customer_id is None:
         return
-    paid = Decimal(
-        db.scalar(
-            select(func.coalesce(func.sum(OrderPayment.amount), 0)).where(
-                OrderPayment.increase_id == increase.id, OrderPayment.cancelled_at.is_(None)
-            )
-        )
-    ).quantize(Decimal("0.01"))
+    paid = amount_paid(db, order.id, increase.id)
     if paid <= 0:
         return
     record_refund_decision(

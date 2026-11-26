@@ -83,7 +83,7 @@ it("shows changes as before → after in French, never raw codes", async () => {
   expect(within(row).getByText("Sites : P1 → P1, P2")).toBeInTheDocument();
 });
 
-it("shows ceiling changes with DZD amounts and percentages", async () => {
+it("shows ceiling changes as percentages; old Credit Limit ceilings are not shown (ADR 0004)", async () => {
   auditApi([
     {
       items: [
@@ -106,7 +106,7 @@ it("shows ceiling changes with DZD amounts and percentages", async () => {
   renderApp("/admin/audit");
   const row = await screen.findByRole("row", { name: /Plafond modifié/ });
   expect(within(row).getByText("Plafonds Responsable")).toBeInTheDocument();
-  expect(within(row).getByText(/^Plafond de crédit : 0,00\sDA → 500\s000,00\sDA$/)).toBeInTheDocument();
+  expect(within(row).queryByText(/crédit/i)).toBeNull();
   expect(within(row).getByText("Remise max : 0,00 % → 10,50 %")).toBeInTheDocument();
 });
 
@@ -159,11 +159,6 @@ it("shows French labels and DZD amounts for customer and cash desk actions", asy
           entity_type: "deposit",
           data: { number: "RC-2026-000001", amount: "15000.00", method: "cheque", customer_id: "c1", reason: "Erreur" },
         }),
-        event(12, {
-          action: "customer.credit_limit_changed",
-          entity_type: "customer",
-          data: { from: "0.00", to: "100000.00", ceiling: null },
-        }),
         event(11, {
           action: "customer.updated",
           entity_type: "customer",
@@ -193,10 +188,6 @@ it("shows French labels and DZD amounts for customer and cash desk actions", asy
   expect(within(cancelled).getByText(/^Montant : 15\s000,00\sDA$/)).toBeInTheDocument();
   expect(within(cancelled).getByText("Mode : Chèque")).toBeInTheDocument();
   expect(within(cancelled).getByText("Motif : Erreur")).toBeInTheDocument();
-
-  const limit = screen.getByRole("row", { name: /Limite de crédit modifiée/ });
-  expect(within(limit).getByText(/^Limite de crédit : 0,00\sDA → 100\s000,00\sDA$/)).toBeInTheDocument();
-  expect(within(limit).getByText("Plafond de crédit : Illimité")).toBeInTheDocument();
 
   const updated = screen.getByRole("row", { name: /Client modifié/ });
   expect(within(updated).getByText("Client Sarl Batir")).toBeInTheDocument();

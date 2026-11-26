@@ -142,7 +142,8 @@ vehicle(id, kind[mixer_truck|pump], ownership[owned|rented], lessor_id?, plate, 
       rented ⇔ lessor_id set; mixer_truck ⇔ capacity_m3 set; plate_key = plate without spaces - . /, upper case
 driver(id, full_name, phone, home_plant_id, lessor_id? (null = employee), active)
 withdrawal.vehicle_id?, withdrawal.driver_id?, concrete_order.pump_vehicle_id?  (links; the text columns stay as snapshots)
-override(id, order_id, customer_id, approved_by, reason, balance_at_grant, remainder, created_at, used_at, debt_after)
+override(id, order_id, customer_id, approved_by, reason, balance_at_grant, remainder, created_at, used_at, debt_after,
+      expired_at)   used: debt_after set; voided: used_at only; expired: expired_at (Manager-granted before Admin-only)
       at most one unused per Order; consumed by the Order's confirmation; Admin only (ADR 0004)
 override_request(id, order_id, increase_id?, customer_id, charge_ttc, paid, remainder,
       status[pending|approved|refused|voided], requested_by…, decided_by…, decision_reason, override_id?)
@@ -171,6 +172,7 @@ override_request(id, order_id, increase_id?, customer_id, charge_ttc, paid, rema
 - **Adjustment credits:** returned quantity goes back to the Order (re-delivered, or credited by a reduction or an early close). A credit covers only concrete the Customer keeps, so the sum of an Order's Adjustment credits never exceeds `quote(withdrawn)` after the Adjustment (`credit_too_large`). This keeps total refunds (order credits + Adjustment credits) within what was charged.
 - **Withdrawn** = Σ non-cancelled Withdrawals − Σ returned Adjustment quantities, computed the same way for the order page and the order list (`withdrawn_m3_many`).
 - Cash Closing expects cash Top-ups + cash Order Payments − cash Refunds paid; cheques (Top-ups and Order Payments) are listed apart. Account Debit and Internal payments move no money.
+- **Cancelling an Order Payment** (by reversal, never an edit): the Cashier only the same day, before their Cash Closing, while the charge is unpaid; otherwise an Admin. A confirmed Order without Withdrawals goes back to _Awaiting payment_ and every charge posted on it is reversed (applied increases fold back into it); a payment of an applied increase reopens only that increase. Refused with Withdrawals (`order_has_withdrawals`), a pending increase (`increase_pending`) or a Refund Decision on the Order (`charge_not_reopenable`).
 - **Refund Decisions:** money going back (reduction, early close, cancellation of a paid Order or increase, Adjustment credit) is held, neither usable nor paid out, until an Admin chooses account credit or cash Refund.
 - **Fleet figures** (`GET /api/dashboard/fleet`, Manager + Admin): per Vehicle, Driver, Pump and Lessor over the exited Delivered Withdrawals of the period. They use each Vehicle's *current* Lessor and Ownership and each Order's *current* Pump, not the values at load time. A Lessor is listed only when it has activity in the period. The Order creation form has no Pump picker: the Pump is set on the Order page, also while the Order awaits confirmation.
 - **Dashboard figures** (Admin, `GET /api/dashboard?from=&to=`, Algiers days, both inclusive, at most 366):

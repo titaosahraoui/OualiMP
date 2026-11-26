@@ -2756,6 +2756,8 @@ export interface components {
             reason: string;
             /** Used */
             used: boolean;
+            /** Voided */
+            voided: boolean;
         };
         /**
          * Ownership

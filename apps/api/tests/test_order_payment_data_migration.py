@@ -225,7 +225,7 @@ def test_downgrade_below_the_order_payment_model_is_refused_once_order_payments_
         with pytest.raises(RuntimeError, match="cannot downgrade below 0022"):
             command.downgrade(_alembic(url), BEFORE_REFACTOR)
         with eng.connect() as conn:
-            assert conn.execute(text("select version_num from alembic_version")).scalar() == "0028"
+            assert conn.execute(text("select version_num from alembic_version")).scalar() == "0029"
     finally:
         with eng.begin() as conn:
             conn.execute(text("delete from order_payment where id = :id"), {"id": payment})

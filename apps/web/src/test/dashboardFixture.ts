@@ -43,6 +43,7 @@ export function dashboardFixture(over: Partial<Dashboard> = {}): Dashboard {
         created_at: `${today}T09:00:00Z`,
         used: false,
         expired: false,
+        voided: false,
       },
     ],
     days: [{ day: today, delivered_m3: "12.50", loads: 9, sales_ttc: "145790.00", deposits_total: "120000.00", cash_collected: "98000.00" }],

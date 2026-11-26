@@ -3956,6 +3956,10 @@
           "used": {
             "title": "Used",
             "type": "boolean"
+          },
+          "voided": {
+            "title": "Voided",
+            "type": "boolean"
           }
         },
         "required": [
@@ -3966,7 +3970,8 @@
           "reason",
           "created_at",
           "used",
-          "expired"
+          "expired",
+          "voided"
         ],
         "title": "OverrideRow",
         "type": "object"
