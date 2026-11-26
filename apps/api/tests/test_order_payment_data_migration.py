@@ -23,13 +23,16 @@ PLANT = uuid.uuid4()
 PRODUCT = uuid.uuid4()
 AGENT = uuid.uuid4()
 MANAGER = uuid.uuid4()
+ADMIN = uuid.uuid4()
 IN_CREDIT = uuid.uuid4()  # Top-ups by cash and transfer, one Order awaiting confirmation
 IN_DEBT = uuid.uuid4()  # negative balance from an Order confirmed under a Credit Limit
 WAITING = uuid.uuid4()  # sale awaiting confirmation
 INTERNAL = uuid.uuid4()  # Internal Order awaiting the Manager's approval
 OPEN = uuid.uuid4()  # confirmed Order with a pending quantity increase
 INCREASE = uuid.uuid4()
+WAITING_ADMIN = uuid.uuid4()  # sale awaiting confirmation, with an unused Admin Override
 UNUSED_OVERRIDE = uuid.uuid4()
+UNUSED_ADMIN_OVERRIDE = uuid.uuid4()
 USED_OVERRIDE = uuid.uuid4()
 
 OLD_DATA = f"""
@@ -37,7 +40,8 @@ insert into plant (id, code, name, active) values ('{PLANT}', 'P1', 'Centrale 1'
 insert into product (id, code, name) values ('{PRODUCT}', 'B25', 'Béton B25');
 insert into app_user (id, username, full_name, password_hash, role, active, failed_logins) values
     ('{AGENT}', 'old_agent', 'Old Agent', 'x', 'commercial_agent', true, 0),
-    ('{MANAGER}', 'old_manager', 'Old Manager', 'x', 'manager', true, 0);
+    ('{MANAGER}', 'old_manager', 'Old Manager', 'x', 'manager', true, 0),
+    ('{ADMIN}', 'old_admin', 'Old Admin', 'x', 'admin', true, 0);
 update role_ceiling set credit_limit_max = 500000 where role = 'manager';
 
 insert into customer (id, kind, company_name, credit_limit, active) values
@@ -66,7 +70,10 @@ insert into concrete_order (id, number, plant_id, kind, customer_id, internal_re
         '{PRODUCT}', false, true, 3, null, 'awaiting_confirmation', '{AGENT}', 'Old Agent',
         '2026-03-04 08:30+01'),
     ('{OPEN}', 'CMD-P1-2026-000003', '{PLANT}', 'sale', '{IN_DEBT}', null, 'Chantier', 5,
-        '{PRODUCT}', false, true, 15, 150000.00, 'open', '{AGENT}', 'Old Agent', '2026-03-03 08:00+01');
+        '{PRODUCT}', false, true, 15, 150000.00, 'open', '{AGENT}', 'Old Agent', '2026-03-03 08:00+01'),
+    ('{WAITING_ADMIN}', 'CMD-P1-2026-000004', '{PLANT}', 'sale', '{IN_CREDIT}', null, 'Chantier', 5,
+        '{PRODUCT}', false, true, 2, 19000.00, 'awaiting_confirmation', '{AGENT}', 'Old Agent',
+        '2026-03-04 10:00+01');
 
 insert into order_increase (id, order_id, quantity_m3, new_quantity_m3, amount_ttc, status, requested_by,
         requested_by_name, requested_at) values
@@ -77,7 +84,9 @@ insert into override (id, order_id, customer_id, approved_by, approved_by_name, 
     ('{UNUSED_OVERRIDE}', '{WAITING}', '{IN_CREDIT}', '{MANAGER}', 'Old Manager', 'Client sérieux', 50000,
         '2026-03-04 09:00+01', null, null),
     ('{USED_OVERRIDE}', '{OPEN}', '{IN_DEBT}', '{MANAGER}', 'Old Manager', 'Chantier urgent', 0,
-        '2026-03-03 08:30+01', '2026-03-03 09:00+01', 150000);
+        '2026-03-03 08:30+01', '2026-03-03 09:00+01', 150000),
+    ('{UNUSED_ADMIN_OVERRIDE}', '{WAITING_ADMIN}', '{IN_CREDIT}', '{ADMIN}', 'Old Admin', 'Accord direction', 50000,
+        '2026-03-04 10:30+01', null, null);
 """
 
 BALANCES = "select customer_id, sum(amount) from account_entry group by customer_id"
@@ -135,6 +144,7 @@ def test_every_order_that_was_waiting_is_in_the_queue_with_its_full_total_left_t
         ("CMD-P1-2026-000001", None): ("95000.00", "0.00", "95000.00"),
         ("CMD-P1-2026-000002", None): ("0.00", "0.00", "0.00"),  # Internal Order: no price
         ("CMD-P1-2026-000003", str(INCREASE)): ("20000.00", "0.00", "20000.00"),
+        ("CMD-P1-2026-000004", None): ("19000.00", "0.00", "19000.00"),
     }
 
 
@@ -166,12 +176,18 @@ def test_unused_manager_overrides_are_kept_in_history_as_expired(mdb):
     assert rows == {
         ("CMD-P1-2026-000001", "Old Manager", False, True),
         ("CMD-P1-2026-000003", "Old Manager", True, False),
+        ("CMD-P1-2026-000004", "Old Admin", False, False),  # an Admin's Override stays valid
     }
 
 
 def test_an_expired_override_no_longer_covers_its_order(mdb):
     preview = client_as(mdb, Role.CASHIER).get(f"/api/orders/{WAITING}/payment").json()
     assert (preview["override"], preview["covered"]) == (None, False)
+
+
+def test_an_unused_admin_override_still_covers_its_order(mdb):
+    preview = client_as(mdb, Role.CASHIER).get(f"/api/orders/{WAITING_ADMIN}/payment").json()
+    assert preview["override"]["id"] == str(UNUSED_ADMIN_OVERRIDE)
 
 
 def test_transfer_deposits_are_kept_as_account_top_ups(mdb):

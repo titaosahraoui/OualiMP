@@ -5,12 +5,12 @@ Period figures cover Africa/Algiers days `start`..`end` (inclusive); debt and pe
 from datetime import date, timedelta
 from decimal import Decimal
 
-from sqlalchemy import case, func, select
+from sqlalchemy import String, case, cast, func, select
 from sqlalchemy.orm import Session
 from sqlalchemy.sql import ColumnElement
 
 from oualimp.modules.accounts import AccountEntry, EntryKind
-from oualimp.modules.cashdesk import CashClosing, Deposit, DepositMethod, Override
+from oualimp.modules.cashdesk import CashClosing, Deposit, DepositMethod, OrderPayment, OrderPaymentMethod, Override
 from oualimp.modules.concrete import (
     IncreaseStatus,
     Order,
@@ -98,26 +98,35 @@ def dashboard_for(db: Session, start: date, end: date) -> DashboardOut:
         ).all()
     )
 
-    # Deposits: live (not cancelled) ones, by method and by day. Deposits have no Plant.
-    live = (Deposit.cancelled_at.is_(None), Deposit.at >= lo, Deposit.at < hi)
+    # Money received at the desk: live (not cancelled) Account Top-ups and cash/cheque Order Payments
+    # (ADR 0004), by method and by day. Account Debit and Internal payments move no money. No Plant.
+    received = (
+        select(cast(Deposit.method, String).label("method"), Deposit.amount.label("amount"), Deposit.at.label("at"))
+        .where(Deposit.cancelled_at.is_(None), Deposit.at >= lo, Deposit.at < hi)
+        .union_all(
+            select(cast(OrderPayment.method, String), OrderPayment.amount, OrderPayment.at).where(
+                OrderPayment.cancelled_at.is_(None),
+                OrderPayment.method.in_([OrderPaymentMethod.CASH, OrderPaymentMethod.CHEQUE]),
+                OrderPayment.at >= lo,
+                OrderPayment.at < hi,
+            )
+        )
+        .subquery()
+    )
     by_method = {
-        m: (n, amount)
+        DepositMethod(m): (n, amount)
         for m, n, amount in db.execute(
-            select(Deposit.method, func.count(Deposit.id), sum_or_zero(Deposit.amount))
-            .where(*live)
-            .group_by(Deposit.method)
+            select(received.c.method, func.count(), sum_or_zero(received.c.amount)).group_by(received.c.method)
         )
     }
     dep_day = {
         d: (total, cash)
         for d, total, cash in db.execute(
             select(
-                sql_algiers_day(Deposit.at),
-                sum_or_zero(Deposit.amount),
-                sum_or_zero(case((Deposit.method == DepositMethod.CASH, Deposit.amount), else_=ZERO)),
-            )
-            .where(*live)
-            .group_by(sql_algiers_day(Deposit.at))
+                sql_algiers_day(received.c.at),
+                sum_or_zero(received.c.amount),
+                sum_or_zero(case((received.c.method == DepositMethod.CASH.value, received.c.amount), else_=ZERO)),
+            ).group_by(sql_algiers_day(received.c.at))
         )
     }
 

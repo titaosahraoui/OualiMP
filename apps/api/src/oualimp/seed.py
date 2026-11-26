@@ -253,9 +253,9 @@ def seed(db: Session) -> list[str]:
         gate.record_exit(db, w.number, guard)
         return w
 
-    # 1. Awaiting confirmation (the Cashier's queue).
+    # 1. Awaiting payment (the Cashier's queue).
     o1 = order(agent_bld, bld, "10", cust=cosider, dest="Cité 500 logts, Boufarik")
-    r.add(f"{o1.number}: awaiting confirmation")
+    r.add(f"{o1.number}: awaiting payment")
 
     # 2. Cancelled before confirmation.
     o2 = order(agent_bld, bld, "6", cust=promo, product="B20", dest="Villa Ouled Yaich")
@@ -270,7 +270,7 @@ def seed(db: Session) -> list[str]:
     r.add(f"{o3.number}: open, pump + admixture + 3% discount, increase pending ({inc_pending.quantity_m3} m3)")
 
     # 4. In progress: one load exited (then 1 m³ returned by Adjustment), one on the road, one cancelled;
-    #    an increase confirmed by the Cashier.
+    #    an increase paid in full at the desk.
     o4 = confirm(order(agent_bld, bld, "24", cust=cosider, admixture=retard, dest="Hôpital Blida, bloc B"))
     w4a = exit_gate(load(o4, "8", truck1, drv1))
     load(o4, "10", truck2, drv2)  # created, not yet scanned at the gate
@@ -279,7 +279,8 @@ def seed(db: Session) -> list[str]:
     concrete_adjustments.create_adjustment(db, w4a.id, quantity_returned_m3=D("1"), credit_amount=D("0"),
                                            reason="1 m³ retourné, refusé sur chantier", actor=manager)
     inc = concrete_changes.request_increase(db, o4.id, quantity_m3=D("5"), actor=agent_bld)
-    cashdesk.confirm_increase(db, inc.id, cashier)
+    cashdesk.record_order_payment(db, increase_id=inc.id, method=OrderPaymentMethod.CASH, amount=inc.amount_ttc,
+                                  reference=None, bank=None, actor=cashier)  # paid in full: applied
     r.add(f"{o4.number}: in progress, exited + created + cancelled loads, 1 m3 returned, +5 m3 confirmed")
 
     # 5. Completed, then a credit-only Adjustment by the Manager.

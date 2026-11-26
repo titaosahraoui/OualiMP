@@ -14,7 +14,7 @@ from oualimp.modules.cashdesk.closings import is_closed, lock_cashier
 from oualimp.modules.cashdesk.deposits import sees_all
 from oualimp.modules.cashdesk.errors import CashdeskError
 from oualimp.modules.cashdesk.models import OrderPayment, Refund, RefundDecision, RefundDecisionStatus, RefundSource
-from oualimp.modules.concrete import Order, OrderKind, PendingReturn
+from oualimp.modules.concrete import Order, OrderIncrease, OrderKind, PendingReturn
 from oualimp.modules.identity import CurrentUser
 from oualimp.modules.numbering import next_number
 from oualimp.money import to_str
@@ -80,6 +80,34 @@ def hold_cancelled_order_payments(db: Session, order: Order, reason: str, actor:
             reason=reason,
             ref_type="order",
             ref_id=order.id,
+            label=order.number,
+        ),
+        actor,
+    )
+
+
+def hold_cancelled_increase_payments(db: Session, order: Order, increase: OrderIncrease, actor: CurrentUser) -> None:
+    """Increase cancel hook: money already paid toward the cancelled increase is held, never released (ADR 0004)."""
+    if order.kind is not OrderKind.SALE or order.customer_id is None:
+        return
+    paid = Decimal(
+        db.scalar(
+            select(func.coalesce(func.sum(OrderPayment.amount), 0)).where(
+                OrderPayment.increase_id == increase.id, OrderPayment.cancelled_at.is_(None)
+            )
+        )
+    ).quantize(Decimal("0.01"))
+    if paid <= 0:
+        return
+    record_refund_decision(
+        db,
+        PendingReturn(
+            order=order,
+            amount=paid,
+            source=RefundSource.CANCELLATION.value,
+            reason="Augmentation annulée",
+            ref_type="order_increase",
+            ref_id=increase.id,
             label=order.number,
         ),
         actor,

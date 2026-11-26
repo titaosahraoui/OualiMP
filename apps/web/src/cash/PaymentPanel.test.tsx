@@ -47,11 +47,23 @@ const PREVIEW = {
   balance: "200000.00",
   available_balance: "0.00",
   balance_after: "80048.00",
-  covered: true,
+  covered: false,
   override: null,
   override_request: null,
 };
 const OVER = { ...PREVIEW, balance: "0.00", balance_after: "-119952.00", covered: false };
+const OVERRIDE = {
+  id: "ov1",
+  order_id: "o1",
+  approved_by_name: "Admin Dev",
+  reason: "Bon client",
+  remainder: "119952.00",
+  created_at: "2026-01-05T10:00:00Z",
+  used_at: null,
+  debt_after: null,
+};
+const WITH_OVERRIDE = { ...OVER, override: OVERRIDE }; // the only way to confirm with something left to pay
+const CONFIRM = "Confirmer avec dérogation";
 const NEEDED = "Le solde ne couvre pas le reste à payer : encaissez-le, ou demandez une dérogation à l'administrateur.";
 const cashier = { ...CASHIER, plants: [P1] };
 const CONFIRMED = { order_id: "o1", number: ORDER.number, status: "open", total_ttc: "119952.00", balance_after: "-119952.00", override_used: false };
@@ -73,28 +85,37 @@ function mockOrderAndPreview(preview: object, counters = { previews: 0, posts: 0
   return counters;
 }
 
-it("covered by the balance: confirm asks, posts once, shows Ouverte", async () => {
+it("a balance alone never offers a confirm button: the Cashier pays by Account Debit instead", async () => {
   mockMe(cashier);
-  const counters = mockOrderAndPreview(PREVIEW);
-  const { user } = renderApp("/orders/o1");
+  mockOrderAndPreview(PREVIEW);
+  renderApp("/orders/o1");
   expect(await screen.findByText("Solde actuel")).toBeInTheDocument();
   expect(screen.getByText(money("80048.00"))).toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "Confirmer sur le solde" }));
+  expect(screen.queryByRole("button", { name: CONFIRM })).toBeNull();
+  expect(screen.queryByRole("button", { name: CONFIRM })).toBeNull();
+});
+
+it("with an approved override: confirm asks, posts once, shows Ouverte", async () => {
+  mockMe(cashier);
+  const counters = mockOrderAndPreview(WITH_OVERRIDE);
+  const { user } = renderApp("/orders/o1");
+  expect(await screen.findByText("Solde actuel")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: CONFIRM }));
   expect(counters.posts).toBe(0);
   const dialog = await screen.findByRole("dialog");
-  await waitFor(() => expect(within(dialog).getByRole("button", { name: "Confirmer sur le solde" })).toBeEnabled());
-  await user.click(within(dialog).getByRole("button", { name: "Confirmer sur le solde" }));
+  await waitFor(() => expect(within(dialog).getByRole("button", { name: CONFIRM })).toBeEnabled());
+  await user.click(within(dialog).getByRole("button", { name: CONFIRM }));
   expect(await screen.findByText("Paiement confirmé")).toBeInTheDocument();
   expect(counters.posts).toBe(1);
   expect(await screen.findByText("Ouverte")).toBeInTheDocument();
 });
 
-it("a remainder without override: confirm disabled, a deposit link and a request button", async () => {
+it("a remainder without override: no confirm button, a deposit link and a request button", async () => {
   mockMe(cashier);
   mockOrderAndPreview(OVER);
   renderApp("/orders/o1");
   expect(await screen.findByText(NEEDED)).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Confirmer sur le solde" })).toBeDisabled();
+  expect(screen.queryByRole("button", { name: CONFIRM })).toBeNull();
   expect(screen.getByRole("button", { name: "Demander une dérogation" })).toBeEnabled();
   expect(screen.getByRole("link", { name: "Nouveau versement" })).toHaveAttribute("href", "/cash/deposits/new?customer=c1");
 });
@@ -140,24 +161,12 @@ it("Demander une dérogation posts a request for the Order, then shows it pendin
   expect(await screen.findByText("Dérogation demandée par Ali Caissier, en attente de l'administrateur.")).toBeInTheDocument();
   expect(requested).toBe(true);
   expect(screen.queryByRole("button", { name: "Demander une dérogation" })).toBeNull();
-  expect(screen.getByRole("button", { name: "Confirmer sur le solde" })).toBeDisabled();
+  expect(screen.queryByRole("button", { name: CONFIRM })).toBeNull();
 });
 
 it("with an approved override: Confirmer avec dérogation is allowed", async () => {
   mockMe(cashier);
-  mockOrderAndPreview({
-    ...OVER,
-    override: {
-      id: "ov1",
-      order_id: "o1",
-      approved_by_name: "Admin Dev",
-      reason: "Bon client",
-      remainder: "119952.00",
-      created_at: "2026-01-05T10:00:00Z",
-      used_at: null,
-      debt_after: null,
-    },
-  });
+  mockOrderAndPreview(WITH_OVERRIDE);
   renderApp("/orders/o1");
   expect(await screen.findByText("Dérogation accordée par Admin Dev : Bon client")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Confirmer avec dérogation" })).toBeEnabled();
@@ -166,15 +175,15 @@ it("with an approved override: Confirmer avec dérogation is allowed", async () 
 
 it("409 override_required refetches the preview and shows the error", async () => {
   mockMe(cashier);
-  const counters = mockOrderAndPreview(PREVIEW);
+  const counters = mockOrderAndPreview(WITH_OVERRIDE);
   server.use(
     http.post("*/api/orders/o1/confirm-payment", () => HttpResponse.json({ detail: "override_required" }, { status: 409 })),
   );
   const { user } = renderApp("/orders/o1");
-  await user.click(await screen.findByRole("button", { name: "Confirmer sur le solde" }));
+  await user.click(await screen.findByRole("button", { name: CONFIRM }));
   const dialog = await screen.findByRole("dialog");
-  await waitFor(() => expect(within(dialog).getByRole("button", { name: "Confirmer sur le solde" })).toBeEnabled());
-  await user.click(within(dialog).getByRole("button", { name: "Confirmer sur le solde" }));
+  await waitFor(() => expect(within(dialog).getByRole("button", { name: CONFIRM })).toBeEnabled());
+  await user.click(within(dialog).getByRole("button", { name: CONFIRM }));
   expect(await screen.findByText(/une dérogation de l'administrateur est nécessaire/)).toBeInTheDocument();
   await waitFor(() => expect(counters.previews).toBe(3)); // initial + the refetch on opening the modal + the one after the 409
 });
@@ -188,7 +197,7 @@ it("after a successful confirmation the preview is not refetched (it would 409) 
       counters.previews += 1;
       return confirmed
         ? HttpResponse.json({ detail: "order_not_awaiting_payment" }, { status: 409 })
-        : HttpResponse.json(PREVIEW);
+        : HttpResponse.json(WITH_OVERRIDE);
     }),
     http.post("*/api/orders/o1/confirm-payment", () => {
       confirmed = true;
@@ -197,10 +206,10 @@ it("after a successful confirmation the preview is not refetched (it would 409) 
     http.get("*/api/orders/o1", () => HttpResponse.json({ ...ORDER, status: confirmed ? "open" : "awaiting_payment" })),
   );
   const { user } = renderApp("/orders/o1");
-  await user.click(await screen.findByRole("button", { name: "Confirmer sur le solde" }));
+  await user.click(await screen.findByRole("button", { name: CONFIRM }));
   const dialog = await screen.findByRole("dialog");
-  await waitFor(() => expect(within(dialog).getByRole("button", { name: "Confirmer sur le solde" })).toBeEnabled());
-  await user.click(within(dialog).getByRole("button", { name: "Confirmer sur le solde" }));
+  await waitFor(() => expect(within(dialog).getByRole("button", { name: CONFIRM })).toBeEnabled());
+  await user.click(within(dialog).getByRole("button", { name: CONFIRM }));
   expect(await screen.findByText("Paiement confirmé")).toBeInTheDocument();
   expect(await screen.findByText("Ouverte")).toBeInTheDocument();
   expect(counters.previews).toBe(2); // initial + the refetch on opening the modal; none after confirming
@@ -212,31 +221,31 @@ it("manager does not see the payment panel and no preview is fetched", async () 
   const counters = mockOrderAndPreview(PREVIEW);
   renderApp("/orders/o1");
   expect(await screen.findByText("CMD-P1-2026-000001")).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Confirmer sur le solde" })).toBeNull();
+  expect(screen.queryByRole("button", { name: CONFIRM })).toBeNull();
   expect(counters.previews).toBe(0);
 });
 
 it("the confirm modal shows a freshly fetched total, not the cached one", async () => {
   mockMe(cashier);
-  const counters = mockOrderAndPreview(PREVIEW);
+  const counters = mockOrderAndPreview(WITH_OVERRIDE);
   let calls = 0;
   server.use(
     http.get("*/api/orders/o1/payment", () => {
       calls += 1;
-      return HttpResponse.json(calls === 1 ? PREVIEW : { ...PREVIEW, total_ttc: "100000.00" });
+      return HttpResponse.json(calls === 1 ? WITH_OVERRIDE : { ...WITH_OVERRIDE, total_ttc: "100000.00" });
     }),
   );
   const { user } = renderApp("/orders/o1");
   expect(await screen.findByText("Solde actuel")).toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "Confirmer sur le solde" }));
+  await user.click(screen.getByRole("button", { name: CONFIRM }));
   const dialog = await screen.findByRole("dialog");
   expect(await within(dialog).findByText(/100\s000,00/)).toBeInTheDocument();
-  await waitFor(() => expect(within(dialog).getByRole("button", { name: "Confirmer sur le solde" })).toBeEnabled());
+  await waitFor(() => expect(within(dialog).getByRole("button", { name: CONFIRM })).toBeEnabled());
   expect(calls).toBe(2);
   expect(counters.posts).toBe(0);
 });
 
-it("an increase with a remainder and no override disables confirm", async () => {
+it("an increase with a remainder and no override offers no confirm", async () => {
   mockMe(cashier);
   server.use(
     http.get("*/api/orders/o1", () =>
@@ -273,7 +282,7 @@ it("an increase with a remainder and no override disables confirm", async () => 
   );
   renderApp("/orders/o1");
   expect(await screen.findByText(NEEDED)).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Confirmer sur le solde" })).toBeDisabled();
+  expect(screen.queryByRole("button", { name: CONFIRM })).toBeNull();
 });
 
 it("a partial payment leaves the Order awaiting payment and links its Receipt", async () => {

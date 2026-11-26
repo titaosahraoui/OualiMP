@@ -2,9 +2,9 @@
 
 Payment Confirmation posts one `order_charge` of the pending charge (an Order's total_ttc, or a
 quantity increase's amount_ttc) to the Customer Account. It always passes once Order Payments cover the
-charge (ADR 0004: the last payment confirms); with something left to pay it passes when the balance
-stays at or above zero, otherwise only with an unused Admin Override of that Order (overrides.py)
-covering what is left to pay: Debt only ever comes from an Override.
+charge (ADR 0004: the last payment confirms); with something left to pay it passes only with an
+unused Admin Override of that Order (overrides.py) covering what is left to pay: Debt only ever comes
+from an Override. Money already on the account is used through an Account Debit payment, never here.
 concrete decides what is payable and locks it (`open_charge`, Order row first); the cash desk only
 does its own part: Override, and the ledger entry.
 Lock order: order row (`open_charge`) -> Customer account (`lock_account`) -> audit (see deposits.py)."""
@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 from oualimp.clock import now_utc
 from oualimp.modules.accounts import EntryKind, balance, lock_account, post_entry
 from oualimp.modules.audit import record_event
-from oualimp.modules.cashdesk.available import available_balance, held_on_balance
+from oualimp.modules.cashdesk.available import available_balance
 from oualimp.modules.cashdesk.errors import CashdeskError
 from oualimp.modules.cashdesk.models import OrderPayment, Override, OverrideRequest, OverrideRequestStatus
 from oualimp.modules.concrete import Charge, Order, OrderKind, PendingCharge, open_charge, peek_charge
@@ -40,7 +40,7 @@ class PaymentPreview:
     balance: Decimal
     available_balance: Decimal  # what an Account Debit may take now
     balance_after: Decimal
-    covered: bool  # confirmable without an Override: fully paid, or the balance stays >= 0
+    covered: bool  # confirmable without an Override: fully paid by Order Payments
     override: Override | None
     override_request: OverrideRequest | None
 
@@ -91,7 +91,6 @@ def _preview(db: Session, charge: Charge) -> PaymentPreview:
     current = balance(db, customer.id)
     after = current - charge.amount
     paid = amount_paid(db, order.id, charge.increase_id)
-    held = held_on_balance(db, customer.id)
     return PaymentPreview(
         order_id=order.id,
         number=order.number,
@@ -103,7 +102,7 @@ def _preview(db: Session, charge: Charge) -> PaymentPreview:
         balance=current,
         available_balance=available_balance(db, customer.id),
         balance_after=after,
-        covered=paid >= charge.amount or (after - held) >= 0,
+        covered=paid >= charge.amount,
         override=unused_override(db, order.id),
         override_request=pending_request(db, order.id),
     )
@@ -131,7 +130,7 @@ def _confirm(db: Session, charge: PendingCharge, actor: CurrentUser) -> Confirma
     lock_account(db, customer.id)  # before balance(): concurrent confirmations for one Customer serialise here
     after = balance(db, customer.id) - charge.amount
     left = charge.amount - amount_paid(db, order.id, charge.increase_id)
-    needed = left > 0 and (after - held_on_balance(db, customer.id)) < 0
+    needed = left > 0  # Debt only via an Override: the balance never confirms on its own (ADR 0004)
     override = unused_override(db, order.id, lock=True)
     if needed and override is None:
         raise CashdeskError("override_required")

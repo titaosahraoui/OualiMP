@@ -158,7 +158,7 @@ class PaymentPreviewOut(BaseModel):
     balance: SignedMoney
     available_balance: Money  # what an Account Debit may take now
     balance_after: SignedMoney
-    covered: bool  # confirmable without an Override: fully paid, or the balance stays >= 0
+    covered: bool  # confirmable without an Override: fully paid by Order Payments
     override: OverrideOut | None  # the Order's unused Override, if one was granted
     override_request: OverrideRequestOut | None  # the Order's pending Override request, if any
 

@@ -50,6 +50,7 @@ from oualimp.modules.cashdesk.refunds import (
     decide_cash_refund,
     get_refund,
     held_for_customer,
+    hold_cancelled_increase_payments,
     hold_cancelled_order_payments,
     list_pending_decisions,
     list_refunds,
@@ -115,6 +116,7 @@ __all__ = [
     "get_refund",
     "grant_override",
     "held_for_customer",
+    "hold_cancelled_increase_payments",
     "hold_cancelled_order_payments",
     "inbox",
     "increase_preview",
@@ -146,6 +148,13 @@ from oualimp.modules.concrete import (
 
 register_close_hook(void_unused_override)
 register_cancel_hook(hold_cancelled_order_payments)
-register_increase_cancel_hook(void_unused_override)
+
+
+def _void_increase_override(db, order, _increase, actor) -> None:
+    void_unused_override(db, order, actor)
+
+
+register_increase_cancel_hook(_void_increase_override)
+register_increase_cancel_hook(hold_cancelled_increase_payments)
 register_return_hook(record_refund_decision)
 register_held_provider(held_for_customer)

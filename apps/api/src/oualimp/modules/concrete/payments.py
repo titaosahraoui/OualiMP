@@ -1,10 +1,10 @@
-"""What a Payment Confirmation charges, as concrete sees it. Services never commit.
+"""What an Order's confirmation charges, as concrete sees it. Services never commit.
 
-A sale is paid twice at most in its life cycle: the Order itself while awaiting confirmation, then
+A sale is paid twice at most in its life cycle: the Order itself while awaiting payment, then
 each quantity increase while pending. An Internal Order is payable once, for 0 (no price): the cash desk
 confirms it with an Internal Order Payment; its quantity increases stay with the Manager. `open_charge` locks the target and returns a `PendingCharge`:
 the amount to charge and an `apply` action performing the transition once the charge is posted
-(awaiting confirmation -> open, or the increase applied and the status refreshed). The caller
+(awaiting payment -> open, or the increase applied and the status refreshed). The caller
 (cashdesk) never locks Orders or calls status setters itself.
 
 Lock order: Order row, then the increase row. A caller that also locks a Customer Account must
@@ -130,7 +130,7 @@ def open_charge(
 
 def current_charge(db: Session, order_id: uuid.UUID, actor: CurrentUser) -> Charge:
     """Lock the sale Order and return what is payable on it now: the Order itself while awaiting
-    confirmation, else its pending increase. `not_sale` for an Internal Order,
+    payment, else its pending increase. `not_sale` for an Internal Order,
     `order_not_awaiting_payment` when nothing is payable."""
     order = lock_order(db, order_id, actor)
     _check_sale(order)

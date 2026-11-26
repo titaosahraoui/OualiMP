@@ -131,7 +131,7 @@ function OverrideModal({ order, onClose }: { order: Order; onClose: () => void }
           </Group>
           <Group justify="space-between">
             <Text size="sm">{t("orders.balanceAfter")}</Text>
-            <Text size="sm" fw={600} c={p.covered ? undefined : "red"}>
+            <Text size="sm" fw={600} c={p.balance_after.startsWith("-") ? "red" : undefined}>
               {formatDzd(p.balance_after)}
             </Text>
           </Group>
