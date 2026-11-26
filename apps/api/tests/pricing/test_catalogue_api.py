@@ -64,13 +64,5 @@ def test_admixture_create_audited(admin_client, agent_client, db):
 
 
 def test_ceiling_refuses_ambiguous_amount(admin_client):
-    r = admin_client.put(
-        "/api/admin/role-ceilings/commercial_agent",
-        json={"credit_limit_max": "150.000", "discount_max_pct": "5.00"},
-    )
+    r = admin_client.put("/api/admin/role-ceilings/commercial_agent", json={"discount_max_pct": "5.001"})
     assert (r.status_code, r.json()) == (422, {"detail": "invalid_request"})
-    r = admin_client.put(
-        "/api/admin/role-ceilings/commercial_agent",
-        json={"credit_limit_max": "150.00", "discount_max_pct": "5.001"},
-    )
-    assert r.status_code == 422

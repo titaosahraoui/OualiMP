@@ -61,6 +61,8 @@ class Deposit(UUIDPk, Base):
 class OrderPaymentMethod(StrEnum):
     CASH = "cash"
     CHEQUE = "cheque"
+    INTERNAL = "internal"  # Internal Orders only: amount 0, no Customer, no ledger entry
+    ACCOUNT_DEBIT = "account_debit"  # from the available balance; posts no ledger entry
 
 
 class OrderPayment(UUIDPk, Base):
@@ -70,7 +72,12 @@ class OrderPayment(UUIDPk, Base):
 
     __tablename__ = "order_payment"
     __table_args__ = (
-        CheckConstraint("amount > 0", name="order_payment_amount_positive"),
+        CheckConstraint("amount > 0 or (method = 'internal' and amount = 0)", name="order_payment_amount_positive"),
+        CheckConstraint(
+            "(method = 'internal' and customer_id is null and internal_recipient is not null)"
+            " or (method <> 'internal' and customer_id is not null and internal_recipient is null)",
+            name="order_payment_internal_no_customer",
+        ),
         Index("ix_order_payment_order", "order_id", "increase_id"),
         Index("ix_order_payment_cashier_at", "cashier_id", "at"),
     )
@@ -79,7 +86,8 @@ class OrderPayment(UUIDPk, Base):
     order_id: Mapped[uuid.UUID]
     increase_id: Mapped[uuid.UUID | None]
     order_number: Mapped[str] = mapped_column(String(32))
-    customer_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("customer.id"))
+    customer_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("customer.id"))
+    internal_recipient: Mapped[str | None] = mapped_column(String(120))  # snapshot, Internal payments only
     method: Mapped[OrderPaymentMethod] = mapped_column(
         Enum(OrderPaymentMethod, name="order_payment_method", values_callable=lambda e: [m.value for m in e])
     )
@@ -96,7 +104,12 @@ class OrderPayment(UUIDPk, Base):
     cancelled_by: Mapped[uuid.UUID | None]
     cancel_reason: Mapped[str | None] = mapped_column(String(500))
 
-    customer: Mapped[Customer] = relationship(lazy="joined")
+    customer: Mapped[Customer | None] = relationship(lazy="joined")
+
+    @property
+    def payer_name(self) -> str:
+        """The Customer, or the Internal Order's recipient."""
+        return self.customer.display_name if self.customer is not None else self.internal_recipient or ""
 
 
 class CashClosing(UUIDPk, Base):
@@ -116,8 +129,8 @@ class CashClosing(UUIDPk, Base):
 
 
 class Override(UUIDPk, Base):
-    """A Manager's (or Admin's) one-off approval letting one Order's Payment Confirmation exceed the
-    Customer's Credit Limit. The next confirmation of that Order consumes it (`used_at`), needed or not.
+    """An Admin's one-off approval letting one Order be confirmed with an unpaid remainder (at most
+    `remainder`), which becomes Debt. The next confirmation of that Order consumes it (`used_at`).
 
     No foreign key to `concrete_order`: cashdesk never reads concrete's tables; the id comes from concrete's
     pending charge (`current_charge`)."""
@@ -134,6 +147,64 @@ class Override(UUIDPk, Base):
     approved_by_name: Mapped[str] = mapped_column(String(120))
     reason: Mapped[str] = mapped_column(String(500))
     balance_at_grant: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    # What is left to pay that it covers; None on Overrides granted before Override requests existed.
+    remainder: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     debt_after: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+
+
+class OverrideRequestStatus(StrEnum):
+    PENDING = "pending"
+    APPROVED = "approved"
+    REFUSED = "refused"
+    VOIDED = "voided"  # the Order was confirmed, cancelled or closed before an Admin decided
+
+
+class OverrideRequest(UUIDPk, Base):
+    """A Cashier's request for an Override covering what is left to pay on one Order's current charge
+    (the Order itself or its pending increase), decided by an Admin in the À valider inbox.
+    No foreign key to concrete's tables (see Override)."""
+
+    __tablename__ = "override_request"
+    __table_args__ = (
+        CheckConstraint("remainder > 0", name="override_request_remainder_positive"),
+        Index(
+            "override_request_order_pending_key",
+            "order_id",
+            unique=True,
+            postgresql_where=text("status = 'pending'"),
+        ),
+    )
+
+    order_id: Mapped[uuid.UUID]
+    increase_id: Mapped[uuid.UUID | None]
+    order_number: Mapped[str] = mapped_column(String(32))
+    customer_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("customer.id"))
+    # Snapshots at request time: what was payable, already paid, and left to pay.
+    charge_ttc: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    paid: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    remainder: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    status: Mapped[OverrideRequestStatus] = mapped_column(
+        Enum(OverrideRequestStatus, name="override_request_status", values_callable=lambda e: [m.value for m in e])
+    )
+    requested_by: Mapped[uuid.UUID]
+    requested_by_name: Mapped[str] = mapped_column(String(120))
+    requested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    decided_by: Mapped[uuid.UUID | None]
+    decided_by_name: Mapped[str | None] = mapped_column(String(120))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    decision_reason: Mapped[str | None] = mapped_column(String(500))
+    override_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("override.id"))
+
+    customer: Mapped[Customer] = relationship(lazy="joined")
+
+    def decide(
+        self, status: OverrideRequestStatus, *, by: uuid.UUID, by_name: str, at: datetime, reason: str | None = None
+    ) -> None:
+        """Close the request (approved, refused or voided), recording who and when."""
+        self.status = status
+        self.decided_by = by
+        self.decided_by_name = by_name
+        self.decided_at = at
+        self.decision_reason = reason

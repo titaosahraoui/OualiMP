@@ -26,14 +26,14 @@ from oualimp.modules.dashboard.schemas import (
     DashboardOut,
     DayRow,
     MethodRow,
-    OverLimitRow,
+    DebtRow,
     OverrideRow,
     PlantRow,
 )
 from oualimp.modules.dashboard.queries import ZERO, period_bounds, sql_algiers_day, sum_or_zero
 from oualimp.modules.identity import Plant
 
-OVER_LIMIT_MAX = 20
+DEBTS_MAX = 20
 OVERRIDES_MAX = 50
 
 
@@ -158,7 +158,7 @@ def dashboard_for(db: Session, start: date, end: date) -> DashboardOut:
         for m in DepositMethod
     ]
 
-    total_debt, customers_in_debt, over_limit, over_limit_count = _debt(db)
+    total_debt, customers_in_debt, largest_debts = _debt(db)
 
     closings = [
         ClosingRow(day=c.day, cashier_name=c.cashier_name, difference=c.difference)
@@ -202,8 +202,7 @@ def dashboard_for(db: Session, start: date, end: date) -> DashboardOut:
         plants=plants,
         total_debt=total_debt,
         customers_in_debt=customers_in_debt,
-        over_limit=over_limit,
-        over_limit_count=over_limit_count,
+        largest_debts=largest_debts,
         awaiting_payment=db.scalar(
             select(func.count(Order.id)).where(
                 Order.kind == OrderKind.SALE, Order.status == OrderStatus.AWAITING_PAYMENT
@@ -221,7 +220,7 @@ def dashboard_for(db: Session, start: date, end: date) -> DashboardOut:
     )
 
 
-def _debt(db: Session) -> tuple[Decimal, int, list[OverLimitRow], int]:
+def _debt(db: Session) -> tuple[Decimal, int, list[DebtRow]]:
     """Debt as of now: −balance of every Customer whose balance is negative."""
     balances = (
         select(AccountEntry.customer_id.label("customer_id"), func.sum(AccountEntry.amount).label("balance"))
@@ -230,21 +229,12 @@ def _debt(db: Session) -> tuple[Decimal, int, list[OverLimitRow], int]:
     )
     in_debt = balances.c.balance < 0
     total, count = db.execute(select(-sum_or_zero(balances.c.balance), func.count()).where(in_debt)).one()
-    over_limit = (in_debt, -balances.c.balance > Customer.credit_limit)
-    over_count = db.scalar(
-        select(func.count())
-        .select_from(Customer)
-        .join(balances, balances.c.customer_id == Customer.id)
-        .where(*over_limit)
-    )
     rows = db.execute(
-        select(Customer.id, _customer_name(), -balances.c.balance, Customer.credit_limit)
+        select(Customer.id, _customer_name(), -balances.c.balance)
         .join(balances, balances.c.customer_id == Customer.id)
-        .where(*over_limit)
+        .where(in_debt)
         .order_by(balances.c.balance.asc(), Customer.id)
-        .limit(OVER_LIMIT_MAX)
+        .limit(DEBTS_MAX)
     ).all()
-    over = [
-        OverLimitRow(customer_id=cid, name=name or "", debt=debt, credit_limit=limit) for cid, name, debt, limit in rows
-    ]
-    return total or ZERO, count, over, over_count
+    debts = [DebtRow(customer_id=cid, name=name or "", debt=debt) for cid, name, debt in rows]
+    return total or ZERO, count, debts

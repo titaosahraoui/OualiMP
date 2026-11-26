@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from oualimp.clock import algiers_day, now_utc
 from oualimp.modules import cashdesk, gate
 from oualimp.modules.accounts import EntryKind, post_entry
-from oualimp.modules.cashdesk import DepositMethod
+from oualimp.modules.cashdesk import DepositMethod, OrderPaymentMethod
 from oualimp.modules.concrete import OrderKind, create_withdrawal
 from oualimp.modules.concrete import adjustments as concrete_adjustments
 from oualimp.modules.concrete import changes as concrete_changes
@@ -28,7 +28,6 @@ from oualimp.modules.customers import (
     CustomerKind,
     CustomerPatch,
     create_customer,
-    set_credit_limit,
     update_customer,
 )
 from oualimp.modules.fleet import Ownership, Vehicle, VehicleKind
@@ -78,15 +77,10 @@ def _bootstrap_admin(db: Session) -> CurrentUser:
     return actor_of(user)
 
 
-def _raise_ceiling(db: Session, role: Role, credit: str, discount: str, admin: CurrentUser) -> None:
-    """Give a role room to grant Credit Limits and discounts; never lowers what an Admin already set."""
+def _raise_ceiling(db: Session, role: Role, discount: str, admin: CurrentUser) -> None:
+    """Give a role room to grant discounts; never lowers what an Admin already set."""
     c = get_role_ceiling(db, role)
-    update_ceiling(
-        db, role,
-        credit_limit_max=max(c.credit_limit_max or D(0), D(credit)),
-        discount_max_pct=max(c.discount_max_pct or D(0), D(discount)),
-        actor=admin,
-    )
+    update_ceiling(db, role, discount_max_pct=max(c.discount_max_pct or D(0), D(discount)), actor=admin)
 
 
 def _product(db: Session, code: str, name: str, admin: CurrentUser) -> Product:
@@ -113,8 +107,8 @@ def seed(db: Session) -> list[str]:
     update_plant(db, old.id, name=None, active=False, actor=admin)  # a deactivated Plant
     r.add("Plants: BLD, ORN, TLM (inactive)")
 
-    _raise_ceiling(db, Role.COMMERCIAL_AGENT, "300000", "5", admin)
-    _raise_ceiling(db, Role.MANAGER, "2000000", "15", admin)
+    _raise_ceiling(db, Role.COMMERCIAL_AGENT, "5", admin)
+    _raise_ceiling(db, Role.MANAGER, "15", admin)
 
     def staff(username: str, full_name: str, role: Role, plants: list[Plant]) -> CurrentUser:
         u = create_user(db, username=username, full_name=full_name, password=PASSWORD, role=role,
@@ -193,22 +187,19 @@ def seed(db: Session) -> list[str]:
     fleet.update_driver(db, gone.id, DriverPatch(active=False), admin)
     r.add("Fleet: 2 Lessors, 7 Mixer Trucks (1 out of service, 1 inactive), 2 Pumps, 5 Drivers (1 inactive)")
 
-    # --- Customers, Credit Limits, Opening Balances --------------------------------------------
-    def customer(data: CustomerIn, limit: str):
-        c = create_customer(db, data, agent_bld)
-        if D(limit):
-            set_credit_limit(db, c.id, D(limit), manager if D(limit) > 300000 else agent_bld)
-        return c
+    # --- Customers, Opening Balances ----------------------------------------------------------
+    def customer(data: CustomerIn):
+        return create_customer(db, data, agent_bld)
 
     cosider = customer(CustomerIn(kind=CustomerKind.BUSINESS, company_name="SARL Cosider Travaux",
-                                  phone="021456789", nif="000916001234567", rc="16/00-0123456B09"), "1500000")
+                                  phone="021456789", nif="000916001234567", rc="16/00-0123456B09"))
     batimetal = customer(CustomerIn(kind=CustomerKind.BUSINESS, company_name="EURL Batimetal",
-                                    phone="0550443322", nif="000931009876543", rc="31/00-0654321B12"), "800000")
+                                    phone="0550443322", nif="000931009876543", rc="31/00-0654321B12"))
     promo = customer(CustomerIn(kind=CustomerKind.BUSINESS, company_name="Promotion Immobilière El Feth",
-                                phone="0661223344", nif="000909005551234"), "200000")
-    ahmed = customer(CustomerIn(kind=CustomerKind.INDIVIDUAL, name="Ahmed Bouchareb", phone="0555667788"), "0")
-    fatima = customer(CustomerIn(kind=CustomerKind.INDIVIDUAL, name="Fatima Zerrouki", phone="0771122334"), "50000")
-    sleeping = customer(CustomerIn(kind=CustomerKind.INDIVIDUAL, name="Client Inactif", phone="0555000111"), "0")
+                                phone="0661223344", nif="000909005551234"))
+    ahmed = customer(CustomerIn(kind=CustomerKind.INDIVIDUAL, name="Ahmed Bouchareb", phone="0555667788"))
+    fatima = customer(CustomerIn(kind=CustomerKind.INDIVIDUAL, name="Fatima Zerrouki", phone="0771122334"))
+    sleeping = customer(CustomerIn(kind=CustomerKind.INDIVIDUAL, name="Client Inactif", phone="0555000111"))
     update_customer(db, sleeping.id, CustomerPatch(active=False), manager)
     # Opening Balances carried over from the old system: one debt, one credit.
     post_entry(db, customer_id=batimetal.id, kind=EntryKind.OPENING_BALANCE, amount=D("-120000.00"),
@@ -249,7 +240,9 @@ def seed(db: Session) -> list[str]:
         ), by)
 
     def confirm(o):
-        cashdesk.confirm_payment(db, o.id, cashier)
+        """Paid in full in cash at the desk: the payment confirms the Order (ADR 0004)."""
+        cashdesk.record_order_payment(db, order_id=o.id, method=OrderPaymentMethod.CASH, amount=o.total_ttc,
+                                      reference=None, bank=None, actor=cashier)
         return o
 
     def load(o, qty, truck=None, drv=None, by=agent_bld, truck_text=None, driver_text=None):
@@ -317,16 +310,24 @@ def seed(db: Session) -> list[str]:
     exit_gate(load(o8, "4", truck_text="05512-114-09", driver_text="Neveu de Mme Zerrouki"))
     r.add(f"{o8.number}: collected Withdrawal, completed")
 
-    # 9. Override: an individual with no Credit Limit, approved by the Manager, then confirmed.
+    # 9. Override: partly paid, the Cashier asks, the Admin approves, the rest becomes Debt.
     o9 = order(agent_bld, bld, "3", cust=ahmed, product="B20", km=10, dest="Extension maison, Soumaa")
-    cashdesk.grant_override(db, o9.id, reason="Client fidèle, paiement promis sous 48h", actor=manager)
-    confirm(o9)
-    r.add(f"{o9.number}: confirmed with a Manager Override (customer in Debt)")
+    cashdesk.record_order_payment(db, order_id=o9.id, method=OrderPaymentMethod.CASH, amount=D("10000.00"),
+                                  reference=None, bank=None, actor=cashier)
+    req9 = cashdesk.request_override(db, o9.id, actor=cashier)
+    cashdesk.approve_request(db, req9.id, reason="Client fidèle, paiement promis sous 48h", actor=admin)
+    cashdesk.confirm_payment(db, o9.id, cashier)
+    r.add(f"{o9.number}: confirmed with an Admin Override (customer in Debt)")
 
-    # 10. Override granted, Order still awaiting confirmation.
+    # 10. Override granted directly by the Admin, Order still awaiting payment.
     o10 = order(agent_bld, bld, "8", cust=ahmed, product="B25", dest="Garage, Soumaa")
-    cashdesk.grant_override(db, o10.id, reason="Accord exceptionnel du directeur", actor=manager)
-    r.add(f"{o10.number}: awaiting confirmation, unused Override")
+    cashdesk.grant_override(db, o10.id, reason="Accord exceptionnel du directeur", actor=admin)
+    r.add(f"{o10.number}: awaiting payment, unused Override")
+
+    # 10b. An Override request waiting in the Admin's À valider inbox.
+    o10b = order(agent_bld, bld, "5", cust=fatima, product="B25", dest="Dalle, Ouled Yaich")
+    cashdesk.request_override(db, o10b.id, actor=cashier)
+    r.add(f"{o10b.number}: awaiting payment, Override request pending (À valider)")
 
     # 11. Oran: confirmed Order with a Paper Delivery Note (system outage) and a normal load.
     o11 = confirm(order(agent_orn, orn, "18", cust=batimetal, product="B30", km=30, dest="Port d'Oran, quai 4"))
@@ -342,16 +343,19 @@ def seed(db: Session) -> list[str]:
                 dest="Barrage, Mascara")
     r.add(f"{o12.number}: Oran, awaiting confirmation, 10% Manager discount")
 
-    # 13. Internal Order approved by the Manager, delivered, then an approved increase.
+    # 13. Internal Order confirmed at the cash desk with the Internal method, delivered, then an approved increase.
     o13 = order(agent_bld, bld, "10", internal="Sarl Ouali — dépôt central", product="B15", dest="Dépôt central")
-    concrete_orders.approve_internal(db, o13.id, manager)
+    cashdesk.record_order_payment(
+        db, order_id=o13.id, method=OrderPaymentMethod.INTERNAL, amount=D("0"), reference=None, bank=None,
+        actor=cashier,
+    )
     exit_gate(load(o13, "8", truck1, drv1))
     inc13 = concrete_changes.request_increase(db, o13.id, quantity_m3=D("2"), actor=agent_bld)
     concrete_changes.approve_increase(db, inc13.id, manager)
-    r.add(f"{o13.number}: internal, approved, 8 m3 exited, +2 m3 approved")
+    r.add(f"{o13.number}: internal, confirmed at the cash desk, 8 m3 exited, +2 m3 approved")
 
-    # 14. Internal Order awaiting the Manager's approval.
+    # 14. Internal Order waiting in the cash desk queue.
     o14 = order(agent_orn, orn, "5", internal="Sarl Ouali — atelier Oran", product="B20", dest="Atelier")
-    r.add(f"{o14.number}: internal, awaiting approval")
+    r.add(f"{o14.number}: internal, awaiting the cash desk")
 
     return r.lines

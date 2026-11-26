@@ -3,16 +3,8 @@
     "schemas": {
       "AccountOut": {
         "properties": {
-          "available_credit": {
-            "title": "Available Credit",
-            "type": "string"
-          },
           "balance": {
             "title": "Balance",
-            "type": "string"
-          },
-          "credit_limit": {
-            "title": "Credit Limit",
             "type": "string"
           },
           "customer_id": {
@@ -47,8 +39,6 @@
           "customer_id",
           "balance",
           "debt",
-          "credit_limit",
-          "available_credit",
           "entries",
           "next_before"
         ],
@@ -638,8 +628,15 @@
       "ConfirmationOut": {
         "properties": {
           "balance_after": {
-            "title": "Balance After",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Balance After"
           },
           "number": {
             "title": "Number",
@@ -671,28 +668,6 @@
           "override_used"
         ],
         "title": "ConfirmationOut",
-        "type": "object"
-      },
-      "CreditLimitIn": {
-        "properties": {
-          "credit_limit": {
-            "anyOf": [
-              {
-                "maximum": 999999999999.99,
-                "minimum": 0.0,
-                "type": "number"
-              },
-              {
-                "type": "string"
-              }
-            ],
-            "title": "Credit Limit"
-          }
-        },
-        "required": [
-          "credit_limit"
-        ],
-        "title": "CreditLimitIn",
         "type": "object"
       },
       "CustomerIn": {
@@ -797,10 +772,6 @@
             "title": "Created At",
             "type": "string"
           },
-          "credit_limit": {
-            "title": "Credit Limit",
-            "type": "string"
-          },
           "display_name": {
             "title": "Display Name",
             "type": "string"
@@ -883,7 +854,6 @@
           "nif",
           "rc",
           "legacy_number",
-          "credit_limit",
           "active",
           "occasional",
           "created_at"
@@ -1013,7 +983,7 @@
         "type": "object"
       },
       "DashboardOut": {
-        "description": "Admin dashboard. Period figures cover Algiers days from_day..to_day (inclusive);\ndebt, over_limit and the three pending counts are as of now.",
+        "description": "Admin dashboard. Period figures cover Algiers days from_day..to_day (inclusive);\ndebt, largest_debts and the three pending counts are as of now.",
         "properties": {
           "awaiting_payment": {
             "title": "Awaiting Payment",
@@ -1065,19 +1035,15 @@
             "title": "From Day",
             "type": "string"
           },
-          "loads": {
-            "title": "Loads",
-            "type": "integer"
-          },
-          "over_limit": {
+          "largest_debts": {
             "items": {
-              "$ref": "#/components/schemas/OverLimitRow"
+              "$ref": "#/components/schemas/DebtRow"
             },
-            "title": "Over Limit",
+            "title": "Largest Debts",
             "type": "array"
           },
-          "over_limit_count": {
-            "title": "Over Limit Count",
+          "loads": {
+            "title": "Loads",
             "type": "integer"
           },
           "overrides": {
@@ -1129,8 +1095,7 @@
           "plants",
           "total_debt",
           "customers_in_debt",
-          "over_limit",
-          "over_limit_count",
+          "largest_debts",
           "awaiting_payment",
           "pending_increases",
           "unexited_withdrawals",
@@ -1178,6 +1143,30 @@
           "cash_collected"
         ],
         "title": "DayRow",
+        "type": "object"
+      },
+      "DebtRow": {
+        "properties": {
+          "customer_id": {
+            "format": "uuid",
+            "title": "Customer Id",
+            "type": "string"
+          },
+          "debt": {
+            "title": "Debt",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "customer_id",
+          "name",
+          "debt"
+        ],
+        "title": "DebtRow",
         "type": "object"
       },
       "DeliveryNoteAdmixtureOut": {
@@ -1486,7 +1475,7 @@
             "type": "string"
           },
           "method": {
-            "$ref": "#/components/schemas/DepositMethod"
+            "$ref": "#/components/schemas/TopUpMethod"
           },
           "note": {
             "anyOf": [
@@ -2195,6 +2184,132 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "InboxItemOut": {
+        "properties": {
+          "balance": {
+            "title": "Balance",
+            "type": "string"
+          },
+          "customer_id": {
+            "format": "uuid",
+            "title": "Customer Id",
+            "type": "string"
+          },
+          "customer_name": {
+            "title": "Customer Name",
+            "type": "string"
+          },
+          "debt": {
+            "title": "Debt",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decided_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By Name"
+          },
+          "decision_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Reason"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "increase_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Increase Id"
+          },
+          "order_id": {
+            "format": "uuid",
+            "title": "Order Id",
+            "type": "string"
+          },
+          "order_number": {
+            "title": "Order Number",
+            "type": "string"
+          },
+          "paid": {
+            "title": "Paid",
+            "type": "string"
+          },
+          "remainder": {
+            "title": "Remainder",
+            "type": "string"
+          },
+          "requested_at": {
+            "format": "date-time",
+            "title": "Requested At",
+            "type": "string"
+          },
+          "requested_by_name": {
+            "title": "Requested By Name",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/OverrideRequestStatus"
+          },
+          "total_ttc": {
+            "title": "Total Ttc",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "order_id",
+          "increase_id",
+          "order_number",
+          "customer_id",
+          "customer_name",
+          "total_ttc",
+          "paid",
+          "remainder",
+          "status",
+          "requested_by_name",
+          "requested_at",
+          "decided_by_name",
+          "decided_at",
+          "decision_reason",
+          "balance",
+          "debt"
+        ],
+        "title": "InboxItemOut",
+        "type": "object"
+      },
       "IncreaseIn": {
         "properties": {
           "quantity_m3": {
@@ -2459,17 +2574,6 @@
       },
       "MyCeilingOut": {
         "properties": {
-          "credit_limit_max": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Credit Limit Max"
-          },
           "discount_max_pct": {
             "anyOf": [
               {
@@ -3084,8 +3188,8 @@
           "amount": {
             "anyOf": [
               {
-                "exclusiveMinimum": 0.0,
                 "maximum": 999999999999.99,
+                "minimum": 0.0,
                 "type": "number"
               },
               {
@@ -3132,7 +3236,9 @@
       "OrderPaymentMethod": {
         "enum": [
           "cash",
-          "cheque"
+          "cheque",
+          "internal",
+          "account_debit"
         ],
         "title": "OrderPaymentMethod",
         "type": "string"
@@ -3180,9 +3286,16 @@
             "type": "string"
           },
           "customer_id": {
-            "format": "uuid",
-            "title": "Customer Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Id"
           },
           "customer_name": {
             "title": "Customer Name",
@@ -3516,35 +3629,6 @@
         "title": "OutOfServiceIn",
         "type": "object"
       },
-      "OverLimitRow": {
-        "properties": {
-          "credit_limit": {
-            "title": "Credit Limit",
-            "type": "string"
-          },
-          "customer_id": {
-            "format": "uuid",
-            "title": "Customer Id",
-            "type": "string"
-          },
-          "debt": {
-            "title": "Debt",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "customer_id",
-          "name",
-          "debt",
-          "credit_limit"
-        ],
-        "title": "OverLimitRow",
-        "type": "object"
-      },
       "OverrideIn": {
         "properties": {
           "reason": {
@@ -3596,6 +3680,17 @@
             "title": "Reason",
             "type": "string"
           },
+          "remainder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remainder"
+          },
           "used_at": {
             "anyOf": [
               {
@@ -3614,12 +3709,139 @@
           "order_id",
           "approved_by_name",
           "reason",
+          "remainder",
           "created_at",
           "used_at",
           "debt_after"
         ],
         "title": "OverrideOut",
         "type": "object"
+      },
+      "OverrideRequestOut": {
+        "properties": {
+          "customer_id": {
+            "format": "uuid",
+            "title": "Customer Id",
+            "type": "string"
+          },
+          "customer_name": {
+            "title": "Customer Name",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decided_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By Name"
+          },
+          "decision_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Reason"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "increase_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Increase Id"
+          },
+          "order_id": {
+            "format": "uuid",
+            "title": "Order Id",
+            "type": "string"
+          },
+          "order_number": {
+            "title": "Order Number",
+            "type": "string"
+          },
+          "paid": {
+            "title": "Paid",
+            "type": "string"
+          },
+          "remainder": {
+            "title": "Remainder",
+            "type": "string"
+          },
+          "requested_at": {
+            "format": "date-time",
+            "title": "Requested At",
+            "type": "string"
+          },
+          "requested_by_name": {
+            "title": "Requested By Name",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/OverrideRequestStatus"
+          },
+          "total_ttc": {
+            "title": "Total Ttc",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "order_id",
+          "increase_id",
+          "order_number",
+          "customer_id",
+          "customer_name",
+          "total_ttc",
+          "paid",
+          "remainder",
+          "status",
+          "requested_by_name",
+          "requested_at",
+          "decided_by_name",
+          "decided_at",
+          "decision_reason"
+        ],
+        "title": "OverrideRequestOut",
+        "type": "object"
+      },
+      "OverrideRequestStatus": {
+        "enum": [
+          "pending",
+          "approved",
+          "refused",
+          "voided"
+        ],
+        "title": "OverrideRequestStatus",
+        "type": "string"
       },
       "OverrideRow": {
         "properties": {
@@ -3774,6 +3996,10 @@
       },
       "PaymentPreviewOut": {
         "properties": {
+          "available_balance": {
+            "title": "Available Balance",
+            "type": "string"
+          },
           "balance": {
             "title": "Balance",
             "type": "string"
@@ -3782,9 +4008,9 @@
             "title": "Balance After",
             "type": "string"
           },
-          "credit_limit": {
-            "title": "Credit Limit",
-            "type": "string"
+          "covered": {
+            "title": "Covered",
+            "type": "boolean"
           },
           "customer_id": {
             "format": "uuid",
@@ -3818,6 +4044,16 @@
               }
             ]
           },
+          "override_request": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OverrideRequestOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "paid": {
             "title": "Paid",
             "type": "string"
@@ -3825,10 +4061,6 @@
           "total_ttc": {
             "title": "Total Ttc",
             "type": "string"
-          },
-          "within_limit": {
-            "title": "Within Limit",
-            "type": "boolean"
           }
         },
         "required": [
@@ -3840,10 +4072,11 @@
           "paid",
           "left_to_pay",
           "balance",
-          "credit_limit",
+          "available_balance",
           "balance_after",
-          "within_limit",
-          "override"
+          "covered",
+          "override",
+          "override_request"
         ],
         "title": "PaymentPreviewOut",
         "type": "object"
@@ -4392,9 +4625,16 @@
       "QueueItemOut": {
         "properties": {
           "customer_id": {
-            "format": "uuid",
-            "title": "Customer Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Id"
           },
           "customer_name": {
             "title": "Customer Name",
@@ -4411,6 +4651,9 @@
               }
             ],
             "title": "Increase Id"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/OrderKind"
           },
           "left_to_pay": {
             "title": "Left To Pay",
@@ -4447,6 +4690,7 @@
           "order_id",
           "increase_id",
           "number",
+          "kind",
           "plant_name",
           "customer_id",
           "customer_name",
@@ -4697,19 +4941,6 @@
       },
       "RoleCeilingIn": {
         "properties": {
-          "credit_limit_max": {
-            "anyOf": [
-              {
-                "maximum": 999999999999.99,
-                "minimum": 0.0,
-                "type": "number"
-              },
-              {
-                "type": "string"
-              }
-            ],
-            "title": "Credit Limit Max"
-          },
           "discount_max_pct": {
             "anyOf": [
               {
@@ -4725,7 +4956,6 @@
           }
         },
         "required": [
-          "credit_limit_max",
           "discount_max_pct"
         ],
         "title": "RoleCeilingIn",
@@ -4733,17 +4963,6 @@
       },
       "RoleCeilingOut": {
         "properties": {
-          "credit_limit_max": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Credit Limit Max"
-          },
           "discount_max_pct": {
             "anyOf": [
               {
@@ -4761,7 +4980,6 @@
         },
         "required": [
           "role",
-          "credit_limit_max",
           "discount_max_pct"
         ],
         "title": "RoleCeilingOut",
@@ -4851,6 +5069,15 @@
         ],
         "title": "SuggestedTruckOut",
         "type": "object"
+      },
+      "TopUpMethod": {
+        "description": "What a new Account Top-up accepts (ADR 0004). Past Deposits keep their method (`DepositMethod`).",
+        "enum": [
+          "cash",
+          "cheque"
+        ],
+        "title": "TopUpMethod",
+        "type": "string"
       },
       "UserCreateIn": {
         "properties": {
@@ -6863,58 +7090,6 @@
         ]
       }
     },
-    "/api/customers/{customer_id}/credit-limit": {
-      "put": {
-        "operationId": "set_credit_limit_api_customers__customer_id__credit_limit_put",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "customer_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Customer Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreditLimitIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CustomerOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "403": {
-            "description": "Forbidden"
-          },
-          "404": {
-            "description": "Not Found"
-          },
-          "422": {
-            "description": "Unprocessable Content"
-          }
-        },
-        "summary": "Set Credit Limit",
-        "tags": [
-          "customers"
-        ]
-      }
-    },
     "/api/dashboard": {
       "get": {
         "operationId": "get_dashboard_api_dashboard_get",
@@ -8922,52 +9097,6 @@
         ]
       }
     },
-    "/api/orders/{order_id}/approve": {
-      "post": {
-        "operationId": "approve_internal_api_orders__order_id__approve_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "order_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Order Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OrderOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "403": {
-            "description": "Forbidden"
-          },
-          "404": {
-            "description": "Not Found"
-          },
-          "409": {
-            "description": "Conflict"
-          },
-          "422": {
-            "description": "Unprocessable Content"
-          }
-        },
-        "summary": "Approve Internal",
-        "tags": [
-          "concrete",
-          "concrete"
-        ]
-      }
-    },
     "/api/orders/{order_id}/cancel": {
       "post": {
         "operationId": "cancel_order_api_orders__order_id__cancel_post",
@@ -9287,6 +9416,51 @@
           }
         },
         "summary": "Grant Override",
+        "tags": [
+          "cashdesk"
+        ]
+      }
+    },
+    "/api/orders/{order_id}/override-requests": {
+      "post": {
+        "operationId": "request_override_api_orders__order_id__override_requests_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OverrideRequestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Request Override",
         "tags": [
           "cashdesk"
         ]
@@ -9713,6 +9887,145 @@
         "tags": [
           "concrete",
           "concrete"
+        ]
+      }
+    },
+    "/api/override-requests": {
+      "get": {
+        "description": "The \u00c0 valider inbox: pending Override requests, oldest first.",
+        "operationId": "override_inbox_api_override_requests_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/InboxItemOut"
+                  },
+                  "title": "Response Override Inbox Api Override Requests Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "summary": "Override Inbox",
+        "tags": [
+          "cashdesk"
+        ]
+      }
+    },
+    "/api/override-requests/{request_id}/approve": {
+      "post": {
+        "operationId": "approve_override_request_api_override_requests__request_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OverrideIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OverrideOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Approve Override Request",
+        "tags": [
+          "cashdesk"
+        ]
+      }
+    },
+    "/api/override-requests/{request_id}/refuse": {
+      "post": {
+        "operationId": "refuse_override_request_api_override_requests__request_id__refuse_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OverrideIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OverrideRequestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Refuse Override Request",
+        "tags": [
+          "cashdesk"
         ]
       }
     },

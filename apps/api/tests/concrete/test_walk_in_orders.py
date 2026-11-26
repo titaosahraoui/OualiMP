@@ -59,12 +59,12 @@ def test_walk_in_phone_of_regular_customer_returns_409(agent_client, db):
     assert (r.status_code, r.json()) == (409, {"detail": "walk_in_phone_is_customer"})
 
 
-def test_walk_in_order_needs_full_payment(agent_client, cashier_client, manager_client, db):
+def test_walk_in_order_needs_full_payment(agent_client, cashier_client, admin_client, db):
     o = make_order(agent_client, db, None, walk_in=KARIM)
     # Nothing paid: the cash desk refuses, and no Override can let a Walk-in leave owing money.
     r = cashier_client.post(f"/api/orders/{o['id']}/confirm-payment")
-    assert (r.status_code, r.json()) == (409, {"detail": "credit_limit_exceeded"})
-    r = manager_client.post(f"/api/orders/{o['id']}/override", json={"reason": "Client pressé"})
+    assert (r.status_code, r.json()) == (409, {"detail": "override_required"})
+    r = admin_client.post(f"/api/orders/{o['id']}/override", json={"reason": "Client pressé"})
     assert (r.status_code, r.json()) == (409, {"detail": "occasional_override_forbidden"})
     dep = {"customer_id": o["customer_id"], "method": "cash", "amount": o["total_ttc"]}
     assert cashier_client.post("/api/deposits", json=dep).status_code == 201

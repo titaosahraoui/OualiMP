@@ -1,4 +1,3 @@
-from decimal import Decimal
 
 from concrete.helpers import confirmed_order, fleet_pair, make_order, priced_plant
 from sqlalchemy import select
@@ -8,13 +7,11 @@ from oualimp.modules.identity import Plant
 
 def test_increase_charges_the_quote_difference(agent_client, cashier_client, db, customer, freezer):
     freezer.move_to("2026-11-18T10:00:00Z")
-    customer.credit_limit = Decimal("50000.00")
-    db.flush()
     o = confirmed_order(agent_client, cashier_client, db, customer)  # 2.00 m³, total 23324.00
     inc = agent_client.post(f"/api/orders/{o['id']}/increases", json={"quantity_m3": "1.00"}).json()
     assert (inc["new_quantity_m3"], inc["amount_ttc"]) == ("3.00", "11662.00")
-    r = cashier_client.post(f"/api/order-increases/{inc['id']}/confirm-payment")
-    assert r.status_code == 200
+    r = cashier_client.post(f"/api/order-increases/{inc['id']}/payments", json={"method": "cash", "amount": "11662.00"})
+    assert r.status_code == 201
     o2 = agent_client.get(f"/api/orders/{o['id']}").json()
     assert (o2["quantity_m3"], o2["total_ttc"], o2["pending_increase"]) == ("3.00", "34986.00", None)
     charges = [
@@ -25,20 +22,17 @@ def test_increase_charges_the_quote_difference(agent_client, cashier_client, db,
     assert sorted(charges) == ["-11662.00", "-23324.00"]
 
 
-def test_increase_respects_credit_limit_and_override(agent_client, cashier_client, manager_client, db, customer, freezer):
+def test_increase_needs_an_override_for_its_remainder(agent_client, cashier_client, admin_client, db, customer, freezer):
     freezer.move_to("2026-11-18T10:00:00Z")
     o = confirmed_order(agent_client, cashier_client, db, customer)
     # Customer balance is 0.00 after confirmed_order (deposit was equal to order total)
-    # Give customer a credit limit of 11661.99: one cent short of 11662.00
-    customer.credit_limit = Decimal("11661.99")
-    db.flush()
 
     inc = agent_client.post(f"/api/orders/{o['id']}/increases", json={"quantity_m3": "1.00"}).json()
     r = cashier_client.post(f"/api/order-increases/{inc['id']}/confirm-payment")
-    assert (r.status_code, r.json()) == (409, {"detail": "credit_limit_exceeded"})
+    assert (r.status_code, r.json()) == (409, {"detail": "override_required"})
 
-    # Manager grants an override on the order with a pending increase
-    r_over = manager_client.post(f"/api/orders/{o['id']}/override", json={"reason": "Client fidèle"})
+    # The Admin grants an override on the order with a pending increase
+    r_over = admin_client.post(f"/api/orders/{o['id']}/override", json={"reason": "Client fidèle"})
     assert r_over.status_code == 201
 
     # Confirmation now succeeds and uses the override
@@ -107,8 +101,9 @@ def test_internal_increase_needs_manager(agent_client, cashier_client, manager_c
         "quantity_m3": "2.00",
     }
     o = agent_client.post("/api/orders", json=body).json()
-    # Manager approves it
-    manager_client.post(f"/api/orders/{o['id']}/approve")
+    # The cash desk confirms it with the Internal method
+    r = cashier_client.post(f"/api/orders/{o['id']}/payments", json={"method": "internal", "amount": "0.00"})
+    assert r.status_code == 201, r.json()
 
     # Agent requests internal increase
     inc = agent_client.post(f"/api/orders/{o['id']}/increases", json={"quantity_m3": "1.00"}).json()
@@ -208,11 +203,11 @@ def test_reduce_quantity(agent_client, cashier_client, guard_client, manager_cli
     assert credits[0]["amount"] == "11662.00"
 
 
-def test_unused_override_voided_on_cancel_and_close(agent_client, manager_client, cashier_client, guard_client, db, customer, freezer):
+def test_unused_override_voided_on_cancel_and_close(agent_client, admin_client, cashier_client, guard_client, db, customer, freezer):
     freezer.move_to("2026-11-18T10:00:00Z")
     # Case 1: Override on awaiting order, order cancelled -> override voided
     o1 = make_order(agent_client, db, customer)
-    manager_client.post(f"/api/orders/{o1['id']}/override", json={"reason": "Dépassement"})
+    admin_client.post(f"/api/orders/{o1['id']}/override", json={"reason": "Dépassement"})
     agent_client.post(f"/api/orders/{o1['id']}/cancel", json={"reason": "Annulé"})
 
     from concrete.helpers import last_event

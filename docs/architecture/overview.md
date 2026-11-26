@@ -8,7 +8,7 @@ OualiMP is the ERP of a public-works company that produces and sells constructio
 
 **MVP (in scope)**
 - Logins, roles, Plant access, role ceilings, audit log
-- Plants, Price Lists, Customers, Credit Limits
+- Plants, Price Lists, Customers
 - Orders and Internal Orders (concrete)
 - Cash desk: Deposits (5 methods), Receipts, Payment Confirmation, Cash Closing
 - Withdrawals and Delivery Notes; gate exit scan
@@ -77,9 +77,9 @@ Each module lives in `apps/api/src/oualimp/modules/<name>/`. **Rule:** a module 
 | `identity` | Users, roles, Plants, Plant access, sessions, role ceilings | all |
 | `audit` | Append-only log of sensitive actions | all |
 | `numbering` | Gapless yearly document numbers (`RC-…`, `BL-…`) | cashdesk, concrete |
-| `customers` | Customers (business / individual), Credit Limits, the CSV import of Customers + Opening Balances (`customers/importing.py`, `oualimp import-customers`) | cashdesk, concrete |
+| `customers` | Customers (business / individual), the CSV import of Customers + Opening Balances (`customers/importing.py`, `oualimp import-customers`) | cashdesk, concrete |
 | `accounts` | Customer Account ledger ([ADR 0002](../adr/0002-customer-account-ledger.md)) | cashdesk, concrete |
-| `cashdesk` | Deposits, Receipts, Payment Confirmation, Overrides, Cash Closing | — |
+| `cashdesk` | Deposits, Order Payments, Receipts, Payment Confirmation, Overrides and Override requests (À valider), Cash Closing | — |
 | `pricing` | Price Lists per Plant, Unit Price calculation, discount ceilings | concrete |
 | `concrete` | Orders, Internal Orders, Withdrawals, Delivery Notes, Adjustments | gate, cashdesk |
 | `gate` | Exit scan API; the Gate Exit transition itself (`record_gate_exit`) lives in `concrete` | — |
@@ -93,11 +93,11 @@ Roles: `commercial_agent`, `cashier`, `gate_guard`, `manager`, `admin`. One role
 ```
 plant(id, code, name, active)
 app_user(id, username, full_name, password_hash, role, active) ─< user_plant >─ plant
-role_ceiling(role, credit_limit_max, discount_max_pct)
+role_ceiling(role, discount_max_pct)
 audit_event(id, at, actor_id, action, entity_type, entity_id, data jsonb)
 doc_counter(series, plant_code, year, last_value)
 
-customer(id, kind[business|individual], name, company_name, phone, nif, rc, credit_limit, active)
+customer(id, kind[business|individual], name, company_name, phone, nif, rc, active, occasional)
 account_entry(id, seq, customer_id, at, kind, amount, label, ref_type, ref_id, actor_id, actor_name, note)
       kind ∈ opening_balance | deposit | order_charge | order_credit | adjustment | reversal
       balance(customer) = Σ amount   (deposit > 0, order_charge < 0)
@@ -133,8 +133,11 @@ vehicle(id, kind[mixer_truck|pump], ownership[owned|rented], lessor_id?, plate, 
       rented ⇔ lessor_id set; mixer_truck ⇔ capacity_m3 set; plate_key = plate without spaces - . /, upper case
 driver(id, full_name, phone, home_plant_id, lessor_id? (null = employee), active)
 withdrawal.vehicle_id?, withdrawal.driver_id?, concrete_order.pump_vehicle_id?  (links; the text columns stay as snapshots)
-override(id, order_id, customer_id, approved_by, reason, balance_at_grant, created_at, used_at, debt_after)
-      at most one unused per Order; consumed by the Order's next Payment Confirmation
+override(id, order_id, customer_id, approved_by, reason, balance_at_grant, remainder, created_at, used_at, debt_after)
+      at most one unused per Order; consumed by the Order's next Payment Confirmation; Admin only (ADR 0004)
+override_request(id, order_id, increase_id?, customer_id, charge_ttc, paid, remainder,
+      status[pending|approved|refused|voided], requested_by…, decided_by…, decision_reason, override_id?)
+      at most one pending per Order; voided when the Order is confirmed, cancelled or closed
 ```
 
 ## 6. Key rules
@@ -149,8 +152,8 @@ override(id, order_id, customer_id, approved_by, reason, balance_at_grant, creat
 
 **Money** ([ADR 0002](../adr/0002-customer-account-ledger.md))
 - Deposits credit the Customer Account; entries are immutable; corrections are reversals.
-- Payment Confirmation (Cashier) debits the Order's `total_ttc`. Allowed if `balance_after ≥ −credit_limit`; otherwise needs a Manager/Admin Override.
-- **Override at Payment Confirmation:** an Override is granted by a Manager/Admin for one Order awaiting confirmation, with a reason, and lets that Payment Confirmation take the Customer beyond their Credit Limit. The next Payment Confirmation of the Order consumes it (recording `debt_after`) whether or not it was needed, so it never outlives that confirmation. Confirmation charges the stored `total_ttc`, never a recomputation.
+- Payment Confirmation (Cashier) debits the Order's `total_ttc`. Always allowed once Order Payments cover it; with something left to pay, allowed only if the balance stays ≥ 0, otherwise it needs an Admin Override (`override_required`). There is no Credit Limit ([ADR 0004](../adr/0004-order-payments-at-the-cash-desk.md)).
+- **Override (Admin only):** the Cashier requests one for what is left to pay (`POST /orders/{id}/override-requests`); the Admin approves or refuses it with a reason in the _À valider_ inbox (`/override-requests`), or grants one directly on the Order (`POST /orders/{id}/override`), which settles a pending request. The Override records the `remainder` it covers; the confirmation refuses a larger remainder (`override_too_small`). The next Payment Confirmation of the Order consumes it (recording `debt_after`) whether or not it was needed, so it never outlives that confirmation. Confirmation charges the stored `total_ttc`, never a recomputation. Request, approval, refusal and use are audited.
 - **Quantity changes:**
   - Increase from $Q$ to $Q + \Delta Q$: additional charge is `quote(Q + \Delta Q) - quote(Q)` evaluated using the order's copied prices and discount. Because pump travel is already charged once on the order, the increase amount equals `round(round(unit_price_ht * \Delta Q * (1 - discount_pct)) * 1.19)`. Requires cashier confirmation (or manager approval for internal orders).
   - An increase may not take the Order past 9 999.99 m³ (`quantity_too_large`). Cancelling a pending increase voids any unused Override granted for it.
@@ -158,7 +161,6 @@ override(id, order_id, customer_id, approved_by, reason, balance_at_grant, creat
   - Early close with nothing withdrawn credits the whole `total_ttc` and sets the Order's `total_ht`, `vat`, `total_ttc` and `pump_travel_ht` to 0. `quantity_m3` keeps the ordered volume (it must stay > 0); `withdrawn = 0` shows what was delivered.
 - **Adjustment credits:** returned quantity goes back to the Order (re-delivered, or credited by a reduction or an early close). A credit covers only concrete the Customer keeps, so the sum of an Order's Adjustment credits never exceeds `quote(withdrawn)` after the Adjustment (`credit_too_large`). This keeps total refunds (order credits + Adjustment credits) within what was charged.
 - **Withdrawn** = Σ non-cancelled Withdrawals − Σ returned Adjustment quantities, computed the same way for the order page and the order list (`withdrawn_m3_many`).
-- Credit Limit set per Customer by Agent / Manager / Admin within `role_ceiling.credit_limit_max` (Admin unlimited).
 - Only `cash` deposits count in the Cash Closing.
 - **Fleet figures** (`GET /api/dashboard/fleet`, Manager + Admin): per Vehicle, Driver, Pump and Lessor over the exited Delivered Withdrawals of the period. They use each Vehicle's *current* Lessor and Ownership and each Order's *current* Pump, not the values at load time. A Lessor is listed only when it has activity in the period. The Order creation form has no Pump picker: the Pump is set on the Order page, also while the Order awaits confirmation.
 - **Dashboard figures** (Admin, `GET /api/dashboard?from=&to=`, Algiers days, both inclusive, at most 366):
@@ -166,7 +168,7 @@ override(id, order_id, customer_id, approved_by, reason, balance_at_grant, creat
   - Sales TTC = −Σ `order_charge`; Credits = Σ `order_credit` + `adjustment`, by entry time.
   - Deposits = live (not cancelled) Deposits by time, per method; cash is company-wide (Deposits have no Plant).
   - Per Plant: delivered, loads, Orders confirmed, sales; one row per day of the period for the charts.
-  - As of now, whatever the period: total Debt, Customers over their Credit Limit, Orders awaiting confirmation, pending increases, unexited Withdrawals.
+  - As of now, whatever the period: total Debt, the largest debts (at most 20), Orders awaiting payment, pending increases, unexited Withdrawals.
 
 **Concrete flow**
 ```
@@ -174,7 +176,7 @@ Agent: create Order ──▶ Cashier: Deposit? + Payment Confirmation ──▶
                                                                         │
                                                 Gate Guard: scan BL ──▶ Exited = delivered
 ```
-- Internal Orders (e.g. Sarl Ouali): no price, no account; Manager approval replaces Payment Confirmation.
+- Internal Orders (e.g. Sarl Ouali): no price, no account; they wait in the cash desk queue and the Cashier confirms them with an Internal Order Payment (amount 0, no ledger entry, but a Receipt). Their quantity increases are still approved by a Manager.
 - A Withdrawal never touches money. Second scan of the same BL is refused ("already exited at hh:mm").
 - Cancelled Withdrawal returns quantity; its number stays, marked cancelled.
 - Problems after exit → Manager Adjustment (quantity returned and/or credit amount) with mandatory reason.
@@ -185,7 +187,7 @@ Agent: create Order ──▶ Cashier: Deposit? + Payment Confirmation ──▶
 ## 7. Cross-cutting
 
 - **Lock order** (to avoid deadlocks, always acquired in this order): Cashier (`lock_cashier`) → Order row (concrete's `lock_order`, reached from other modules only through concrete operations such as the pending charge `open_charge`) → Withdrawal row → Customer account (`lock_account`) → document number counter (`next_number`) → audit. Never lock an Order after an account.
-- **Audit:** Overrides, Credit Limit changes, discounts beyond ceiling, Adjustments, cancellations, user/role changes, Vehicle put out of service / back in service, Vehicle / Driver / Lessor deactivation.
+- **Audit:** Override requests, approvals, refusals and uses, discounts beyond ceiling, Adjustments, cancellations, user/role changes, Vehicle put out of service / back in service, Vehicle / Driver / Lessor deactivation.
 - **Fleet rows are read without locks:** a Withdrawal reads its Vehicle and Driver (active, Out of Service, capacity) without locking them, so a truck put Out of Service at the same moment may still be picked once.
 - **Errors:** API returns `{"detail": "<snake_case_code>"}`; French text lives only in the web i18n files. Services raise their module's error class, a subclass of `oualimp.errors.DomainError` that declares the HTTP status of its own codes (`STATUS`; undeclared codes answer 422). One handler registered in `main.create_app` turns any domain error into the response: routes do not catch domain errors, and an error surfaced through another module's endpoint keeps its code and status.
 - **Logging:** standard-library `logging`, one JSON object per line on stdout (`oualimp/logs.py`; level `OUALIMP_LOG_LEVEL`, default `INFO`). Every request gets an ID — the incoming `X-Request-ID` if it is short and safe, otherwise a new one — echoed in the response and attached to every line logged while it runs. One `request` line per request (method, path, status, duration; successful `/api/health*` checks are not logged); an unhandled error logs `unhandled_error` with its traceback and answers 500 `internal_error`. Bodies, query strings, headers and cookies are never logged, so passwords and session cookies stay out of the logs.
@@ -203,7 +205,7 @@ Each plan ships working, testable software and is written when the previous one 
 | Plan | Delivers |
 |---|---|
 | 1. Foundation | Monorepo, dev/prod Docker, DB + migrations, identity (users, roles, Plants, sessions, ceilings), audit, web shell with login and admin pages |
-| 2. Customers & cash desk | Customers, Credit Limits, ledger, numbering, Deposits + Receipts, Cash Closing |
+| 2. Customers & cash desk | Customers, ledger, numbering, Deposits + Receipts, Cash Closing |
 | 3. Pricing & Orders | Products, Admixtures, Price Lists, Orders, Internal Orders, Payment Confirmation, Overrides |
 | 4. Withdrawals & gate | Withdrawals, Delivery Notes with barcode, gate scan screen, cancellations, Adjustments |
 | 5. Go-live | Customer + Opening Balance import (`oualimp import-customers`), paper Delivery Notes, backups and restore check, operations runbook |

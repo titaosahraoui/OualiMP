@@ -7,12 +7,12 @@ import { ApiError, errorMessage } from "../api/errors";
 import { useAuth } from "../auth/AuthProvider";
 import { FleetPicker } from "../fleet/FleetPicker";
 import { OrderPaymentsCard } from "../cash/OrderPaymentsCard";
+import { InternalPaymentPanel } from "../cash/InternalPaymentPanel";
 import { PaymentPanel } from "../cash/PaymentPanel";
 import { formatDateTime, formatDzd, formatM3, formatPct } from "../format";
 import { parseDiscount } from "./parse";
 import { useIncreasePaymentPreview } from "./increaseQueries";
 import {
-  useApproveOrder,
   useCancelOrder,
   useChangeDiscount,
   useConfirmPayment,
@@ -41,7 +41,7 @@ function ErrorAlert({ error }: { error: unknown }) {
   ) : null;
 }
 
-function ReasonModal({
+export function ReasonModal({
   title,
   confirmLabel,
   onClose,
@@ -120,19 +120,26 @@ function OverrideModal({ order, onClose }: { order: Order; onClose: () => void }
       {p && (
         <Stack gap={4}>
           <Group justify="space-between">
+            <Text size="sm">{t("payment.leftToPay")}</Text>
+            <Text size="sm" fw={600}>
+              {formatDzd(p.left_to_pay)}
+            </Text>
+          </Group>
+          <Group justify="space-between">
             <Text size="sm">{t("orders.balance")}</Text>
             <Text size="sm">{formatDzd(p.balance)}</Text>
           </Group>
           <Group justify="space-between">
             <Text size="sm">{t("orders.balanceAfter")}</Text>
-            <Text size="sm" fw={600} c={p.within_limit ? undefined : "red"}>
+            <Text size="sm" fw={600} c={p.covered ? undefined : "red"}>
               {formatDzd(p.balance_after)}
             </Text>
           </Group>
-          <Group justify="space-between">
-            <Text size="sm">{t("orders.creditLimit")}</Text>
-            <Text size="sm">{formatDzd(p.credit_limit)}</Text>
-          </Group>
+          {p.override_request && (
+            <Text size="sm" c="dimmed">
+              {t("orders.overrideRequested", { name: p.override_request.requested_by_name })}
+            </Text>
+          )}
           {p.override && (
             <Text size="sm" c="dimmed">
               {t("orders.overrideExists")}
@@ -226,7 +233,6 @@ export function OrderPage() {
   const { id = "" } = useParams();
   const { user } = useAuth();
   const orderQuery = useOrder(id);
-  const approve = useApproveOrder(id);
   const confirm = useConfirmPayment(id);
   const [dialog, setDialog] = useState<Dialog>(null);
 
@@ -244,6 +250,7 @@ export function OrderPage() {
   const role = user?.role;
   const isManager = role === "manager" || role === "admin";
   const isCashier = role === "cashier" || role === "admin";
+  const isAdmin = role === "admin";
   const canCreate = role === "commercial_agent" || isManager;
   const awaiting = order.status === "awaiting_payment";
   const isSale = order.kind === "sale";
@@ -279,19 +286,13 @@ export function OrderPage() {
               {t("orders.changeDiscount")}
             </Button>
           )}
-          {isManager && isSale && !order.customer_occasional && (awaiting || !!order.pending_increase) && (
+          {isAdmin && isSale && !order.customer_occasional && (awaiting || !!order.pending_increase) && (
             <Button variant="light" onClick={() => setDialog("override")}>
               {t("orders.override")}
             </Button>
           )}
-          {awaiting && isManager && !isSale && (
-            <Button loading={approve.isPending} onClick={() => approve.mutate()}>
-              {t("orders.approve")}
-            </Button>
-          )}
         </Group>
       </Group>
-      <ErrorAlert error={approve.error} />
       {confirm.isSuccess && (
         <Alert color="green" role="status">
           {t("payment.confirmed")}
@@ -299,6 +300,7 @@ export function OrderPage() {
       )}
       {/* The Cashier's job on this page comes first. */}
       {awaiting && isSale && isCashier && <PaymentPanel order={order} confirm={confirm} />}
+      {awaiting && !isSale && isCashier && <InternalPaymentPanel orderId={order.id} />}
       {!awaiting && isSale && !!order.pending_increase && isCashier && (
         <PaymentPanel order={order} increaseId={order.pending_increase.id} />
       )}

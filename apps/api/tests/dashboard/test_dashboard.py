@@ -101,7 +101,7 @@ def test_excluded_things(admin_client, agent_client, cashier_client, guard_clien
     assert (cheque["count"], cheque["amount"]) == (0, "0.00")
 
 
-def test_internal_order_delivers_without_sales(admin_client, agent_client, manager_client, guard_client, db, freezer):
+def test_internal_order_delivers_without_sales(admin_client, agent_client, cashier_client, guard_client, db, freezer):
     freezer.move_to("2026-11-18T10:00:00Z")
     plant, b25, _ = priced_plant(db)
     body = {
@@ -109,7 +109,8 @@ def test_internal_order_delivers_without_sales(admin_client, agent_client, manag
         "km": 0, "product_id": str(b25.id), "admixture_id": None, "with_pump": False, "collected": True, "quantity_m3": "2.00",
     }
     o = agent_client.post("/api/orders", json=body).json()
-    assert manager_client.post(f"/api/orders/{o['id']}/approve").status_code == 200
+    r = cashier_client.post(f"/api/orders/{o['id']}/payments", json={"method": "internal", "amount": "0.00"})
+    assert r.status_code == 201, r.json()
     exit_load(agent_client, guard_client, o["id"], "2.00")
     d = dash(admin_client)
     assert (d["delivered_m3"], d["loads"], d["sales_ttc"]) == ("2.00", 1, "0.00")
@@ -117,10 +118,10 @@ def test_internal_order_delivers_without_sales(admin_client, agent_client, manag
     assert (p1["delivered_m3"], p1["orders_confirmed"], p1["sales_ttc"]) == ("2.00", 1, "0.00")
 
 
-def test_debt_and_over_limit(admin_client, db, freezer):
+def test_debt_and_largest_debts(admin_client, db, freezer):
     freezer.move_to("2026-11-18T10:00:00Z")
-    a = Customer(kind=CustomerKind.BUSINESS, company_name="Sarl Atlas", credit_limit=Decimal("3000.00"))
-    b = Customer(kind=CustomerKind.INDIVIDUAL, name="Amine B.", credit_limit=Decimal("5000.00"))
+    a = Customer(kind=CustomerKind.BUSINESS, company_name="Sarl Atlas")
+    b = Customer(kind=CustomerKind.INDIVIDUAL, name="Amine B.")
     c = Customer(kind=CustomerKind.INDIVIDUAL, name="Nadia K.")
     db.add_all([a, b, c])
     db.flush()
@@ -128,13 +129,13 @@ def test_debt_and_over_limit(admin_client, db, freezer):
         post_entry(db, customer_id=cust.id, kind=EntryKind.OPENING_BALANCE, amount=Decimal(amount), actor=None)
     d = dash(admin_client)
     assert (d["total_debt"], d["customers_in_debt"]) == ("6000.00", 2)
-    assert d["over_limit"] == [
-        {"customer_id": str(a.id), "name": "Sarl Atlas", "debt": "5000.00", "credit_limit": "3000.00"}
+    assert d["largest_debts"] == [
+        {"customer_id": str(a.id), "name": "Sarl Atlas", "debt": "5000.00"},
+        {"customer_id": str(b.id), "name": "Amine B.", "debt": "1000.00"},
     ]
-    assert d["over_limit_count"] == 1
 
 
-def test_over_limit_list_is_capped_but_counted(admin_client, db, freezer):
+def test_largest_debts_list_is_capped_but_counted(admin_client, db, freezer):
     freezer.move_to("2026-11-18T10:00:00Z")
     for i in range(25):
         c = Customer(kind=CustomerKind.INDIVIDUAL, name=f"Client {i:02d}")
@@ -142,14 +143,14 @@ def test_over_limit_list_is_capped_but_counted(admin_client, db, freezer):
         db.flush()
         post_entry(db, customer_id=c.id, kind=EntryKind.OPENING_BALANCE, amount=Decimal(-1000 - i), actor=None)
     d = dash(admin_client)
-    assert (len(d["over_limit"]), d["over_limit_count"]) == (20, 25)
-    assert d["over_limit"][0]["name"] == "Client 24"  # largest debt first
+    assert (len(d["largest_debts"]), d["customers_in_debt"]) == (20, 25)
+    assert d["largest_debts"][0]["name"] == "Client 24"  # largest debt first
 
 
-def test_attention_lists(admin_client, agent_client, cashier_client, manager_client, db, customer, freezer):
+def test_attention_lists(admin_client, agent_client, cashier_client, db, customer, freezer):
     freezer.move_to("2026-11-18T10:00:00Z")
     awaiting = make_order(agent_client, db, customer)
-    manager_client.post(f"/api/orders/{awaiting['id']}/override", json={"reason": "Client fidèle"})
+    admin_client.post(f"/api/orders/{awaiting['id']}/override", json={"reason": "Client fidèle"})
     o = confirmed_order(agent_client, cashier_client, db, customer)
     agent_client.post(f"/api/orders/{o['id']}/increases", json={"quantity_m3": "1.00"})
     assert cashier_client.post("/api/cash-closings", json={"counted_cash": "23124.00", "note": "Manque 200"}).status_code == 201  # -200.00
@@ -185,7 +186,7 @@ def test_empty_database(admin_client, db, freezer):
     for key in ("delivered_m3", "sales_ttc", "credits_ttc", "deposits_total", "cash_collected", "total_debt"):
         assert d[key] == "0.00", key
     assert [(m["count"], m["amount"]) for m in d["deposits_by_method"]] == [(0, "0.00")] * len(DepositMethod)
-    assert d["over_limit"] == d["closing_differences"] == d["overrides"] == []
+    assert d["largest_debts"] == d["closing_differences"] == d["overrides"] == []
     active = sorted(p.code for p in db.scalars(select(Plant).where(Plant.active.is_(True))))
     assert [p["code"] for p in d["plants"]] == active
     assert all(p["delivered_m3"] == "0.00" and p["loads"] == 0 for p in d["plants"])
@@ -203,7 +204,7 @@ def test_big_totals_serialise():
         from_day=date(2026, 1, 1), to_day=date(2026, 12, 31),
         delivered_m3=Decimal("12000.00"), loads=900, sales_ttc=Decimal("1000000000000.00"), credits_ttc=zero,
         deposits_total=zero, cash_collected=zero, deposits_by_method=[], plants=[], total_debt=zero,
-        customers_in_debt=0, over_limit=[], over_limit_count=0, awaiting_payment=0, pending_increases=0, unexited_withdrawals=0,
+        customers_in_debt=0, largest_debts=[], awaiting_payment=0, pending_increases=0, unexited_withdrawals=0,
         closing_differences=[], overrides=[], days=[],
     ).model_dump(mode="json")
     assert (out["delivered_m3"], out["sales_ttc"]) == ("12000.00", "1000000000000.00")

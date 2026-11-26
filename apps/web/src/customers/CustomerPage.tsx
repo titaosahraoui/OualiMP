@@ -8,7 +8,6 @@ import { api } from "../api/client";
 import { ApiError, errorCode, errorMessage } from "../api/errors";
 import { useAuth } from "../auth/AuthProvider";
 import { formatDateTime, formatDzd } from "../format";
-import { CreditLimitForm } from "./CreditLimitForm";
 import { CustomerForm } from "./CustomerForm";
 import { OccasionalBadge } from "./OccasionalBadge";
 import { CUSTOMERS_KEY, errorText } from "./queries";
@@ -31,8 +30,6 @@ export function CustomerPage() {
   const { user } = useAuth();
   const { id = "" } = useParams();
   const [editing, setEditing] = useState(false);
-  const [editingLimit, setEditingLimit] = useState(false);
-  const canSetLimit = user?.role === "commercial_agent" || user?.role === "manager" || user?.role === "admin";
   // Receipts live in the cash desk, which the Commercial Agent cannot open.
   const canOpenReceipts = user?.role === "cashier" || user?.role === "manager" || user?.role === "admin";
   const documentLink = (e: { label: string | null; ref_type: string | null; ref_id: string | null }) => {
@@ -146,16 +143,7 @@ export function CustomerPage() {
           <SimpleGrid cols={{ base: 2, sm: 4 }}>
             <Figure label={t("account.balance")} value={formatDzd(head.balance)} testId="account-balance" />
             <Figure label={t("account.debt")} value={formatDzd(head.debt)} />
-            <Figure label={t("account.creditLimit")} value={formatDzd(head.credit_limit)} />
-            <Figure label={t("account.availableCredit")} value={formatDzd(head.available_credit)} />
           </SimpleGrid>
-          {canSetLimit && c && !c.occasional && (
-            <Group>
-              <Button variant="light" onClick={() => setEditingLimit(true)}>
-                {t("account.editLimit")}
-              </Button>
-            </Group>
-          )}
           <Title order={3}>{t("account.statement")}</Title>
           {entries.length === 0 ? (
             <Text c="dimmed">{t("account.empty")}</Text>
@@ -202,7 +190,6 @@ export function CustomerPage() {
         </>
       )}
       {editing && c && <CustomerForm customer={c} onClose={() => setEditing(false)} />}
-      {editingLimit && c && <CreditLimitForm customer={c} onClose={() => setEditingLimit(false)} />}
     </Stack>
   );
 }

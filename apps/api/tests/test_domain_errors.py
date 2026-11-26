@@ -18,7 +18,7 @@ from oualimp.modules.fleet import FleetError
 from oualimp.modules.identity import IdentityError, Role
 from oualimp.modules.pricing import PricingError
 
-from conftest import client_as, set_ceiling
+from conftest import client_as
 
 ERROR_CLASSES = [CashdeskError, ConcreteError, CustomerError, DashboardError, FleetError, IdentityError, PricingError]
 
@@ -105,10 +105,9 @@ def test_each_module_through_its_own_endpoints(db: Session, customer):
     r = cashier.get(f"/api/deposits/{uuid.uuid4()}/receipt")
     assert (r.status_code, r.json()) == (404, {"detail": "deposit_not_found"})
     # customers: 403 (a declared non-HTTP rule, not the role guard)
-    set_ceiling(db, Role.COMMERCIAL_AGENT, "1000.00")
     agent = client_as(db, Role.COMMERCIAL_AGENT)
-    r = agent.put(f"/api/customers/{customer.id}/credit-limit", json={"credit_limit": "1000.01"})
-    assert (r.status_code, r.json()) == (403, {"detail": "credit_limit_above_ceiling"})
+    r = agent.patch(f"/api/customers/{customer.id}", json={"active": False})
+    assert (r.status_code, r.json()) == (403, {"detail": "forbidden_role"})
     # an undeclared code through a real endpoint: 422
     r = agent.post("/api/customers", json={"kind": "individual", "name": "Ali", "phone": "abc"})
     assert (r.status_code, r.json()) == (422, {"detail": "phone_invalid"})

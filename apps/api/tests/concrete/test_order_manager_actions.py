@@ -87,39 +87,24 @@ def test_agent_cannot_change_discount(agent_client, db, customer):
     o = agent_client.post("/api/orders", json=order_body(plant, b25, customer)).json()
     r = agent_client.put(f"/api/orders/{o['id']}/discount", json={"discount_pct": "1.00"})
     assert (r.status_code, r.json()) == (403, {"detail": "forbidden_role"})
-    r = agent_client.post(f"/api/orders/{o['id']}/approve")
-    assert (r.status_code, r.json()) == (403, {"detail": "forbidden_role"})
 
 
-def test_manager_approves_internal_order_once(agent_client, manager_client, db):
+def test_a_manager_no_longer_approves_internal_orders(agent_client, manager_client, db):
+    """Internal Orders are confirmed at the cash desk with the Internal method (ADR 0004)."""
     plant, b25, _ = priced_plant(db)
     o = agent_client.post(
         "/api/orders", json=order_body(plant, b25, None, kind="internal", internal_recipient="Sarl Ouali")
     ).json()
-    r = manager_client.post(f"/api/orders/{o['id']}/approve")
-    assert (r.status_code, r.json()["status"], r.json()["confirmed_by_name"]) == (200, "open", "Manager")
-    ev = last_event(db)
-    assert (ev.action, ev.entity_type, str(ev.entity_id)) == ("order.internal_approved", "order", o["id"])
-    assert ev.data == {"number": o["number"], "internal_recipient": "Sarl Ouali", "quantity_m3": "2.00"}
-    r = manager_client.post(f"/api/orders/{o['id']}/approve")
-    assert (r.status_code, r.json()) == (409, {"detail": "order_not_awaiting_payment"})
+    assert manager_client.post(f"/api/orders/{o['id']}/approve").status_code == 404
+    assert manager_client.get(f"/api/orders/{o['id']}").json()["status"] == "awaiting_payment"
 
 
-def test_manager_of_other_plant_cannot_approve_or_discount(agent_client, db, customer):
+def test_manager_of_other_plant_cannot_discount(agent_client, db, customer):
     plant, b25, _ = priced_plant(db)
     p2, _, _ = priced_plant(db, "P2")
     mgr2 = client_for_plant(db, p2, "manager2", Role.MANAGER)
     o = agent_client.post(
         "/api/orders", json=order_body(plant, b25, None, kind="internal", internal_recipient="Sarl Ouali")
     ).json()
-    r = mgr2.post(f"/api/orders/{o['id']}/approve")
-    assert (r.status_code, r.json()) == (403, {"detail": "plant_forbidden"})
     r = mgr2.put(f"/api/orders/{o['id']}/discount", json={"discount_pct": "1.00"})
     assert (r.status_code, r.json()) == (403, {"detail": "plant_forbidden"})
-
-
-def test_sale_order_cannot_be_approved(manager_client, agent_client, db, customer):
-    plant, b25, _ = priced_plant(db)
-    o = agent_client.post("/api/orders", json=order_body(plant, b25, customer)).json()
-    r = manager_client.post(f"/api/orders/{o['id']}/approve")
-    assert (r.status_code, r.json()) == (422, {"detail": "not_internal"})

@@ -42,7 +42,7 @@ describe("DashboardCharts", () => {
       "Livré par jour (m³)",
       "Ventes et encaissements par jour (DA)",
       "Livré par centrale (m³)",
-      "Versements par mode (DA)",
+      "Alimentations par mode (DA)",
     ]) {
       expect(await screen.findByRole("heading", { name: title })).toBeInTheDocument();
     }
@@ -73,7 +73,7 @@ describe("DashboardCharts", () => {
       })),
     });
     await screen.findByRole("heading", { name: "Livré par jour (m³)" });
-    expect(screen.queryByRole("heading", { name: "Versements par mode (DA)" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Alimentations par mode (DA)" })).toBeNull();
   });
 
   it("each chart can be read as a table", async () => {

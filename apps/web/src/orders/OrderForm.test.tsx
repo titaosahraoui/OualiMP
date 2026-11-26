@@ -226,7 +226,6 @@ it("order form shows the discount ceiling hint", async () => {
       HttpResponse.json({
         discount_max_pct: "5.00",
         cash_order_max_amount: null,
-        credit_limit_max: null,
         unallocated_deposit_max: null,
       }),
     ),
@@ -240,14 +239,12 @@ describe("Customer account beside the form", () => {
     customer_id: "c1",
     balance: "-100000.00",
     debt: "100000.00",
-    credit_limit: "150000.00",
-    available_credit: "50000.00",
     entries: [],
     next_before: null,
   };
-  const OVER = "Le total dépasse le crédit disponible : un versement ou une dérogation sera nécessaire.";
+  const OVER = "Le solde du client ne couvre pas ce total : le reste sera à payer à la caisse.";
 
-  it("shows the picked Customer's balance and available credit", async () => {
+  it("shows the picked Customer's balance and Debt", async () => {
     mockApi();
     server.use(http.get("*/api/customers/:id/account", () => HttpResponse.json(ACCOUNT)));
     const { user } = renderApp("/orders/new");
@@ -255,11 +252,11 @@ describe("Customer account beside the form", () => {
     await user.paste("Sarl");
     await user.click(await screen.findByRole("option", { name: /Sarl Batir/ }));
     const summary = await screen.findByRole("region", { name: "Compte client" });
-    expect(await within(summary).findByText(money("50000.00"))).toBeInTheDocument();
-    expect(within(summary).getByText(money("-100000.00"))).toBeInTheDocument();
+    expect(await within(summary).findByText(money("-100000.00"))).toBeInTheDocument();
+    expect(within(summary).getByText(money("100000.00"))).toBeInTheDocument();
   });
 
-  it("warns when the Quote's total exceeds the available credit", async () => {
+  it("warns when the Quote's total exceeds the balance", async () => {
     mockApi();
     server.use(http.get("*/api/customers/:id/account", () => HttpResponse.json(ACCOUNT)));
     const { user } = renderApp("/orders/new");
@@ -267,11 +264,11 @@ describe("Customer account beside the form", () => {
     expect(await screen.findByText(OVER)).toBeInTheDocument();
   }, 40000);
 
-  it("does not warn when the available credit covers the total", async () => {
+  it("does not warn when the balance covers the total", async () => {
     mockApi();
     server.use(
       http.get("*/api/customers/:id/account", () =>
-        HttpResponse.json({ ...ACCOUNT, balance: "0.00", debt: "0.00", available_credit: "150000.00" }),
+        HttpResponse.json({ ...ACCOUNT, balance: "150000.00", debt: "0.00" }),
       ),
     );
     const { user } = renderApp("/orders/new");
@@ -284,7 +281,7 @@ describe("Customer account beside the form", () => {
 describe("discount ceiling on the Remise field", () => {
   const ceilingOf = (pct: string | null) =>
     http.get("*/api/auth/me/ceiling", () =>
-      HttpResponse.json({ discount_max_pct: pct, cash_order_max_amount: null, credit_limit_max: null, unallocated_deposit_max: null }),
+      HttpResponse.json({ discount_max_pct: pct, cash_order_max_amount: null, unallocated_deposit_max: null }),
     );
 
   it("a role whose discount ceiling is 0 sees no discount section and sends no discount", async () => {

@@ -7,7 +7,7 @@ from pydantic import BaseModel, PlainSerializer
 
 from oualimp.modules.cashdesk import DepositMethod
 from oualimp.modules.fleet import Ownership
-from oualimp.money import Money, SignedMoney, to_str
+from oualimp.money import SignedMoney, to_str
 
 # Sums over a period can pass any column limit (e.g. > 9 999.99 m³ in a month): no upper bound.
 Total = Annotated[Decimal, PlainSerializer(to_str, return_type=str)]
@@ -29,11 +29,10 @@ class PlantRow(BaseModel):
     sales_ttc: Total
 
 
-class OverLimitRow(BaseModel):
+class DebtRow(BaseModel):
     customer_id: uuid.UUID
     name: str
     debt: Total
-    credit_limit: Money
 
 
 class ClosingRow(BaseModel):
@@ -63,7 +62,7 @@ class DayRow(BaseModel):
 
 class DashboardOut(BaseModel):
     """Admin dashboard. Period figures cover Algiers days from_day..to_day (inclusive);
-    debt, over_limit and the three pending counts are as of now."""
+    debt, largest_debts and the three pending counts are as of now."""
 
     from_day: date
     to_day: date
@@ -77,8 +76,7 @@ class DashboardOut(BaseModel):
     plants: list[PlantRow]
     total_debt: Total
     customers_in_debt: int
-    over_limit: list[OverLimitRow]  # the largest debts first, at most 20
-    over_limit_count: int  # every Customer over its Credit Limit, even beyond the 20 listed
+    largest_debts: list[DebtRow]  # the Customers in Debt, largest first, at most 20
     awaiting_payment: int
     pending_increases: int
     unexited_withdrawals: int

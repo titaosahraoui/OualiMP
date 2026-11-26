@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { fleetLists, OOS_TRUCK, PUMP } from "../test/fleetFixtures";
 import { money } from "../test/money";
 import { renderApp } from "../test/render";
-import { AGENT, CASHIER, MANAGER, mockMe, server } from "../test/server";
+import { ADMIN, AGENT, CASHIER, MANAGER, mockMe, server } from "../test/server";
 
 const P1 = { id: "pl1", code: "P1", name: "Centrale 1" };
 
@@ -65,10 +65,11 @@ const PREVIEW = {
   paid: "0.00",
   left_to_pay: "142612.58",
   balance: "-100000.00",
-  credit_limit: "200000.00",
+  available_balance: "0.00",
   balance_after: "-242612.58",
-  within_limit: false,
+  covered: false,
   override: null,
+  override_request: null,
 };
 
 function mockOrder(order: object) {
@@ -78,18 +79,19 @@ function mockOrder(order: object) {
 const agent = { ...AGENT, plants: [P1] };
 const manager = { ...MANAGER, plants: [P1] };
 
-it("agent sees Annuler but not Approuver on an awaiting internal order; manager sees both", async () => {
+it("an awaiting internal order can be cancelled by the agent or manager, but only the cash desk confirms it", async () => {
   mockMe(agent);
   mockOrder(INTERNAL);
   const first = renderApp("/orders/o2");
   expect(await screen.findByRole("button", { name: "Annuler" })).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Approuver" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Confirmer (interne)" })).toBeNull();
   first.unmount();
 
   mockMe(manager);
   renderApp("/orders/o2");
-  expect(await screen.findByRole("button", { name: "Approuver" })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Annuler" })).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "Annuler" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Approuver" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Confirmer (interne)" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Modifier la remise" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Accorder une dérogation" })).toBeNull();
 });
@@ -160,23 +162,32 @@ it("manager changes the discount", async () => {
   await waitFor(() => expect(bodies).toEqual([{ discount_pct: "8" }]));
 });
 
-it("manager approves an internal order", async () => {
-  mockMe(manager);
+it("the cashier confirms an internal order with the Internal method, without a money form", async () => {
+  mockMe({ ...CASHIER, plants: [P1] });
   mockOrder(INTERNAL);
-  let approved = 0;
+  const bodies: unknown[] = [];
   server.use(
-    http.post("*/api/orders/o2/approve", () => {
-      approved += 1;
-      return HttpResponse.json({ ...INTERNAL, status: "open" });
+    http.post("*/api/orders/o2/payments", async ({ request }) => {
+      bodies.push(await request.json());
+      return HttpResponse.json({}, { status: 500 });
     }),
   );
   const { user } = renderApp("/orders/o2");
-  await user.click(await screen.findByRole("button", { name: "Approuver" }));
-  await waitFor(() => expect(approved).toBe(1));
+  await user.click(await screen.findByRole("button", { name: "Confirmer (interne)" }));
+  await waitFor(() => expect(bodies).toEqual([{ method: "internal", amount: "0.00", reference: null, bank: null }]));
+  expect(screen.queryByRole("button", { name: "Encaisser" })).toBeNull();
 });
 
-it("override dialog shows balance after and the limit, then posts the reason", async () => {
+it("a manager cannot grant an override (Admin only)", async () => {
   mockMe(manager);
+  mockOrder(BASE);
+  renderApp("/orders/o1");
+  expect(await screen.findByRole("button", { name: "Modifier la remise" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Accorder une dérogation" })).toBeNull();
+});
+
+it("the Admin's override dialog shows what is left to pay and the balance after, then posts the reason", async () => {
+  mockMe({ ...ADMIN, plants: [P1] });
   mockOrder(BASE);
   const bodies: unknown[] = [];
   server.use(
@@ -190,7 +201,7 @@ it("override dialog shows balance after and the limit, then posts the reason", a
   await user.click(await screen.findByRole("button", { name: "Accorder une dérogation" }));
   const dialog = await screen.findByRole("dialog");
   expect(await within(dialog).findByText(money("-242612.58"))).toBeInTheDocument();
-  expect(within(dialog).getByText(money("200000.00"))).toBeInTheDocument();
+  expect(within(dialog).getByText(money("142612.58"))).toBeInTheDocument();
   await user.type(within(dialog).getByLabelText("Motif"), "Client fiable");
   await user.click(within(dialog).getByRole("button", { name: "Accorder" }));
   await waitFor(() => expect(bodies).toEqual([{ reason: "Client fiable" }]));
@@ -290,7 +301,7 @@ describe("walk-in customer", () => {
   const WALK_IN = { ...BASE, customer_name: "Karim", customer_occasional: true, customer_returning: false };
 
   it("shows the passage badge and no override for a walk-in", async () => {
-    mockMe(manager);
+    mockMe({ ...ADMIN, plants: [P1] });
     mockOrder(WALK_IN);
     renderApp("/orders/o1");
     expect(await screen.findByText("passage")).toBeInTheDocument();

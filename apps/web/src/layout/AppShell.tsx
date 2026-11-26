@@ -1,6 +1,7 @@
 import {
   ActionIcon,
   Avatar,
+  Badge,
   Box,
   Burger,
   Button,
@@ -24,6 +25,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Link, Outlet, useLocation } from "react-router-dom";
 
+import { useOverrideInbox } from "../approvals/queries";
 import { useAuth } from "../auth/AuthProvider";
 import { COLLAPSE_FROM, navSectionsFor, type NavItem } from "./nav";
 import { useOpenSections } from "./useOpenSections";
@@ -46,6 +48,17 @@ function ColorSchemeToggle() {
       </ActionIcon>
     </Tooltip>
   );
+}
+
+/** The pending count of the Admin's À valider inbox; nothing when it is empty. */
+function ApprovalsBadge() {
+  const inbox = useOverrideInbox();
+  const count = inbox.data?.length ?? 0;
+  return count > 0 ? (
+    <Badge size="sm" circle color="red" aria-label={String(count)}>
+      {count}
+    </Badge>
+  ) : null;
 }
 
 export function AppShell() {
@@ -74,6 +87,7 @@ export function AppShell() {
           to={item.to}
           label={t(item.label)}
           leftSection={<item.icon size={18} stroke={1.6} />}
+          rightSection={item.badge === "approvals" ? <ApprovalsBadge /> : undefined}
           active={item.to === activeTo}
           variant="light"
           fw={500}

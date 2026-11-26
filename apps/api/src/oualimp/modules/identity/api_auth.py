@@ -57,6 +57,5 @@ def me(current: CurrentUser = Depends(get_current_user), db: Session = Depends(g
 def me_ceiling(current: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)) -> MyCeilingOut:
     ceiling = get_role_ceiling(db, current.role)
     return MyCeilingOut(
-        credit_limit_max=ceiling.credit_limit_max,
         discount_max_pct=ceiling.discount_max_pct,
     )
