@@ -24,12 +24,13 @@ from oualimp.modules.identity import CurrentUser, Role, ensure_plant_access
 from oualimp.money import MAX_AMOUNT, MAX_QUANTITY, to_str
 
 
-IncreaseCancelHook = Callable[[Session, Order, CurrentUser], None]
+IncreaseCancelHook = Callable[[Session, Order, OrderIncrease, CurrentUser], None]
 _INCREASE_CANCEL_HOOKS: list[IncreaseCancelHook] = []
 
 
 def register_increase_cancel_hook(fn: IncreaseCancelHook) -> None:
-    """Called when a pending increase is cancelled (cashdesk voids the Override granted for it)."""
+    """Called when a pending increase is cancelled (cashdesk voids the Override granted for it and holds
+    what was already paid toward it in a Refund Decision)."""
     if fn not in _INCREASE_CANCEL_HOOKS:
         _INCREASE_CANCEL_HOOKS.append(fn)
 
@@ -135,7 +136,7 @@ def cancel_increase(db: Session, increase_id: uuid.UUID, actor: CurrentUser) -> 
     inc.decided_at = now_utc()
     db.flush()
     for hook in _INCREASE_CANCEL_HOOKS:
-        hook(db, order, actor)
+        hook(db, order, inc, actor)
     return inc
 
 

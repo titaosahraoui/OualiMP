@@ -205,8 +205,9 @@ export function PaymentPanel({
   const confirmMutation = isIncrease ? defaultIncreaseConfirm : confirm!;
 
   const p = preview.data;
-  const allowed = !!p && (p.covered || p.override !== null);
-  const withOverride = !!p && !p.covered && p.override !== null;
+  // ADR 0004: an Order is confirmed by the payment that covers it; with something left to pay, only an
+  // Admin Override lets it through (the rest becomes Debt). There is no plain "confirm" step.
+  const allowed = !!p && p.override !== null;
   const hasLeft = !!p && (toCents(p.left_to_pay) ?? 0n) > 0n;
 
   return (
@@ -249,7 +250,7 @@ export function PaymentPanel({
                   <Line
                     label={t("payment.balanceAfter")}
                     value={formatDzd(p.balance_after)}
-                    color={p.covered ? undefined : "red"}
+                    color={(toCents(p.balance_after) ?? 0n) < 0n ? "red" : undefined}
                     bold
                   />
                   {p.override && (
@@ -287,18 +288,19 @@ export function PaymentPanel({
                       {messageOf(requestOverride.error)}
                     </Alert>
                   )}
-                  <Group justify="flex-end">
-                    <Button
-                      variant="default"
-                      disabled={!allowed}
-                      onClick={() => {
-                        setAsking(true);
-                        void preview.refetch();
-                      }}
-                    >
-                      {withOverride ? t("payment.confirmWithOverride") : t("payment.confirm")}
-                    </Button>
-                  </Group>
+                  {allowed && (
+                    <Group justify="flex-end">
+                      <Button
+                        variant="default"
+                        onClick={() => {
+                          setAsking(true);
+                          void preview.refetch();
+                        }}
+                      >
+                        {t("payment.confirmWithOverride")}
+                      </Button>
+                    </Group>
+                  )}
                 </>
               )}
             </>
@@ -322,7 +324,11 @@ export function PaymentPanel({
                 {messageOf(confirmMutation.error)}
               </Alert>
             )}
-            <Text>{t("payment.confirmQuestion", { amount: formatDzd(p.total_ttc), customer: p.customer_name })}</Text>
+            <Text>{t("payment.confirmQuestion", {
+                amount: formatDzd(p.total_ttc),
+                customer: p.customer_name,
+                left: formatDzd(p.left_to_pay),
+              })}</Text>
             <Group justify="flex-end">
               <Button variant="default" onClick={() => setAsking(false)}>
                 {t("orders.back")}
@@ -340,7 +346,7 @@ export function PaymentPanel({
                   })
                 }
               >
-                {t("payment.confirm")}
+                {t("payment.confirmWithOverride")}
               </Button>
             </Group>
           </Stack>

@@ -48,7 +48,6 @@ const DETAIL_FIELDS = [
   "role",
   "plants",
   "active",
-  "credit_limit_max",
   "discount_max_pct",
   "amount",
   "method",
@@ -59,7 +58,7 @@ const DETAIL_FIELDS = [
 ];
 
 /** Fields holding a money amount (decimal string), shown in DZD. */
-const MONEY_FIELDS = ["credit_limit_max", "credit_limit", "ceiling", "amount", "expected_cash", "counted_cash", "difference"];
+const MONEY_FIELDS = ["amount", "expected_cash", "counted_cash", "difference"];
 
 function formatValue(t: TFunction, field: string, value: unknown): string {
   if (value === null || value === undefined) return field.endsWith("_max") || field.endsWith("_pct") ? t("ceilings.unlimited") : "—";
@@ -106,12 +105,6 @@ function itemLabel(t: TFunction, e: Event): string {
 function details(t: TFunction, e: Event): string[] {
   const d = e.data as Record<string, unknown>;
   const label = (f: string) => t(`audit.field.${f}`, { defaultValue: f });
-  if (e.action === "customer.credit_limit_changed") {
-    return [
-      `${label("credit_limit")} : ${formatValue(t, "credit_limit", d.from)} → ${formatValue(t, "credit_limit", d.to)}`,
-      `${label("ceiling")} : ${d.ceiling === null ? t("ceilings.unlimited") : formatValue(t, "ceiling", d.ceiling)}`,
-    ];
-  }
   const changes = d.changes as Record<string, Change> | undefined;
   if (changes) {
     return DETAIL_FIELDS.filter((f) => f in changes).map(

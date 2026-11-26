@@ -46,14 +46,14 @@ Money (cash or cheque) received from a Customer by a Cashier and credited to the
 _Avoid_: Deposit (in new text), versement, alimentation
 
 **Order Payment**:
-Money received by a Cashier for one specific Order (or quantity increase): cash, cheque, Account Debit (from the Customer Account's available balance) or Internal (Internal Orders only, no money). Cash and cheque are also posted to the Customer Account; an Account Debit is not (the money is already there), nor is Internal, which has no Customer Account but still a Receipt. An Order may receive several. Cancelled only by reversal, with a reason: by the Cashier the same day before their Cash Closing while the Order is unconfirmed, otherwise by an Admin (a confirmed Order without Withdrawals goes back to _Awaiting payment_).
+Money received by a Cashier for one specific Order (or quantity increase): cash, cheque, Account Debit (from the Customer Account's available balance) or Internal (Internal Orders only, no money). Cash and cheque are also posted to the Customer Account; an Account Debit is not (the money is already there), nor is Internal, which has no Customer Account but still a Receipt. An Order may receive several. Cancelled only by reversal, with a reason: by the Cashier the same day before their Cash Closing while the Order is unconfirmed, otherwise by an Admin. A confirmed Order without Withdrawals goes back to _Awaiting payment_ (every charge posted on it reversed, its applied quantity increases included); a payment of an applied increase reopens only that increase (its quantity comes back off the Order). Refused once the Order has Withdrawals, a pending increase, or a Refund Decision (money has already gone back).
 _Avoid_: Paiement de commande (in code), payment (alone), encaissement
 
 **Available balance**:
 What an Account Debit may take from a Customer Account: its balance minus what is already paid toward Orders (or quantity increases) not yet confirmed, and minus money held in a Refund Decision. Never below zero.
 
 **Refund Decision**:
-Money going back to a Customer (reduction, early close or cancellation of a paid Order) held until an Admin chooses credit to the Customer Account or a cash Refund. Held money is not usable.
+Money going back to a Customer (reduction, early close, cancellation of a paid Order or of a paid quantity increase, or an Adjustment credit) held until an Admin chooses credit to the Customer Account or a cash Refund. Held money is not usable.
 _Avoid_: Avoir, blocked balance
 
 **Refund**:
@@ -65,7 +65,7 @@ The amount by which a Customer Account balance is below zero. Only created by an
 _Avoid_: Dette, credit (as a noun for the balance)
 
 **Override**:
-A one-off, recorded approval by an Admin letting one Order be confirmed with an unpaid remainder, which becomes Debt. Requested by the Cashier or granted directly by the Admin.
+A one-off, recorded approval by an Admin letting one Order be confirmed with an unpaid remainder, which becomes Debt. Requested by the Cashier or granted directly by the Admin. Ends _used_ (by the confirmation), _voided_ (its Order cancelled or closed, or its increase cancelled) or _expired_ (granted by a Manager before Overrides became Admin-only).
 _Avoid_: Exception, dérogation
 
 **Receipt**:
@@ -111,7 +111,7 @@ An Order for the company's own use (e.g. Sarl Ouali) with no price and no Custom
 _Avoid_: Consommation interne, free order
 
 **Adjustment**:
-A Manager's recorded correction to an Order after a Gate Exit (quantity and/or account credit), always with a reason.
+A Manager's recorded correction to an Order after a Gate Exit (quantity and/or credit), always with a reason. Its credit is held in a Refund Decision like any money going back.
 Returned quantity goes back to the Order (re-delivered, or credited by a reduction or an early close); a credit only covers concrete the Customer keeps, so an Order's Adjustment credits together never exceed the value of what stays delivered.
 _Avoid_: Correction, edit, retour
 

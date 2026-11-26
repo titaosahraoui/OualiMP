@@ -71,8 +71,8 @@ def test_completed_order_reopens_after_increase(agent_client, cashier_client, gu
 
     # Increase by 1.00 m³
     inc = agent_client.post(f"/api/orders/{o['id']}/increases", json={"quantity_m3": "1.00"}).json()
-    cashier_client.post("/api/deposits", json={"customer_id": str(customer.id), "method": "cash", "amount": "11662.00"})
-    cashier_client.post(f"/api/order-increases/{inc['id']}/confirm-payment")
+    r = cashier_client.post(f"/api/order-increases/{inc['id']}/payments", json={"method": "cash", "amount": "11662.00"})
+    assert r.json()["confirmation"] is not None, r.text  # paid in full: applied
 
     # Order status is back to in_progress with remaining 1.00 m³
     o2 = agent_client.get(f"/api/orders/{o['id']}").json()

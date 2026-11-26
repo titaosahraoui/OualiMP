@@ -210,3 +210,12 @@ def test_big_totals_serialise():
         closing_differences=[], overrides=[], days=[],
     ).model_dump(mode="json")
     assert (out["delivered_m3"], out["sales_ttc"]) == ("12000.00", "1000000000000.00")
+
+
+def test_an_override_voided_by_cancelling_its_order_is_voided_not_expired(admin_client, agent_client, db, customer, freezer):
+    freezer.move_to("2026-11-18T10:00:00Z")
+    o = make_order(agent_client, db, customer)
+    assert admin_client.post(f"/api/orders/{o['id']}/override", json={"reason": "Client fidèle"}).status_code == 201
+    assert agent_client.post(f"/api/orders/{o['id']}/cancel", json={"reason": "Abandon"}).status_code == 200
+    (ov,) = dash(admin_client)["overrides"]
+    assert (ov["used"], ov["expired"], ov["voided"]) == (False, False, True)

@@ -55,6 +55,7 @@ def test_cashier_cancels_todays_payment_on_an_unconfirmed_order(cashier_client, 
         "amount": "5000.00",
         "reason": "Erreur de montant",
         "order_reopened": False,
+        "increase_reopened": False,
     }
     assert cancel(cashier_client, p).json() == {"detail": "already_cancelled"}
 
@@ -205,3 +206,91 @@ def test_cheques_of_closings_taken_before_the_breakdown_are_backfilled(cashier_c
     db.execute(text(mig.BACKFILL_CHEQUES))
     (row,) = cashier_client.get("/api/cash-closings").json()
     assert (row["cheque_count"], row["cheque_total"]) == (1, "400.00")
+
+
+INCREASE = "11662.00"  # 1.00 m3 more on make_order's 2.00 m3
+
+
+def paid_increase(cashier_client, agent_client, db, customer):
+    """A confirmed 2.00 m3 Order, then a 1.00 m3 increase paid in full (applied: 3.00 m3)."""
+    o = make_order(agent_client, db, customer)
+    base = pay(cashier_client, o, TOTAL)
+    inc = agent_client.post(f"/api/orders/{o['id']}/increases", json={"quantity_m3": "1.00"}).json()
+    r = cashier_client.post(f"/api/order-increases/{inc['id']}/payments", json={"method": "cash", "amount": INCREASE})
+    assert r.json()["confirmation"] is not None, r.text
+    assert agent_client.get(f"/api/orders/{o['id']}").json()["quantity_m3"] == "3.00"
+    return o, base, inc, r.json()["payment"]
+
+
+def test_admin_cancelling_an_applied_increase_payment_reopens_only_the_increase(
+    cashier_client, admin_client, agent_client, db, customer
+):
+    o, _, inc, inc_pay = paid_increase(cashier_client, agent_client, db, customer)
+    r = cancel(admin_client, inc_pay, "Chèque refusé")
+    assert r.status_code == 200, r.text
+
+    got = agent_client.get(f"/api/orders/{o['id']}").json()
+    assert (got["status"], got["quantity_m3"], got["total_ttc"]) == ("open", "2.00", TOTAL)
+    assert got["pending_increase"]["id"] == inc["id"]
+    prev = cashier_client.get(f"/api/order-increases/{inc['id']}/payment").json()
+    assert (prev["paid"], prev["left_to_pay"]) == ("0.00", INCREASE)
+    acc = account(cashier_client, customer)
+    assert acc["balance"] == "0.00"
+    assert ("reversal", INCREASE, o["number"]) in [(e["kind"], e["amount"], e["label"]) for e in acc["entries"]]
+    assert db.scalars(select(AuditEvent.action).order_by(AuditEvent.seq.desc())).first() == "order_payment.cancelled"
+
+    # Paying it again applies it again.
+    r = cashier_client.post(f"/api/order-increases/{inc['id']}/payments", json={"method": "cash", "amount": INCREASE})
+    assert r.json()["confirmation"] is not None, r.text
+    assert agent_client.get(f"/api/orders/{o['id']}").json()["quantity_m3"] == "3.00"
+    assert account(cashier_client, customer)["balance"] == "0.00"
+
+
+def test_admin_cancelling_the_order_payment_after_an_increase_reopens_the_whole_order(
+    cashier_client, admin_client, agent_client, db, customer
+):
+    o, base, _, _ = paid_increase(cashier_client, agent_client, db, customer)
+    r = cancel(admin_client, base, "Chèque refusé")
+    assert r.status_code == 200, r.text
+
+    got = agent_client.get(f"/api/orders/{o['id']}").json()
+    assert (got["status"], got["quantity_m3"]) == ("awaiting_payment", "3.00")
+    prev = cashier_client.get(f"/api/orders/{o['id']}/payment").json()
+    # The increase is part of the Order now: its payment counts toward it, and only the cancelled one is left.
+    assert (prev["total_ttc"], prev["paid"], prev["left_to_pay"]) == (got["total_ttc"], INCREASE, TOTAL)
+    acc = account(cashier_client, customer)
+    assert acc["balance"] == INCREASE  # the increase's payment, waiting for the Order
+    reversals = sorted(e["amount"] for e in acc["entries"] if e["kind"] == "reversal")
+    assert reversals == sorted([f"-{TOTAL}", "34986.00"])  # the payment, and both charges posted on the Order
+
+    # Paying the rest confirms it again for its whole total.
+    assert pay(cashier_client, o, TOTAL)["left_after"] == "0.00"
+    assert agent_client.get(f"/api/orders/{o['id']}").json()["status"] == "open"
+    assert account(cashier_client, customer)["balance"] == "0.00"
+
+
+def test_cancelling_a_reopened_order_holds_what_was_paid_toward_it_once(
+    cashier_client, admin_client, agent_client, db, customer
+):
+    o, base, _, _ = paid_increase(cashier_client, agent_client, db, customer)
+    assert cancel(admin_client, base).status_code == 200
+    assert agent_client.post(f"/api/orders/{o['id']}/cancel", json={"reason": "Abandon"}).status_code == 200
+    (dec,) = admin_client.get("/api/refund-decisions").json()
+    assert (dec["amount"], dec["source"]) == (INCREASE, "cancellation")
+
+
+def test_admin_cannot_reopen_while_an_increase_is_pending(cashier_client, admin_client, agent_client, db, customer):
+    o = make_order(agent_client, db, customer)
+    p = pay(cashier_client, o, TOTAL)
+    agent_client.post(f"/api/orders/{o['id']}/increases", json={"quantity_m3": "1.00"})
+    assert cancel(admin_client, p).json() == {"detail": "increase_pending"}
+
+
+def test_a_cancelled_increases_payment_cannot_be_cancelled(cashier_client, admin_client, agent_client, db, customer):
+    o = make_order(agent_client, db, customer)
+    pay(cashier_client, o, TOTAL)
+    inc = agent_client.post(f"/api/orders/{o['id']}/increases", json={"quantity_m3": "1.00"}).json()
+    r = cashier_client.post(f"/api/order-increases/{inc['id']}/payments", json={"method": "cash", "amount": "5000.00"})
+    p = r.json()["payment"]
+    assert agent_client.post(f"/api/order-increases/{inc['id']}/cancel").status_code == 200  # 5000.00 held
+    assert cancel(admin_client, p).json() == {"detail": "charge_not_reopenable"}

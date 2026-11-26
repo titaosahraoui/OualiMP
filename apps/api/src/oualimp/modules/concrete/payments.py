@@ -1,10 +1,10 @@
-"""What a Payment Confirmation charges, as concrete sees it. Services never commit.
+"""What an Order's confirmation charges, as concrete sees it. Services never commit.
 
-A sale is paid twice at most in its life cycle: the Order itself while awaiting confirmation, then
+A sale is paid twice at most in its life cycle: the Order itself while awaiting payment, then
 each quantity increase while pending. An Internal Order is payable once, for 0 (no price): the cash desk
 confirms it with an Internal Order Payment; its quantity increases stay with the Manager. `open_charge` locks the target and returns a `PendingCharge`:
 the amount to charge and an `apply` action performing the transition once the charge is posted
-(awaiting confirmation -> open, or the increase applied and the status refreshed). The caller
+(awaiting payment -> open, or the increase applied and the status refreshed). The caller
 (cashdesk) never locks Orders or calls status setters itself.
 
 Lock order: Order row, then the increase row. A caller that also locks a Customer Account must
@@ -37,7 +37,8 @@ from oualimp.modules.concrete.models import (
     Withdrawal,
     WithdrawalStatus,
 )
-from oualimp.modules.concrete.orders import get_order, list_orders, lock_order, mark_confirmed
+from oualimp.modules.concrete.orders import apply_quote, get_order, list_orders, lock_order, mark_confirmed, requote
+from oualimp.modules.concrete.withdrawals import refresh_status
 from oualimp.modules.identity import CurrentUser
 
 
@@ -130,7 +131,7 @@ def open_charge(
 
 def current_charge(db: Session, order_id: uuid.UUID, actor: CurrentUser) -> Charge:
     """Lock the sale Order and return what is payable on it now: the Order itself while awaiting
-    confirmation, else its pending increase. `not_sale` for an Internal Order,
+    payment, else its pending increase. `not_sale` for an Internal Order,
     `order_not_awaiting_payment` when nothing is payable."""
     order = lock_order(db, order_id, actor)
     _check_sale(order)
@@ -181,11 +182,14 @@ def payable_charges_of(db: Session, customer_id: uuid.UUID) -> set[tuple[uuid.UU
 class PaidCharge:
     """The charge an Order Payment was for, locked, as seen when cancelling that payment.
 
-    `awaiting`: still payable, nothing was charged yet. Otherwise the Order was confirmed and `reopen`
-    puts it back to awaiting payment; the caller reverses the `amount` charged (0 for an Internal Order)."""
+    `awaiting`: still payable, nothing was charged yet. Otherwise it was confirmed and `reopen` puts it
+    back to awaiting payment: the Order itself (`increase_id` None), or its applied quantity increase,
+    whose quantity is taken back off the Order. The caller reverses what was charged for it: `amount`
+    for an increase; for the Order, every charge posted on it (its own and its applied increases')."""
 
     order: Order
     amount: Decimal
+    increase_id: uuid.UUID | None
     awaiting: bool
     reopen: Callable[[], None] | None
 
@@ -193,18 +197,39 @@ class PaidCharge:
 def lock_paid_charge(
     db: Session, actor: CurrentUser, *, order_id: uuid.UUID, increase_id: uuid.UUID | None
 ) -> PaidCharge:
-    """Lock the Order (and the increase) an Order Payment was for. A confirmed Order can only be reopened
-    while it is open with nothing withdrawn (`order_has_withdrawals`) and no quantity increase
-    (`charge_not_reopenable`, as for a confirmed increase or a closed Order). Money already returned from
-    the Order (a reduction) is the cash desk's to check: concrete keeps no trace of it."""
+    """Lock the Order (and the increase) an Order Payment was for. A confirmed Order, or an applied
+    increase, can only be reopened while the Order is open with nothing withdrawn (`order_has_withdrawals`)
+    and no other increase pending (`increase_pending`). A cancelled increase or a closed Order is
+    `charge_not_reopenable`. Money already returned from the Order (a Refund Decision) is the cash
+    desk's to check: concrete keeps no trace of it."""
     order = lock_order(db, order_id, actor)
     if increase_id is not None:
         inc = lock_increase(db, increase_id, actor)
-        if inc.status != IncreaseStatus.PENDING:
-            raise ConcreteError("charge_not_reopenable")
-        return PaidCharge(order=order, amount=_increase_amount(inc), awaiting=True, reopen=None)
+        if inc.status == IncreaseStatus.PENDING:
+            return PaidCharge(order=order, amount=_increase_amount(inc), increase_id=inc.id, awaiting=True, reopen=None)
+        if inc.status != IncreaseStatus.CONFIRMED:
+            raise ConcreteError("charge_not_reopenable")  # cancelled: what was paid is held in a Refund Decision
+        _check_reopenable(db, order)
+        return PaidCharge(
+            order=order,
+            amount=_increase_amount(inc),
+            increase_id=inc.id,
+            awaiting=False,
+            reopen=lambda: _unapply_increase(db, order, inc, actor),
+        )
     if order.status is OrderStatus.AWAITING_PAYMENT:
-        return PaidCharge(order=order, amount=_order_amount(order), awaiting=True, reopen=None)
+        return PaidCharge(order=order, amount=_order_amount(order), increase_id=None, awaiting=True, reopen=None)
+    _check_reopenable(db, order)
+    return PaidCharge(
+        order=order,
+        amount=_order_amount(order),
+        increase_id=None,
+        awaiting=False,
+        reopen=lambda: _reopen(db, order, actor),
+    )
+
+
+def _check_reopenable(db: Session, order: Order) -> None:
     if order.status is OrderStatus.CLOSED_EARLY:
         raise ConcreteError("charge_not_reopenable")
     withdrawals = db.scalar(
@@ -214,15 +239,46 @@ def lock_paid_charge(
     )
     if withdrawals:
         raise ConcreteError("order_has_withdrawals")
-    increases = db.scalar(
-        select(func.count(OrderIncrease.id)).where(
-            OrderIncrease.order_id == order.id, OrderIncrease.status != IncreaseStatus.CANCELLED
-        )
-    )
-    if increases or order.status is not OrderStatus.OPEN:
+    if pending_increase(db, order.id) is not None:
+        raise ConcreteError("increase_pending")
+    if order.status is not OrderStatus.OPEN:
         raise ConcreteError("charge_not_reopenable")
-    return PaidCharge(
-        order=order, amount=_order_amount(order), awaiting=False, reopen=lambda: _reopen(db, order, actor)
+
+
+def applied_increase_ids(db: Session, order_ids: list[uuid.UUID]) -> set[uuid.UUID]:
+    """The applied (confirmed) quantity increases of these Orders: once applied, an increase is part of
+    its Order, so what was paid toward it counts toward the Order if the Order is reopened."""
+    if not order_ids:
+        return set()
+    stmt = select(OrderIncrease.id).where(
+        OrderIncrease.order_id.in_(order_ids), OrderIncrease.status == IncreaseStatus.CONFIRMED
+    )
+    return set(db.scalars(stmt))
+
+
+def _unapply_increase(db: Session, order: Order, inc: OrderIncrease, actor: CurrentUser) -> None:
+    """A payment of the applied increase was cancelled: its quantity comes back off the Order (repriced
+    from the Order's copied prices) and the increase waits for payment again. Applying it again restores
+    the Order's quantity of now. Audited."""
+    current = order.quantity_m3
+    order.quantity_m3 = current - inc.quantity_m3
+    if order.kind is OrderKind.SALE:
+        apply_quote(order, requote(order, order.quantity_m3))
+    inc.new_quantity_m3 = current
+    inc.status = IncreaseStatus.PENDING
+    inc.decided_by = None
+    inc.decided_by_name = None
+    inc.decided_at = None
+    refresh_status(db, order)
+    db.flush()
+    record_event(
+        db,
+        actor_id=actor.id,
+        actor_name=actor.username,
+        action="order_increase.reopened",
+        entity_type="order_increase",
+        entity_id=inc.id,
+        data={"number": order.number, "quantity_m3": str(inc.quantity_m3)},
     )
 
 

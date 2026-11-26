@@ -10,13 +10,13 @@ OualiMP is the ERP of a public-works company that produces and sells constructio
 - Logins, roles, Plant access, role ceilings, audit log
 - Plants, Price Lists, Customers
 - Orders and Internal Orders (concrete)
-- Cash desk: Deposits (5 methods), Receipts, Payment Confirmation, Cash Closing
+- Cash desk (Caisse): Order Payments (cash, cheque, Account Debit, Internal), Account Top-ups (cash, cheque), Receipts, Overrides, Refund Decisions and Refunds, Cash Closing
 - Withdrawals and Delivery Notes; gate exit scan
 - Manager Adjustments
 - Admin dashboard
 - Import of Customers + Opening Balances
 
-**Out of MVP:** asphalt/gravel modules (the cash desk still takes their Deposits), legal invoicing, industrial gateway, Arabic UI, mobile apps. The fleet is registered and reported on, not run: a dispatch board, the return-to-Plant scan, fuel and odometer tracking, maintenance and rental prices stay out.
+**Out of MVP:** asphalt/gravel modules (the cash desk still takes their Account Top-ups), legal invoicing, industrial gateway, Arabic UI, mobile apps. The fleet is registered and reported on, not run: a dispatch board, the return-to-Plant scan, fuel and odometer tracking, maintenance and rental prices stay out.
 
 ## 2. Shape
 
@@ -78,8 +78,8 @@ Each module lives in `apps/api/src/oualimp/modules/<name>/`. **Rule:** a module 
 | `audit` | Append-only log of sensitive actions | all |
 | `numbering` | Gapless yearly document numbers (`RC-…`, `BL-…`) | cashdesk, concrete |
 | `customers` | Customers (business / individual), the CSV import of Customers + Opening Balances (`customers/importing.py`, `oualimp import-customers`) | cashdesk, concrete |
-| `accounts` | Customer Account ledger ([ADR 0002](../adr/0002-customer-account-ledger.md)) | cashdesk, concrete |
-| `cashdesk` | Deposits, Order Payments, Receipts, Payment Confirmation, Overrides and Override requests (À valider), Cash Closing | — |
+| `accounts` | Customer Account ledger ([ADR 0004](../adr/0004-order-payments-at-the-cash-desk.md)) | cashdesk, concrete |
+| `cashdesk` | Account Top-ups (`deposit`), Order Payments, Receipts, Overrides and Override requests (À valider), Refund Decisions and Refunds, Cash Closing | — |
 | `pricing` | Price Lists per Plant, Unit Price calculation, discount ceilings | concrete |
 | `concrete` | Orders, Internal Orders, Withdrawals, Delivery Notes, Adjustments | gate, cashdesk |
 | `gate` | Exit scan API; the Gate Exit transition itself (`record_gate_exit`) lives in `concrete` | — |
@@ -99,15 +99,24 @@ doc_counter(series, plant_code, year, last_value)
 
 customer(id, kind[business|individual], name, company_name, phone, nif, rc, active, occasional)
 account_entry(id, seq, customer_id, at, kind, amount, label, ref_type, ref_id, actor_id, actor_name, note)
-      kind ∈ opening_balance | deposit | order_charge | order_credit | adjustment | reversal
-      balance(customer) = Σ amount   (deposit > 0, order_charge < 0)
+      kind ∈ opening_balance | deposit | order_payment | order_charge | order_credit | adjustment | refund | reversal
+      balance(customer) = Σ amount   (deposit, order_payment > 0; order_charge, refund < 0)
       seq = global identity giving a stable statement order; label = short text shown on the statement;
       actor_name = snapshot of the actor (no foreign key)
 
 deposit(id, number RC-YYYY-NNNNNN, customer_id, method, amount, reference, bank, note, cashier_id, cashier_name, at,
         cancelled_at, cancelled_by, cancel_reason)
-      method ∈ cash | cheque | transfer | card | bank_deposit
-cash_closing(id, cashier_id, cashier_name, day, expected_cash, counted_cash, difference, note, at)   unique(cashier_id, day)
+      method ∈ cash | cheque (new Account Top-ups); transfer | card | bank_deposit kept in history only
+order_payment(id, number RC-…, order_id, increase_id?, order_number, customer_id | internal_recipient, method, amount,
+        charge_ttc, left_after, reference, bank, cashier_id, cashier_name, at, cancelled_at, cancelled_by, cancel_reason)
+      method ∈ cash | cheque | account_debit | internal; one RC series shared with deposit and refund
+refund_decision(id, order_id, order_number, customer_id, source, ref_type, ref_id, label, amount, reason,
+        status[pending|account_credit|cash_refund], created_by…, decided_by…)
+      source ∈ reduction | close_early | cancellation | adjustment; pending ones are held (not available)
+refund(id, decision_id, order_id, order_number, customer_id, amount, number RC-… (when paid), cashier_id, cashier_name,
+        paid_at, created_at)
+cash_closing(id, cashier_id, cashier_name, day, expected_cash, cash_top_ups, cash_order_payments, cash_refunds,
+        cheque_count, cheque_total, counted_cash, difference, note, at)   unique(cashier_id, day)
 
 product(id, code e.g. B25, name)  admixture(id, name, dosage)
 price_list(id, plant_id, valid_from, created_by) ─< price_item(kind, ref_id, amount)   (immutable; several per Plant per day allowed, the newest created that day wins)
@@ -118,7 +127,7 @@ concrete_order(id, number CMD-<PLANT>-YYYY-NNNNNN, plant_id, customer_id | inter
       copied prices: product_m3, admixture_m3, transport_km, pump_m3, pump_km, unit_price_ht, pump_travel_ht,
       discount_pct, vat_rate, total_ht, vat, total_ttc   (all null for an Internal Order),
       status, created_by, confirmed_by, confirmed_at, cancelled_by, cancel_reason, closed_at)
-      status ∈ awaiting_confirmation | open | in_progress | completed | closed_early
+      status ∈ awaiting_payment | open | in_progress | completed | closed_early
 withdrawal(id, number BL-<PLANT>-YYYY-NNNNNN, order_id, plant_id, quantity_m3, truck, driver,
       status[created|exited|cancelled], created_by_id, created_by_name, created_at,
       exited_at, exited_by_id, exited_by_name, cancelled_at, cancelled_by_id, cancelled_by_name, cancel_reason)
@@ -133,8 +142,9 @@ vehicle(id, kind[mixer_truck|pump], ownership[owned|rented], lessor_id?, plate, 
       rented ⇔ lessor_id set; mixer_truck ⇔ capacity_m3 set; plate_key = plate without spaces - . /, upper case
 driver(id, full_name, phone, home_plant_id, lessor_id? (null = employee), active)
 withdrawal.vehicle_id?, withdrawal.driver_id?, concrete_order.pump_vehicle_id?  (links; the text columns stay as snapshots)
-override(id, order_id, customer_id, approved_by, reason, balance_at_grant, remainder, created_at, used_at, debt_after)
-      at most one unused per Order; consumed by the Order's next Payment Confirmation; Admin only (ADR 0004)
+override(id, order_id, customer_id, approved_by, reason, balance_at_grant, remainder, created_at, used_at, debt_after,
+      expired_at)   used: debt_after set; voided: used_at only; expired: expired_at (Manager-granted before Admin-only)
+      at most one unused per Order; consumed by the Order's confirmation; Admin only (ADR 0004)
 override_request(id, order_id, increase_id?, customer_id, charge_ttc, paid, remainder,
       status[pending|approved|refused|voided], requested_by…, decided_by…, decision_reason, override_id?)
       at most one pending per Order; voided when the Order is confirmed, cancelled or closed
@@ -150,29 +160,31 @@ override_request(id, order_id, increase_id?, customer_id, charge_ttc, paid, rema
 - Discount above the agent's ceiling requires a Manager.
 - **Rounding:** every amount is rounded to the cent, half-up (not banker's), at each step where it is stored: `total_ht` first, then `vat = round(total_ht × 19 %)`, `total_ttc = total_ht + vat`. Example: 10.5 m³ at 11 900.00 + pump travel 1 200.00, 5 % → `total_ht` 119 842.50, VAT 22 770.08, `total_ttc` 142 612.58. The API, the stored Order and the web quote show the same cents.
 
-**Money** ([ADR 0002](../adr/0002-customer-account-ledger.md))
-- Deposits credit the Customer Account; entries are immutable; corrections are reversals.
-- Payment Confirmation (Cashier) debits the Order's `total_ttc`. Always allowed once Order Payments cover it; with something left to pay, allowed only if the balance stays ≥ 0, otherwise it needs an Admin Override (`override_required`). There is no Credit Limit ([ADR 0004](../adr/0004-order-payments-at-the-cash-desk.md)).
-- **Override (Admin only):** the Cashier requests one for what is left to pay (`POST /orders/{id}/override-requests`); the Admin approves or refuses it with a reason in the _À valider_ inbox (`/override-requests`), or grants one directly on the Order (`POST /orders/{id}/override`), which settles a pending request. The Override records the `remainder` it covers; the confirmation refuses a larger remainder (`override_too_small`). The next Payment Confirmation of the Order consumes it (recording `debt_after`) whether or not it was needed, so it never outlives that confirmation. Confirmation charges the stored `total_ttc`, never a recomputation. Request, approval, refusal and use are audited.
+**Money** ([ADR 0004](../adr/0004-order-payments-at-the-cash-desk.md), supersedes ADR 0002)
+- Account Top-ups and cash/cheque Order Payments credit the Customer Account; entries are immutable; corrections are reversals.
+- An Order (or increase) is confirmed by the Order Payment that brings its amount left to pay to zero: its `total_ttc` is charged in the same transaction. Money already on the account is used through an Account Debit payment (never above the available balance = balance − held). With something left to pay, the only way to confirm is an Admin Override (`POST /orders/{id}/confirm-payment`, otherwise `override_required`); the rest becomes Debt. There is no Credit Limit.
+- **Override (Admin only):** the Cashier requests one for what is left to pay (`POST /orders/{id}/override-requests`); the Admin approves or refuses it with a reason in the _À valider_ inbox (`/override-requests`), or grants one directly on the Order (`POST /orders/{id}/override`), which settles a pending request. The Override records the `remainder` it covers; the confirmation refuses a larger remainder (`override_too_small`). The Order's confirmation consumes it (recording `debt_after`) whether or not it was needed, so it never outlives that confirmation. Confirmation charges the stored `total_ttc`, never a recomputation. Request, approval, refusal and use are audited.
 - **Quantity changes:**
-  - Increase from $Q$ to $Q + \Delta Q$: additional charge is `quote(Q + \Delta Q) - quote(Q)` evaluated using the order's copied prices and discount. Because pump travel is already charged once on the order, the increase amount equals `round(round(unit_price_ht * \Delta Q * (1 - discount_pct)) * 1.19)`. Requires cashier confirmation (or manager approval for internal orders).
-  - An increase may not take the Order past 9 999.99 m³ (`quantity_too_large`). Cancelling a pending increase voids any unused Override granted for it.
-  - Reduction or early close to $Q_{new}$: credits the customer account with `quote(Q_{old}) - quote(Q_{new})` where $Q_{new}$ is the withdrawn volume (early close) or the reduced volume (reduction). Posts an `order_credit` entry. Pricing is linear in quantity, so this is never negative; a reprice that would raise the total is refused (`reprice_increased_total`).
+  - Increase from $Q$ to $Q + \Delta Q$: additional charge is `quote(Q + \Delta Q) - quote(Q)` evaluated using the order's copied prices and discount. Because pump travel is already charged once on the order, the increase amount equals `round(round(unit_price_ht * \Delta Q * (1 - discount_pct)) * 1.19)`. Paid at the cash desk like an Order (or approved by a Manager for internal orders).
+  - An increase may not take the Order past 9 999.99 m³ (`quantity_too_large`). Cancelling a pending increase voids any unused Override granted for it, and holds what was already paid toward it in a Refund Decision.
+  - Reduction or early close to $Q_{new}$: holds `quote(Q_{old}) - quote(Q_{new})` in a Refund Decision, where $Q_{new}$ is the withdrawn volume (early close) or the reduced volume (reduction). The Admin then credits it to the account (an `order_credit` entry) or has the Cashier pay it out as a cash Refund. Pricing is linear in quantity, so this is never negative; a reprice that would raise the total is refused (`reprice_increased_total`).
   - Early close with nothing withdrawn credits the whole `total_ttc` and sets the Order's `total_ht`, `vat`, `total_ttc` and `pump_travel_ht` to 0. `quantity_m3` keeps the ordered volume (it must stay > 0); `withdrawn = 0` shows what was delivered.
 - **Adjustment credits:** returned quantity goes back to the Order (re-delivered, or credited by a reduction or an early close). A credit covers only concrete the Customer keeps, so the sum of an Order's Adjustment credits never exceeds `quote(withdrawn)` after the Adjustment (`credit_too_large`). This keeps total refunds (order credits + Adjustment credits) within what was charged.
 - **Withdrawn** = Σ non-cancelled Withdrawals − Σ returned Adjustment quantities, computed the same way for the order page and the order list (`withdrawn_m3_many`).
-- Only `cash` deposits count in the Cash Closing.
+- Cash Closing expects cash Top-ups + cash Order Payments − cash Refunds paid; cheques (Top-ups and Order Payments) are listed apart. Account Debit and Internal payments move no money.
+- **Cancelling an Order Payment** (by reversal, never an edit): the Cashier only the same day, before their Cash Closing, while the charge is unpaid; otherwise an Admin. A confirmed Order without Withdrawals goes back to _Awaiting payment_ and every charge posted on it is reversed (applied increases fold back into it); a payment of an applied increase reopens only that increase. Refused with Withdrawals (`order_has_withdrawals`), a pending increase (`increase_pending`) or a Refund Decision on the Order (`charge_not_reopenable`).
+- **Refund Decisions:** money going back (reduction, early close, cancellation of a paid Order or increase, Adjustment credit) is held, neither usable nor paid out, until an Admin chooses account credit or cash Refund.
 - **Fleet figures** (`GET /api/dashboard/fleet`, Manager + Admin): per Vehicle, Driver, Pump and Lessor over the exited Delivered Withdrawals of the period. They use each Vehicle's *current* Lessor and Ownership and each Order's *current* Pump, not the values at load time. A Lessor is listed only when it has activity in the period. The Order creation form has no Pump picker: the Pump is set on the Order page, also while the Order awaits confirmation.
 - **Dashboard figures** (Admin, `GET /api/dashboard?from=&to=`, Algiers days, both inclusive, at most 366):
   - Delivered = exited Withdrawals by exit time (paper ones included, Adjustments not subtracted).
   - Sales TTC = −Σ `order_charge`; Credits = Σ `order_credit` + `adjustment`, by entry time.
-  - Deposits = live (not cancelled) Deposits by time, per method; cash is company-wide (Deposits have no Plant).
+  - Money received (`deposits_*`, `cash_collected`) = live (not cancelled) Account Top-ups and cash/cheque Order Payments by time, per method; company-wide (no Plant).
   - Per Plant: delivered, loads, Orders confirmed, sales; one row per day of the period for the charts.
   - As of now, whatever the period: total Debt, the largest debts (at most 20), Orders awaiting payment, pending increases, unexited Withdrawals.
 
 **Concrete flow**
 ```
-Agent: create Order ──▶ Cashier: Deposit? + Payment Confirmation ──▶ Agent: Withdrawal (≤ remaining) + print BL
+Agent: create Order ──▶ Cashier: Order Payment(s), last one confirms ──▶ Agent: Withdrawal (≤ remaining) + print BL
                                                                         │
                                                 Gate Guard: scan BL ──▶ Exited = delivered
 ```
@@ -180,7 +192,7 @@ Agent: create Order ──▶ Cashier: Deposit? + Payment Confirmation ──▶
 - A Withdrawal never touches money. Second scan of the same BL is refused ("already exited at hh:mm").
 - Cancelled Withdrawal returns quantity; its number stays, marked cancelled.
 - Problems after exit → Manager Adjustment (quantity returned and/or credit amount) with mandatory reason.
-- **Paper Delivery Notes** (outage fallback): pre-printed booklets numbered `BLP-<PLANT>-NNNNNN` (no year, not from `next_number`). After the outage the Agent or Manager enters each one on its Order with the exit time written by the Gate Guard (not in the future, at most 30 days old, not before the Order's confirmation). It becomes a Withdrawal created already `exited` with `paper = true`, under the same remaining-quantity rule (a larger load needs a confirmed increase first). Orders, Deposits and Payment Confirmations are never taken on paper. Procedure: [runbook §7](../ops/runbook.md).
+- **Paper Delivery Notes** (outage fallback): pre-printed booklets numbered `BLP-<PLANT>-NNNNNN` (no year, not from `next_number`). After the outage the Agent or Manager enters each one on its Order with the exit time written by the Gate Guard (not in the future, at most 30 days old, not before the Order's confirmation). It becomes a Withdrawal created already `exited` with `paper = true`, under the same remaining-quantity rule (a larger load needs a confirmed increase first). Orders, Account Top-ups and Order Payments are never taken on paper. Procedure: [runbook §7](../ops/runbook.md).
 
 **Documents:** A5 PDF printed from the browser; BL carries a Code128 barcode of its number. Numbers are gapless: `RC-YYYY-NNNNNN` (company-wide), `BL-<PLANT>-YYYY-NNNNNN` (per Plant).
 

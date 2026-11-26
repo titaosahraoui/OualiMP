@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from concrete.helpers import client_for_plant, make_order, order_body, priced_plant
 from oualimp.modules.accounts import EntryKind, post_entry
 from oualimp.modules.audit import AuditEvent
-from oualimp.modules.cashdesk import CashdeskError, Override, confirm_payment
+from oualimp.modules.cashdesk import CashdeskError, OrderPaymentMethod, Override, record_order_payment
 from oualimp.modules.concrete import Order, OrderKind, OrderStatus
 from oualimp.modules.customers import Customer, CustomerKind
 from oualimp.modules.identity import CurrentUser, Plant, Role
@@ -33,13 +33,20 @@ def events(db, action: str) -> list[AuditEvent]:
     return list(db.scalars(select(AuditEvent).where(AuditEvent.action == action).order_by(AuditEvent.seq)))
 
 
-def test_confirm_covered_by_balance_charges_account(cashier_client, agent_client, db, customer):
+def test_balance_alone_never_confirms_an_order(cashier_client, agent_client, db, customer):
+    """ADR 0004: money on the account is used through an Account Debit payment, never by a bare confirm."""
     o = make_order(agent_client, db, customer)
     assert o["total_ttc"] == TOTAL
     funded(cashier_client, customer, TOTAL)
     r = cashier_client.post(f"/api/orders/{o['id']}/confirm-payment")
-    assert (r.status_code, r.json()["balance_after"], r.json()["status"]) == (200, "0.00", "open")  # exactly zero
-    assert r.json() == {
+    assert (r.status_code, r.json()) == (409, {"detail": "override_required"})
+    p = cashier_client.get(f"/api/orders/{o['id']}/payment").json()
+    assert (p["covered"], p["available_balance"]) == (False, TOTAL)
+    assert [e["kind"] for e in account(cashier_client, customer)["entries"]] == ["deposit"]
+
+    r = cashier_client.post(f"/api/orders/{o['id']}/payments", json={"method": "account_debit", "amount": TOTAL})
+    assert r.status_code == 201, r.text
+    assert r.json()["confirmation"] == {
         "order_id": o["id"],
         "number": o["number"],
         "status": "open",
@@ -140,7 +147,8 @@ def test_preview(cashier_client, admin_client, agent_client, db, customer):
 def test_double_confirmation_refused(cashier_client, agent_client, db, customer):
     o = make_order(agent_client, db, customer)
     funded(cashier_client, customer, TOTAL)
-    assert cashier_client.post(f"/api/orders/{o['id']}/confirm-payment").status_code == 200
+    debit = {"method": "account_debit", "amount": TOTAL}
+    assert cashier_client.post(f"/api/orders/{o['id']}/payments", json=debit).status_code == 201
     r = cashier_client.post(f"/api/orders/{o['id']}/confirm-payment")
     assert (r.status_code, r.json()) == (409, {"detail": "order_not_awaiting_payment"})
     kinds = [e["kind"] for e in account(cashier_client, customer)["entries"]]
@@ -236,7 +244,7 @@ def wait_until_blocked_on_advisory_lock(engine, pid: int, timeout: float = 10.0)
     return False
 
 
-def cleanup(engine, *, customer_id, plant_id, product_id) -> None:
+def cleanup(engine, *, customer_id, plant_id, product_id, rc_counter=None) -> None:
     """Remove every row the test committed. account_entry is append-only: as the owner, the trigger is
     switched off inside this one transaction only (DDL is transactional in PostgreSQL)."""
     with engine.begin() as c:
@@ -244,13 +252,22 @@ def cleanup(engine, *, customer_id, plant_id, product_id) -> None:
         c.execute(text("delete from account_entry where customer_id = :id"), {"id": customer_id})
         c.execute(text("alter table account_entry enable trigger account_entry_no_update_delete"))
         c.execute(text("delete from override where customer_id = :id"), {"id": customer_id})
+        c.execute(text("delete from order_payment where customer_id = :id"), {"id": customer_id})
         c.execute(text("delete from concrete_order where plant_id = :id"), {"id": plant_id})
         c.execute(text("delete from customer where id = :id"), {"id": customer_id})
         c.execute(text("delete from product where id = :id"), {"id": product_id})
         c.execute(text("delete from plant where id = :id"), {"id": plant_id})
+        # Give back the Receipt numbers the committed payments took, so other tests' numbering holds.
+        if rc_counter is None:
+            c.execute(text("delete from doc_counter where series = 'RC' and plant_code = ''"))
+        else:
+            c.execute(
+                text("update doc_counter set last_value = :v where series = 'RC' and plant_code = ''"),
+                {"v": rc_counter},
+            )
 
 
-def test_concurrent_confirmations_never_create_debt(engine):
+def test_concurrent_account_debits_never_create_debt(engine):
     tag = uuid.uuid4().hex[:5].upper()
     plant = Plant(code=f"Z{tag}", name="Centrale concurrence")
     product = Product(code=f"Z-{tag}", name="Béton test")
@@ -284,9 +301,33 @@ def test_concurrent_confirmations_never_create_debt(engine):
         s.add_all(orders)
         s.commit()
     ids = {"customer_id": customer.id, "plant_id": plant.id, "product_id": product.id}
-    cashier = CurrentUser(
-        id=uuid.uuid4(), username="caisse-z", full_name="Caisse Z", role=Role.CASHIER, plant_ids=frozenset({plant.id})
+    # Two Cashiers, so B waits on the Customer's account lock and not on its own cash desk lock.
+    cashier_a, cashier_b = (
+        CurrentUser(
+            id=uuid.uuid4(),
+            username=f"caisse-z{i}",
+            full_name=f"Caisse Z{i}",
+            role=Role.CASHIER,
+            plant_ids=frozenset({plant.id}),
+        )
+        for i in (1, 2)
     )
+    with engine.connect() as c:
+        ids["rc_counter"] = c.execute(
+            text("select last_value from doc_counter where series = 'RC' and plant_code = ''")
+        ).scalar_one_or_none()
+
+    def debit(s: Session, order: Order, cashier: CurrentUser) -> Decimal | None:
+        result = record_order_payment(
+            s,
+            order_id=order.id,
+            method=OrderPaymentMethod.ACCOUNT_DEBIT,
+            amount=Decimal(TOTAL),
+            reference=None,
+            bank=None,
+            actor=cashier,
+        )
+        return result.confirmation.balance_after
     outcome: dict[str, object] = {}
     a_posted, b_started = threading.Event(), threading.Event()
     b_pid: list[int] = []
@@ -294,7 +335,7 @@ def test_concurrent_confirmations_never_create_debt(engine):
     def run_a():
         with Session(engine) as s:
             try:
-                outcome["A"] = confirm_payment(s, orders[0].id, cashier).balance_after
+                outcome["A"] = debit(s, orders[0], cashier_a)
                 a_posted.set()
                 # Hold the transaction (and the account lock) until B is waiting on that lock.
                 b_started.wait(10)
@@ -310,7 +351,7 @@ def test_concurrent_confirmations_never_create_debt(engine):
             try:
                 b_pid.append(s.execute(text("select pg_backend_pid()")).scalar_one())
                 b_started.set()
-                outcome["B"] = confirm_payment(s, orders[1].id, cashier).balance_after
+                outcome["B"] = debit(s, orders[1], cashier_b)
                 s.commit()
             except Exception as e:  # noqa: BLE001
                 outcome["B"] = e
@@ -325,13 +366,13 @@ def test_concurrent_confirmations_never_create_debt(engine):
         assert not any(t.is_alive() for t in threads)
         assert outcome["A"] == Decimal("6676.00")
         assert outcome["B_blocked"] is True  # B really waited on the account lock held by A
-        assert isinstance(outcome["B"], CashdeskError) and outcome["B"].code == "override_required"
+        assert isinstance(outcome["B"], CashdeskError) and outcome["B"].code == "insufficient_balance"
         with Session(engine) as s:
             statuses = {o.number: o.status for o in s.scalars(select(Order).where(Order.plant_id == plant.id))}
             charges = s.execute(
                 text("select count(*), sum(amount) from account_entry where customer_id = :id"), {"id": customer.id}
             ).one()
         assert statuses == {orders[0].number: OrderStatus.OPEN, orders[1].number: OrderStatus.AWAITING_PAYMENT}
-        assert tuple(charges) == (2, Decimal("6676.00"))  # the opening balance and one charge
+        assert tuple(charges) == (2, Decimal("6676.00"))  # the opening balance and one charge (an Account Debit posts no entry)
     finally:
         cleanup(engine, **ids)

@@ -66,7 +66,6 @@ def test_walk_in_order_needs_full_payment(agent_client, cashier_client, admin_cl
     assert (r.status_code, r.json()) == (409, {"detail": "override_required"})
     r = admin_client.post(f"/api/orders/{o['id']}/override", json={"reason": "Client pressé"})
     assert (r.status_code, r.json()) == (409, {"detail": "occasional_override_forbidden"})
-    dep = {"customer_id": o["customer_id"], "method": "cash", "amount": o["total_ttc"]}
-    assert cashier_client.post("/api/deposits", json=dep).status_code == 201
-    assert cashier_client.post(f"/api/orders/{o['id']}/confirm-payment").status_code == 200
+    r = cashier_client.post(f"/api/orders/{o['id']}/payments", json={"method": "cash", "amount": o["total_ttc"]})
+    assert r.json()["confirmation"] is not None, r.text  # paid in full: confirmed
     assert agent_client.get(f"/api/orders/{o['id']}").json()["status"] == "open"

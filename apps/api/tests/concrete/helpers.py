@@ -98,13 +98,10 @@ def client_for_plant(db: Session, plant, username: str, role: Role = Role.COMMER
 
 def confirmed_order(client_agent, cashier_client, db: Session, customer, **kw) -> dict:
     o = make_order(client_agent, db, customer, **kw)
-    total = o["total_ttc"]
-    r_dep = cashier_client.post(
-        "/api/deposits", json={"customer_id": str(customer.id), "method": "cash", "amount": total}
-    )
-    assert r_dep.status_code == 201, r_dep.text
-    r_conf = cashier_client.post(f"/api/orders/{o['id']}/confirm-payment")
-    assert r_conf.status_code == 200, r_conf.text
+    # ADR 0004: the cash payment that covers the total confirms the Order (credit + charge net to zero).
+    r_pay = cashier_client.post(f"/api/orders/{o['id']}/payments", json={"method": "cash", "amount": o["total_ttc"]})
+    assert r_pay.status_code == 201, r_pay.text
+    assert r_pay.json()["confirmation"] is not None, r_pay.text
     return client_agent.get(f"/api/orders/{o['id']}").json()
 
 

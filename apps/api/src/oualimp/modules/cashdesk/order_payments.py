@@ -21,7 +21,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from oualimp.clock import algiers_day, day_bounds_utc, now_utc
-from oualimp.modules.accounts import EntryKind, lock_account, post_entry
+from oualimp.modules.accounts import AccountEntry, EntryKind, lock_account, post_entry
 from oualimp.modules.audit import record_event
 from oualimp.modules.cashdesk.available import available_balance
 from oualimp.modules.cashdesk.closings import is_closed, lock_cashier
@@ -31,9 +31,11 @@ from oualimp.modules.cashdesk.errors import CashdeskError
 from oualimp.modules.cashdesk.models import OrderPayment, OrderPaymentMethod, RefundDecision
 from oualimp.modules.concrete import (
     ConcreteError,
+    Order,
     OrderKind,
     PayableCharge,
     PendingCharge,
+    applied_increase_ids,
     list_payable,
     lock_paid_charge,
     open_charge,
@@ -174,15 +176,21 @@ def _confirm_internal(charge: PendingCharge) -> ConfirmationResult:
 
 
 def paid_by_charge(db: Session, order_ids: list[uuid.UUID]) -> dict[tuple[uuid.UUID, uuid.UUID | None], Decimal]:
-    """Non-cancelled Order Payments of these Orders, summed per charge (order_id, increase_id)."""
+    """Non-cancelled Order Payments of these Orders, summed per charge (order_id, increase_id), counted
+    the way `amount_paid` counts them: an applied increase's payments go to its Order."""
     if not order_ids:
         return {}
+    applied = applied_increase_ids(db, order_ids)
     stmt = (
         select(OrderPayment.order_id, OrderPayment.increase_id, func.sum(OrderPayment.amount))
         .where(OrderPayment.order_id.in_(order_ids), OrderPayment.cancelled_at.is_(None))
         .group_by(OrderPayment.order_id, OrderPayment.increase_id)
     )
-    return {(o, i): Decimal(s) for o, i, s in db.execute(stmt)}
+    paid: dict[tuple[uuid.UUID, uuid.UUID | None], Decimal] = {}
+    for o, i, s in db.execute(stmt):
+        key = (o, None if i in applied else i)
+        paid[key] = paid.get(key, Decimal("0.00")) + Decimal(s)
+    return paid
 
 
 def queue(db: Session, actor: CurrentUser, *, limit: int = 200) -> list[QueueItem]:
@@ -219,10 +227,12 @@ def cancel_order_payment(db: Session, payment_id: uuid.UUID, *, reason: str, act
     """Cancel by reversal (ADR 0004): the payment stays, its Receipt shows it cancelled, its number is never
     reused, and the credit it posted gets a negative entry. A Cashier may cancel only their own payment
     of today, before their Cash Closing, while its charge is still unpaid. An Admin may also cancel a
-    payment of a confirmed Order without Withdrawals: the Order goes back to awaiting payment and its
-    charge is reversed by an entry too. An Override used to confirm it stays used: confirming the Order
-    again with something left unpaid needs a new one. Refused once money has gone back from the Order
-    (a Refund Decision, e.g. a reduction), since its charge no longer matches its total.
+    payment of a confirmed Order without Withdrawals: the Order goes back to awaiting payment and every
+    charge posted on it (its own and its applied increases') is reversed by an entry. A payment of an
+    applied increase reopens only that increase: its quantity comes off the Order and its charge is
+    reversed. An Override used to confirm it stays used: confirming again with something left unpaid
+    needs a new one. Refused once money has gone back from the Order (a Refund Decision, e.g. a
+    reduction): a cash Refund may already have left the desk, so reopening would count it twice.
 
     Lock order: paying cashier -> order row (`lock_paid_charge`) -> payment row -> account -> audit. The
     paying Cashier's lock (also for an Admin) serialises with their Cash Closing."""
@@ -240,7 +250,7 @@ def cancel_order_payment(db: Session, payment_id: uuid.UUID, *, reason: str, act
     try:
         charge = lock_paid_charge(db, actor, order_id=found.order_id, increase_id=found.increase_id)
     except ConcreteError as e:
-        if cashier and e.code in ("order_has_withdrawals", "charge_not_reopenable"):
+        if cashier and e.code in ("order_has_withdrawals", "charge_not_reopenable", "increase_pending"):
             raise CashdeskError("cancel_not_allowed") from None  # a Cashier never reopens an Order
         raise
     payment = db.scalar(
@@ -277,12 +287,14 @@ def cancel_order_payment(db: Session, payment_id: uuid.UUID, *, reason: str, act
             note=reason,
         )
     if not charge.awaiting:
-        if order.customer_id is not None and charge.amount > 0:
+        # An increase: what it was charged. The Order: everything charged on it, read from the ledger.
+        charged = charge.amount if charge.increase_id is not None else _charged_on_order(db, order)
+        if order.customer_id is not None and charged > 0:
             post_entry(
                 db,
                 customer_id=order.customer_id,
                 kind=EntryKind.REVERSAL,
-                amount=charge.amount,
+                amount=charged,
                 actor=actor,
                 label=order.number,
                 ref_type="order",
@@ -303,7 +315,23 @@ def cancel_order_payment(db: Session, payment_id: uuid.UUID, *, reason: str, act
             "method": payment.method.value,
             "amount": to_str(payment.amount),
             "reason": reason,
-            "order_reopened": not charge.awaiting,
+            "order_reopened": not charge.awaiting and charge.increase_id is None,
+            "increase_reopened": not charge.awaiting and charge.increase_id is not None,
         },
     )
     return payment
+
+
+def _charged_on_order(db: Session, order: Order) -> Decimal:
+    """Net of the charges posted on a confirmed Order (its own and its increases'), less those reversed."""
+    if order.customer_id is None:
+        return Decimal("0.00")
+    total = db.scalar(
+        select(func.coalesce(func.sum(AccountEntry.amount), 0)).where(
+            AccountEntry.customer_id == order.customer_id,
+            AccountEntry.ref_type == "order",
+            AccountEntry.ref_id == order.id,
+            AccountEntry.kind.in_([EntryKind.ORDER_CHARGE, EntryKind.REVERSAL]),
+        )
+    )
+    return -Decimal(total).quantize(Decimal("0.01"))

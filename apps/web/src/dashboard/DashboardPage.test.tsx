@@ -79,7 +79,7 @@ describe("DashboardPage", () => {
     expect(screen.getByText("Ali Caissier")).toBeInTheDocument();
   });
 
-  it("marks an expired override apart from a used one", async () => {
+  it("marks expired and voided overrides apart from a used one", async () => {
     mockMe(ADMIN);
     const base = dashboardFixture().overrides[0];
     serve(() =>
@@ -88,6 +88,7 @@ describe("DashboardPage", () => {
           overrides: [
             { ...base, used: true },
             { ...base, order_id: "o2", order_number: "CMD-P1-2026-000008", expired: true },
+            { ...base, order_id: "o3", order_number: "CMD-P1-2026-000009", voided: true },
           ],
         }),
       ),
@@ -98,6 +99,10 @@ describe("DashboardPage", () => {
     const expired = screen.getByRole("row", { name: /CMD-P1-2026-000008/ });
     expect(within(expired).getByText("Expiré")).toBeInTheDocument();
     expect(within(expired).queryByText("Utilisé")).not.toBeInTheDocument();
+    expect(within(expired).queryByText("Annulé")).not.toBeInTheDocument();
+    const voided = screen.getByRole("row", { name: /CMD-P1-2026-000009/ });
+    expect(within(voided).getByText("Annulé")).toBeInTheDocument();
+    expect(within(voided).queryByText("Expiré")).not.toBeInTheDocument();
   });
 
   it("says when the list of debts is cut", async () => {

@@ -292,7 +292,8 @@ def _run_cancel_hooks(db: Session, order: Order, reason: str, actor: CurrentUser
 
 
 def cancel_order(db: Session, order_id: uuid.UUID, *, reason: str, actor: CurrentUser) -> Order:
-    """Only an Order still awaiting confirmation; nothing touches the ledger."""
+    """Only an Order still awaiting payment. Its non-cancelled Order Payments are held in a Refund
+    Decision by the cash desk's cancel hook (ADR 0004)."""
     order = lock_order(db, order_id, actor)
     if order.status is not OrderStatus.AWAITING_PAYMENT:
         raise ConcreteError("order_not_cancellable")
@@ -368,7 +369,7 @@ def apply_quote(order: Order, q: pricing.Quote) -> Decimal:
 
 
 def change_discount(db: Session, order_id: uuid.UUID, *, discount_pct: Decimal, actor: CurrentUser) -> Order:
-    """Manager action on a sale awaiting confirmation. Totals are recomputed from the prices
+    """Manager action on a sale awaiting payment. Totals are recomputed from the prices
     stored on the Order, never from the current Price List."""
     order = lock_order(db, order_id, actor)
     if order.kind is not OrderKind.SALE:

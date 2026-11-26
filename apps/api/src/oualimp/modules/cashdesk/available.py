@@ -4,7 +4,7 @@ The balance counts every Order Payment credit, but money already paid toward a c
 confirmed belongs to that charge: a cash or cheque payment sits on the balance until the charge is
 posted, and an Account Debit posts nothing, so its amount is still on the balance too. Both are taken
 off. Never below zero: an existing Debt leaves nothing to debit.
-Money held in a Refund Decision is to be taken off too once Refund Decisions exist (slice 5).
+Money held in a pending Refund Decision is taken off too (`held_on_balance`).
 Read these under the Customer's account lock (`lock_account`) when acting on them."""
 
 import uuid

@@ -25,9 +25,12 @@ def upgrade() -> None:
 
     # What an Override covers; null on Overrides granted before this revision.
     op.add_column("override", sa.Column("remainder", sa.Numeric(14, 2), nullable=True))
-    # Managers lose the right: unused Overrides granted before (often by a Manager) are voided, the
-    # Cashier asks an Admin again if the Order still needs one.
-    op.execute("update override set used_at = now(), debt_after = null where used_at is null")
+    # Managers lose the right (spec #47): unused Overrides granted by anyone but an Admin expire (kept as
+    # history); the Cashier asks an Admin again if the Order still needs one. Admin Overrides stay valid.
+    op.execute(
+        "update override set used_at = now(), debt_after = null where used_at is null"
+        " and approved_by not in (select id from app_user where role = 'admin')"
+    )
 
     status = postgresql.ENUM("pending", "approved", "refused", "voided", name="override_request_status")
     op.create_table(

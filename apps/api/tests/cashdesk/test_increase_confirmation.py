@@ -58,7 +58,7 @@ def test_increase_with_a_remainder_without_override_posts_nothing(agent_client, 
     r = cashier_client.post(f"/api/order-increases/{inc['id']}/confirm-payment")
     assert (r.status_code, r.json()) == (409, {"detail": "override_required"})
     acc = account(cashier_client, customer)
-    assert (acc["balance"], [e["kind"] for e in acc["entries"]]) == ("0.00", ["order_charge", "deposit"])
+    assert (acc["balance"], [e["kind"] for e in acc["entries"]]) == ("0.00", ["order_charge", "order_payment"])
     order = agent_client.get(f"/api/orders/{o['id']}").json()
     assert (order["quantity_m3"], order["pending_increase"]["id"]) == ("2.00", inc["id"])
 

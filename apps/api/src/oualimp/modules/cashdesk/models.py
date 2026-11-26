@@ -159,6 +159,9 @@ class Override(UUIDPk, Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     debt_after: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    # Set when the Override expired unused because Overrides became Admin-only (migrations 0025/0029);
+    # an Override voided by a close or cancel has `used_at` with neither `debt_after` nor this.
+    expired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class OverrideRequestStatus(StrEnum):

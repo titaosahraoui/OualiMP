@@ -442,3 +442,31 @@ def test_deposit_backing_held_cancelled_account_debit_cannot_be_cancelled(
 
 
 
+
+
+def test_cancelling_a_partly_paid_increase_holds_what_was_paid(
+    agent_client, cashier_client, admin_client, db, customer, freezer
+):
+    """Spec #45: money going back is held. A cancelled increase's payments do not become usable."""
+    freezer.move_to("2026-11-18T10:00:00Z")
+    o = confirmed_order(agent_client, cashier_client, db, customer)  # balance 0.00
+    inc = agent_client.post(f"/api/orders/{o['id']}/increases", json={"quantity_m3": "1.00"}).json()  # 11662.00
+    r = cashier_client.post(f"/api/order-increases/{inc['id']}/payments", json={"method": "cash", "amount": "5000.00"})
+    assert (r.status_code, r.json()["confirmation"]) == (201, None)
+
+    assert agent_client.post(f"/api/order-increases/{inc['id']}/cancel").status_code == 200
+
+    acc = account(cashier_client, customer)
+    assert (acc["balance"], acc["held"]) == ("5000.00", "5000.00")
+    o2 = make_order(agent_client, db, customer)
+    assert cashier_client.get(f"/api/orders/{o2['id']}/payment").json()["available_balance"] == "0.00"
+    (dec,) = admin_client.get("/api/refund-decisions").json()
+    assert (dec["order_id"], dec["amount"], dec["source"]) == (o["id"], "5000.00", "cancellation")
+
+
+def test_cancelling_an_unpaid_increase_holds_nothing(agent_client, cashier_client, admin_client, db, customer, freezer):
+    freezer.move_to("2026-11-18T10:00:00Z")
+    o = confirmed_order(agent_client, cashier_client, db, customer)
+    inc = agent_client.post(f"/api/orders/{o['id']}/increases", json={"quantity_m3": "1.00"}).json()
+    assert agent_client.post(f"/api/order-increases/{inc['id']}/cancel").status_code == 200
+    assert admin_client.get("/api/refund-decisions").json() == []
