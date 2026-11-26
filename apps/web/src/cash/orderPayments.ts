@@ -11,9 +11,11 @@ export type OrderPayment = components["schemas"]["OrderPaymentOut"];
 export type OrderPaymentMethod = components["schemas"]["OrderPaymentMethod"];
 export type OrderPaymentIn = components["schemas"]["OrderPaymentIn"];
 export type QueueItem = components["schemas"]["QueueItemOut"];
+export type Refund = components["schemas"]["RefundOut"];
 
 export const ORDER_PAYMENTS_KEY = ["order-payments"] as const;
 export const CASH_QUEUE_KEY = ["cash-queue"] as const;
+export const REFUNDS_KEY = ["refunds"] as const;
 
 /** What waits at the cash desk, oldest first: sales awaiting payment and pending quantity increases. */
 export function useCashQueue() {
@@ -77,5 +79,49 @@ export function usePayCharge(orderId: string, increaseId: string | null) {
         queryClient.invalidateQueries({ queryKey: CUSTOMERS_KEY }),
       ]);
     },
+  });
+}
+
+/** Pending cash Refunds waiting to be paid out at the desk. */
+export function useRefundQueue() {
+  return useQuery({
+    queryKey: [...REFUNDS_KEY, "pending"],
+    queryFn: async () => {
+      const { data, error } = await api.GET("/api/refunds", { params: { query: { pending: true } } });
+      if (!data) throw new ApiError(errorCode(error));
+      return data;
+    },
+  });
+}
+
+/** Today's paid cash Refunds (a Cashier sees only their own). */
+export function usePaidRefundsOfDay(day?: string) {
+  return useQuery({
+    queryKey: [...REFUNDS_KEY, "day", day ?? "today"],
+    queryFn: async () => {
+      const { data, error } = await api.GET("/api/refunds", { params: { query: { day } } });
+      if (!data) throw new ApiError(errorCode(error));
+      return data;
+    },
+  });
+}
+
+/** Cashier pays out a queued cash Refund and receives its Receipt. */
+export function usePayRefund() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (refundId: string) => {
+      const { data, error } = await api.POST("/api/refunds/{refund_id}/pay", {
+        params: { path: { refund_id: refundId } },
+      });
+      if (!data) throw new ApiError(errorCode(error));
+      return data;
+    },
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: REFUNDS_KEY }),
+        queryClient.invalidateQueries({ queryKey: CUSTOMERS_KEY }),
+        queryClient.invalidateQueries({ queryKey: ORDERS_KEY }),
+      ]),
   });
 }

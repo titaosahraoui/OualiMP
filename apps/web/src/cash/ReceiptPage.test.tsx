@@ -64,3 +64,28 @@ it("links back to the cash desk", async () => {
   expect(back).toHaveAttribute("href", "/cash");
   expect(back.closest(".no-print")).not.toBeNull();
 });
+
+it("shows a cash Refund receipt", async () => {
+  server.use(
+    http.get("*/api/refunds/ref1/receipt", () =>
+      HttpResponse.json({
+        company_name: "Béton Ouali",
+        number: "RC-2026-000009",
+        at: "2026-11-18T09:05:00Z",
+        customer: { display_name: "Sarl Batir", phone: "+213550123456", nif: "123456789012345" },
+        order_number: "CMD-P1-2026-000001",
+        source: "close_early",
+        reason: "Chantier terminé",
+        amount: "21063.00",
+        cashier_name: "Ali Caissier",
+      }),
+    ),
+  );
+  renderApp("/cash/refund-receipts/ref1");
+  expect(await screen.findByText("REÇU DE REMBOURSEMENT")).toBeInTheDocument();
+  expect(screen.getByText("RC-2026-000009")).toBeInTheDocument();
+  expect(screen.getByText("CMD-P1-2026-000001")).toBeInTheDocument();
+  expect(screen.getByText("Chantier terminé")).toBeInTheDocument();
+  expect(screen.getByText(/^21\s063,00\sDA$/)).toBeInTheDocument();
+  expect(screen.getByText("Le client")).toBeInTheDocument();
+});

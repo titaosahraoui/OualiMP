@@ -22,7 +22,19 @@ function isFiltered(f: Filters): boolean {
   return f.actor !== null || f.entityType !== null || f.from !== "" || f.to !== "";
 }
 /** The object kinds an investigation filters on, in menu order. */
-const ENTITY_TYPES = ["order", "withdrawal", "deposit", "customer", "vehicle", "driver", "user", "price_list", "override"];
+const ENTITY_TYPES = [
+  "order",
+  "withdrawal",
+  "deposit",
+  "customer",
+  "vehicle",
+  "driver",
+  "user",
+  "price_list",
+  "override",
+  "refund_decision",
+  "refund",
+];
 
 /** Fields shown in details, in display order; identifying fields (code, username) are shown as the item. */
 const DETAIL_FIELDS = [
@@ -78,9 +90,11 @@ function itemLabel(t: TFunction, e: Event): string {
   if (e.entity_type === "price_list") return t("audit.item.price_list");
   if (e.entity_type === "order") return t("audit.item.order", { number: d.number ?? "" });
   if (e.entity_type === "override") return t("audit.item.override");
+  if (e.entity_type === "refund_decision") return t("audit.item.refund_decision");
   // Older events may lack the name: they still read as their kind ("Véhicule").
   const named = (kind: string, value: unknown, key: string) =>
     value ? t(`audit.item.${kind}`, { [key]: value }) : t(`audit.item.${kind}Any`);
+  if (e.entity_type === "refund") return named("refund", d.number, "number");
   if (e.entity_type === "withdrawal") return named("withdrawal", d.number, "number");
   if (e.entity_type === "adjustment") return named("adjustment", d.withdrawal_number, "number");
   if (e.entity_type === "vehicle") return named("vehicle", d.plate, "plate");

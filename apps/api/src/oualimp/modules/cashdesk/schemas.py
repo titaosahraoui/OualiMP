@@ -4,7 +4,13 @@ from enum import StrEnum
 
 from pydantic import BaseModel
 
-from oualimp.modules.cashdesk.models import DepositMethod, OrderPaymentMethod, OverrideRequestStatus
+from oualimp.modules.cashdesk.models import (
+    DepositMethod,
+    OrderPaymentMethod,
+    OverrideRequestStatus,
+    RefundDecisionStatus,
+    RefundSource,
+)
 from oualimp.modules.concrete import OrderKind, OrderStatus
 from oualimp.money import Money, PositiveMoney, SignedMoney
 from oualimp.text import optional_text, required_text
@@ -215,3 +221,47 @@ class QueueItemOut(BaseModel):
     total_ttc: Money
     paid: Money
     left_to_pay: Money
+
+
+class RefundDecisionOut(BaseModel):
+    id: uuid.UUID
+    order_id: uuid.UUID
+    order_number: str
+    customer_id: uuid.UUID
+    customer_name: str
+    source: RefundSource
+    amount: Money
+    reason: str
+    status: RefundDecisionStatus
+    created_by_name: str
+    created_at: datetime
+    decided_by_name: str | None
+    decided_at: datetime | None
+
+
+class RefundOut(BaseModel):
+    id: uuid.UUID
+    decision_id: uuid.UUID
+    order_id: uuid.UUID
+    order_number: str
+    customer_id: uuid.UUID
+    customer_name: str
+    source: RefundSource
+    reason: str
+    amount: Money
+    number: str | None
+    cashier_name: str | None
+    paid_at: datetime | None
+    created_at: datetime
+
+
+class RefundReceiptOut(BaseModel):
+    company_name: str
+    number: str
+    at: datetime
+    customer: ReceiptCustomer
+    order_number: str
+    source: RefundSource
+    reason: str
+    amount: Money
+    cashier_name: str

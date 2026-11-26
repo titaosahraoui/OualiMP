@@ -16,6 +16,7 @@ class EntryKind(StrEnum):
     ORDER_CREDIT = "order_credit"
     ORDER_PAYMENT = "order_payment"
     ADJUSTMENT = "adjustment"
+    REFUND = "refund"
     REVERSAL = "reversal"
 
 
@@ -29,6 +30,7 @@ class AccountEntry(UUIDPk, Base):
         CheckConstraint("kind <> 'order_charge' or amount < 0", name="account_entry_charge_negative"),
         CheckConstraint("kind <> 'order_credit' or amount > 0", name="account_entry_credit_positive"),
         CheckConstraint("kind <> 'order_payment' or amount > 0", name="account_entry_order_payment_positive"),
+        CheckConstraint("kind <> 'refund' or amount < 0", name="account_entry_refund_negative"),
         Index("ix_account_entry_customer_seq", "customer_id", "seq"),
     )
 

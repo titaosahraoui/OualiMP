@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 from oualimp.clock import now_utc
 from oualimp.modules.accounts import EntryKind, balance, lock_account, post_entry
 from oualimp.modules.audit import record_event
-from oualimp.modules.cashdesk.available import available_balance
+from oualimp.modules.cashdesk.available import available_balance, held_on_balance
 from oualimp.modules.cashdesk.errors import CashdeskError
 from oualimp.modules.cashdesk.models import OrderPayment, Override, OverrideRequest, OverrideRequestStatus
 from oualimp.modules.concrete import Charge, Order, OrderKind, PendingCharge, open_charge, peek_charge
@@ -91,6 +91,7 @@ def _preview(db: Session, charge: Charge) -> PaymentPreview:
     current = balance(db, customer.id)
     after = current - charge.amount
     paid = amount_paid(db, order.id, charge.increase_id)
+    held = held_on_balance(db, customer.id)
     return PaymentPreview(
         order_id=order.id,
         number=order.number,
@@ -102,7 +103,7 @@ def _preview(db: Session, charge: Charge) -> PaymentPreview:
         balance=current,
         available_balance=available_balance(db, customer.id),
         balance_after=after,
-        covered=paid >= charge.amount or after >= 0,
+        covered=paid >= charge.amount or (after - held) >= 0,
         override=unused_override(db, order.id),
         override_request=pending_request(db, order.id),
     )
@@ -130,7 +131,7 @@ def _confirm(db: Session, charge: PendingCharge, actor: CurrentUser) -> Confirma
     lock_account(db, customer.id)  # before balance(): concurrent confirmations for one Customer serialise here
     after = balance(db, customer.id) - charge.amount
     left = charge.amount - amount_paid(db, order.id, charge.increase_id)
-    needed = left > 0 and after < 0
+    needed = left > 0 and (after - held_on_balance(db, customer.id)) < 0
     override = unused_override(db, order.id, lock=True)
     if needed and override is None:
         raise CashdeskError("override_required")

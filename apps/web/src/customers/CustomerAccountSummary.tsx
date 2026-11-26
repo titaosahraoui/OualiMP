@@ -52,6 +52,11 @@ export function CustomerAccountSummary({
           <>
             <Line label={t("account.balance")} value={a.balance} color={negative(a.balance) ? "red" : undefined} strong />
             <Line label={t("account.debt")} value={a.debt} color={negative(a.balance) ? "red" : undefined} />
+            {(toCents(a.held ?? "0.00") ?? 0n) > 0n && (
+              <Text size="sm" c="orange">
+                {t("account.heldLine", { amount: formatDzd(a.held ?? "0.00") })}
+              </Text>
+            )}
             {children?.(a)}
           </>
         )}

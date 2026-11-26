@@ -24,9 +24,10 @@ function Line({ label, value }: { label: string; value: string | null }) {
 }
 
 type OrderLines = { order_number: string; is_increase: boolean; charge_ttc: string; left_after: string };
+type RefundLines = { order_number: string; reason: string };
 
-/** The Receipt of an Account Top-up (Deposit) or of an Order Payment: one numbering series for both. */
-export function ReceiptPage({ kind = "deposit" }: { kind?: "deposit" | "order" }) {
+/** The Receipt of an Account Top-up (Deposit), an Order Payment, or a cash Refund: one numbering series. */
+export function ReceiptPage({ kind = "deposit" }: { kind?: "deposit" | "order" | "refund" }) {
   const { t } = useTranslation();
   const { id = "" } = useParams();
   const receipt = useQuery({
@@ -40,6 +41,13 @@ export function ReceiptPage({ kind = "deposit" }: { kind?: "deposit" | "order" }
         if (!data) throw new ApiError(errorCode(error));
         return data;
       }
+      if (kind === "refund") {
+        const { data, error } = await api.GET("/api/refunds/{refund_id}/receipt", {
+          params: { path: { refund_id: id } },
+        });
+        if (!data) throw new ApiError(errorCode(error));
+        return data;
+      }
       const { data, error } = await api.GET("/api/deposits/{deposit_id}/receipt", {
         params: { path: { deposit_id: id } },
       });
@@ -48,7 +56,12 @@ export function ReceiptPage({ kind = "deposit" }: { kind?: "deposit" | "order" }
     },
   });
   const r = receipt.data;
-  const order = r && "order_number" in r ? (r as unknown as OrderLines) : null;
+  const order = r && "charge_ttc" in r ? (r as unknown as OrderLines) : null;
+  const refund = kind === "refund" && r ? (r as unknown as RefundLines) : null;
+  const cancelledAt = r && "cancelled_at" in r ? (r.cancelled_at as string | null) : null;
+  const method = r && "method" in r ? (r.method as string) : kind === "refund" ? "cash" : null;
+  const reference = r && "reference" in r ? (r.reference as string | null) : null;
+  const bank = r && "bank" in r ? (r.bank as string | null) : null;
 
   return (
     <Stack>
@@ -64,13 +77,13 @@ export function ReceiptPage({ kind = "deposit" }: { kind?: "deposit" | "order" }
             <Button onClick={() => window.print()}>{t("receipt.print")}</Button>
           </Group>
           <div className="receipt">
-            {r.cancelled_at && <div className="receipt-cancelled">{t("receipt.cancelled")}</div>}
+            {cancelledAt && <div className="receipt-cancelled">{t("receipt.cancelled")}</div>}
             <Stack gap="xs">
               <Text ta="center" fw={700} size="lg">
                 {r.company_name}
               </Text>
               <Title order={3} ta="center">
-                {order ? t("receipt.orderTitle") : t("receipt.title")}
+                {refund ? t("receipt.refundTitle") : order ? t("receipt.orderTitle") : t("receipt.title")}
               </Title>
               <Line label={t("receipt.number")} value={r.number} />
               <Line label={t("receipt.date")} value={formatDateTime(r.at)} />
@@ -86,9 +99,15 @@ export function ReceiptPage({ kind = "deposit" }: { kind?: "deposit" | "order" }
                   <Line label={t("receipt.chargeTtc")} value={formatDzd(order.charge_ttc)} />
                 </>
               )}
-              <Line label={t("receipt.method")} value={t(`methods.${r.method}`)} />
-              <Line label={t("receipt.reference")} value={r.reference} />
-              <Line label={t("receipt.bank")} value={r.bank} />
+              {refund && (
+                <>
+                  <Line label={t("receipt.order")} value={refund.order_number} />
+                  <Line label={t("receipt.reason")} value={refund.reason} />
+                </>
+              )}
+              <Line label={t("receipt.method")} value={method ? t(`methods.${method}`) : null} />
+              <Line label={t("receipt.reference")} value={reference} />
+              <Line label={t("receipt.bank")} value={bank} />
               <Line label={t("receipt.amount")} value={formatDzd(r.amount)} />
               {order && <Line label={t("receipt.leftAfter")} value={formatDzd(order.left_after)} />}
               <Line label={t("receipt.cashier")} value={r.cashier_name} />

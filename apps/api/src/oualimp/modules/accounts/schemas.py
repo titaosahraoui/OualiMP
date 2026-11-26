@@ -1,10 +1,11 @@
 import uuid
 from datetime import datetime
+from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict
 
 from oualimp.modules.accounts.models import EntryKind
-from oualimp.money import SignedMoney
+from oualimp.money import Money, SignedMoney
 
 
 class EntryOut(BaseModel):
@@ -27,5 +28,6 @@ class AccountOut(BaseModel):
     customer_id: uuid.UUID
     balance: SignedMoney
     debt: SignedMoney
+    held: Money = Decimal("0.00")
     entries: list[EntryOut]
     next_before: int | None

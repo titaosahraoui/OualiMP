@@ -28,6 +28,7 @@ const ACCOUNT: Account = {
   customer_id: CUSTOMER.id,
   balance: "-75.00",
   debt: "75.00",
+  held: "0.00",
   next_before: null,
   entries: [
     { seq: 2, at: "2026-11-10T09:00:00Z", kind: "order_charge", amount: "-175.00", balance_after: "-75.00", label: "BC-1", ref_type: "order", ref_id: "o4", note: null, actor_name: "Karim" },
@@ -159,4 +160,14 @@ describe("walk-in customer", () => {
     await screen.findByText("Sarl Batir");
     expect(screen.queryByRole("button", { name: "Enregistrer comme client habituel" })).toBeNull();
   });
+});
+
+it("shows held money waiting for Admin decision when held > 0", async () => {
+  mockMe(AGENT);
+  server.use(
+    http.get("*/api/customers/:id", () => HttpResponse.json(CUSTOMER)),
+    http.get("*/api/customers/:id/account", () => HttpResponse.json({ ...ACCOUNT, held: "10000.00" })),
+  );
+  renderApp(`/customers/${CUSTOMER.id}`);
+  expect(await screen.findByText(/Bloqué en attente de décision : 10\s000,00\sDA/)).toBeInTheDocument();
 });

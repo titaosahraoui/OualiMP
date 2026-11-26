@@ -5,7 +5,7 @@ Payment Confirmation through the pending charge (`peek_charge`, `open_charge`, `
 the gate through `lookup_delivery_note` and `record_gate_exit`."""
 
 from oualimp.modules.concrete.api import router
-from oualimp.modules.concrete.changes import register_increase_cancel_hook
+from oualimp.modules.concrete.changes import PendingReturn, register_increase_cancel_hook, register_return_hook
 from oualimp.modules.concrete.errors import ConcreteError
 from oualimp.modules.concrete.models import (
     Adjustment,
@@ -17,7 +17,7 @@ from oualimp.modules.concrete.models import (
     Withdrawal,
     WithdrawalStatus,
 )
-from oualimp.modules.concrete.orders import register_close_hook
+from oualimp.modules.concrete.orders import register_cancel_hook, register_close_hook
 from oualimp.modules.concrete.payments import (
     Charge,
     PayableCharge,
@@ -46,6 +46,7 @@ __all__ = [
     "OrderStatus",
     "PayableCharge",
     "PendingCharge",
+    "PendingReturn",
     "Withdrawal",
     "WithdrawalStatus",
     "create_withdrawal",
@@ -57,7 +58,9 @@ __all__ = [
     "payable_charges_of",
     "peek_charge",
     "record_gate_exit",
+    "register_cancel_hook",
     "register_close_hook",
     "register_increase_cancel_hook",
+    "register_return_hook",
     "router",
 ]

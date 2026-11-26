@@ -2,7 +2,7 @@
 from concrete.helpers import confirmed_order
 
 
-def test_adjustment_returns_quantity_and_credits(agent_client, cashier_client, guard_client, manager_client, db, customer, freezer):
+def test_adjustment_returns_quantity_and_credits(agent_client, cashier_client, guard_client, manager_client, admin_client, db, customer, freezer):
     freezer.move_to("2026-11-18T10:00:00Z")
     o = confirmed_order(agent_client, cashier_client, db, customer)  # 2.00 m³
     w = agent_client.post(
@@ -13,7 +13,7 @@ def test_adjustment_returns_quantity_and_credits(agent_client, cashier_client, g
     guard_client.post("/api/gate/exits", json={"number": w["number"]})
     assert agent_client.get(f"/api/orders/{o['id']}").json()["status"] == "completed"
 
-    # Manager creates adjustment: returns 0.50 m³ and credits 1000.00 DZD
+    # Manager creates adjustment: returns 0.50 m³ and holds 1000.00 DZD credit
     r_adj = manager_client.post(
         f"/api/withdrawals/{w['id']}/adjustments",
         json={"quantity_returned_m3": "0.50", "credit_amount": "1000.00", "reason": "Béton déclassé"},
@@ -26,7 +26,9 @@ def test_adjustment_returns_quantity_and_credits(agent_client, cashier_client, g
     o2 = agent_client.get(f"/api/orders/{o['id']}").json()
     assert (o2["status"], o2["withdrawn_m3"], o2["remaining_m3"]) == ("in_progress", "1.50", "0.50")
 
-    # Ledger entry for adjustment
+    # Held until Admin decides account credit
+    (d,) = admin_client.get("/api/refund-decisions").json()
+    assert admin_client.post(f"/api/refund-decisions/{d['id']}/credit").status_code == 200
     entries = cashier_client.get(f"/api/customers/{customer.id}/account").json()["entries"]
     adj_entries = [e for e in entries if e["kind"] == "adjustment"]
     assert len(adj_entries) == 1

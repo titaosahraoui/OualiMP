@@ -208,3 +208,82 @@ class OverrideRequest(UUIDPk, Base):
         self.decided_by_name = by_name
         self.decided_at = at
         self.decision_reason = reason
+
+
+class RefundSource(StrEnum):
+    REDUCTION = "reduction"
+    CLOSE_EARLY = "close_early"
+    CANCELLATION = "cancellation"
+    ADJUSTMENT = "adjustment"
+
+
+class RefundDecisionStatus(StrEnum):
+    PENDING = "pending"
+    ACCOUNT_CREDIT = "account_credit"
+    CASH_REFUND = "cash_refund"
+
+
+class RefundDecision(UUIDPk, Base):
+    """Money going back to a Customer (reduction, early close, cancellation of paid Order, or adjustment)
+    held until an Admin chooses credit to the Customer Account or a cash Refund (ADR 0004)."""
+
+    __tablename__ = "refund_decision"
+    __table_args__ = (
+        CheckConstraint("amount > 0", name="refund_decision_amount_positive"),
+        Index("ix_refund_decision_customer_status", "customer_id", "status"),
+    )
+
+    order_id: Mapped[uuid.UUID]
+    order_number: Mapped[str] = mapped_column(String(32))
+    customer_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("customer.id"))
+    source: Mapped[RefundSource] = mapped_column(
+        Enum(RefundSource, name="refund_source", values_callable=lambda e: [m.value for m in e])
+    )
+    ref_type: Mapped[str | None] = mapped_column(String(32))
+    ref_id: Mapped[uuid.UUID | None]
+    label: Mapped[str | None] = mapped_column(String(32))
+    amount: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    reason: Mapped[str] = mapped_column(String(500))
+    status: Mapped[RefundDecisionStatus] = mapped_column(
+        Enum(RefundDecisionStatus, name="refund_decision_status", values_callable=lambda e: [m.value for m in e])
+    )
+    created_by: Mapped[uuid.UUID]
+    created_by_name: Mapped[str] = mapped_column(String(120))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    decided_by: Mapped[uuid.UUID | None]
+    decided_by_name: Mapped[str | None] = mapped_column(String(120))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    customer: Mapped[Customer] = relationship(lazy="joined")
+
+    def decide(self, status: RefundDecisionStatus, *, by: uuid.UUID, by_name: str, at: datetime) -> None:
+        """Record the Admin's decision on this Refund Decision."""
+        self.status = status
+        self.decided_by = by
+        self.decided_by_name = by_name
+        self.decided_at = at
+
+
+class Refund(UUIDPk, Base):
+    """Cash Refund queued for payout by a Cashier after an Admin's Refund Decision (ADR 0004)."""
+
+    __tablename__ = "refund"
+    __table_args__ = (
+        CheckConstraint("amount > 0", name="refund_amount_positive"),
+        Index("ix_refund_paid_at", "paid_at"),
+        Index("ix_refund_customer_paid", "customer_id", "paid_at"),
+    )
+
+    decision_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("refund_decision.id"), unique=True)
+    order_id: Mapped[uuid.UUID]
+    order_number: Mapped[str] = mapped_column(String(32))
+    customer_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("customer.id"))
+    amount: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    number: Mapped[str | None] = mapped_column(String(20), unique=True)
+    cashier_id: Mapped[uuid.UUID | None]
+    cashier_name: Mapped[str | None] = mapped_column(String(120))
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+    customer: Mapped[Customer] = relationship(lazy="joined")
+    decision: Mapped[RefundDecision] = relationship(lazy="joined")

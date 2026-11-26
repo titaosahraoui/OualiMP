@@ -7,6 +7,7 @@ import { Link, useParams } from "react-router-dom";
 import { api } from "../api/client";
 import { ApiError, errorCode, errorMessage } from "../api/errors";
 import { useAuth } from "../auth/AuthProvider";
+import { toCents } from "../cash/cents";
 import { formatDateTime, formatDzd } from "../format";
 import { CustomerForm } from "./CustomerForm";
 import { OccasionalBadge } from "./OccasionalBadge";
@@ -34,7 +35,13 @@ export function CustomerPage() {
   const canOpenReceipts = user?.role === "cashier" || user?.role === "manager" || user?.role === "admin";
   const documentLink = (e: { label: string | null; ref_type: string | null; ref_id: string | null }) => {
     const to =
-      e.ref_type === "order" ? `/orders/${e.ref_id}` : e.ref_type === "deposit" && canOpenReceipts ? `/cash/receipts/${e.ref_id}` : null;
+      e.ref_type === "order"
+        ? `/orders/${e.ref_id}`
+        : e.ref_type === "deposit" && canOpenReceipts
+          ? `/cash/receipts/${e.ref_id}`
+          : e.ref_type === "refund" && canOpenReceipts
+            ? `/cash/refund-receipts/${e.ref_id}`
+            : null;
     return e.label && e.ref_id && to ? (
       <Anchor component={Link} to={to} size="sm">
         {e.label}
@@ -144,6 +151,11 @@ export function CustomerPage() {
             <Figure label={t("account.balance")} value={formatDzd(head.balance)} testId="account-balance" />
             <Figure label={t("account.debt")} value={formatDzd(head.debt)} />
           </SimpleGrid>
+          {(toCents(head.held ?? "0.00") ?? 0n) > 0n && (
+            <Alert color="orange" role="status">
+              {t("account.heldLine", { amount: formatDzd(head.held ?? "0.00") })}
+            </Alert>
+          )}
           <Title order={3}>{t("account.statement")}</Title>
           {entries.length === 0 ? (
             <Text c="dimmed">{t("account.empty")}</Text>

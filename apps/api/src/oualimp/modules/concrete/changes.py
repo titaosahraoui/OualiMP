@@ -1,12 +1,12 @@
 import uuid
 from collections.abc import Callable
+from dataclasses import dataclass
 from decimal import Decimal
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from oualimp.clock import now_utc
-from oualimp.modules.accounts import EntryKind, post_entry
 from oualimp.modules.audit import record_event
 from oualimp.modules.concrete.errors import ConcreteError
 from oualimp.modules.concrete.models import (
@@ -32,6 +32,33 @@ def register_increase_cancel_hook(fn: IncreaseCancelHook) -> None:
     """Called when a pending increase is cancelled (cashdesk voids the Override granted for it)."""
     if fn not in _INCREASE_CANCEL_HOOKS:
         _INCREASE_CANCEL_HOOKS.append(fn)
+
+
+@dataclass(frozen=True)
+class PendingReturn:
+    """Money going back to a Customer from an Order change, held by cashdesk in a Refund Decision."""
+
+    order: Order
+    amount: Decimal
+    source: str
+    reason: str
+    ref_type: str | None = None
+    ref_id: uuid.UUID | None = None
+    label: str | None = None
+
+
+ReturnHook = Callable[[Session, PendingReturn, CurrentUser], None]
+_RETURN_HOOKS: list[ReturnHook] = []
+
+
+def register_return_hook(fn: ReturnHook) -> None:
+    if fn not in _RETURN_HOOKS:
+        _RETURN_HOOKS.append(fn)
+
+
+def run_return_hooks(db: Session, ret: PendingReturn, actor: CurrentUser) -> None:
+    for hook in _RETURN_HOOKS:
+        hook(db, ret, actor)
 
 
 def _reprice_down(order: Order, quantity_m3: Decimal) -> Decimal:
@@ -210,15 +237,18 @@ def reduce_quantity(
     order.quantity_m3 = new_quantity_m3
     if order.kind == OrderKind.SALE:
         if credit > 0 and order.customer_id is not None:
-            post_entry(
+            run_return_hooks(
                 db,
-                customer_id=order.customer_id,
-                kind=EntryKind.ORDER_CREDIT,
-                amount=credit,
-                actor=actor,
-                label=order.number,
-                ref_type="order",
-                ref_id=order.id,
+                PendingReturn(
+                    order=order,
+                    amount=credit,
+                    source="reduction",
+                    reason=reason,
+                    ref_type="order",
+                    ref_id=order.id,
+                    label=order.number,
+                ),
+                actor,
             )
 
     refresh_status(db, order)
@@ -281,15 +311,18 @@ def close_early(
     order.status = OrderStatus.CLOSED_EARLY
     order.closed_at = now_utc()
     if credit > 0 and order.customer_id is not None:
-        post_entry(
+        run_return_hooks(
             db,
-            customer_id=order.customer_id,
-            kind=EntryKind.ORDER_CREDIT,
-            amount=credit,
-            actor=actor,
-            label=order.number,
-            ref_type="order",
-            ref_id=order.id,
+            PendingReturn(
+                order=order,
+                amount=credit,
+                source="close_early",
+                reason=reason,
+                ref_type="order",
+                ref_id=order.id,
+                label=order.number,
+            ),
+            actor,
         )
 
     record_event(

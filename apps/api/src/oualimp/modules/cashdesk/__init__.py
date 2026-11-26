@@ -32,9 +32,24 @@ from oualimp.modules.cashdesk.models import (
     Override,
     OverrideRequest,
     OverrideRequestStatus,
+    Refund,
+    RefundDecision,
+    RefundDecisionStatus,
+    RefundSource,
 )
 from oualimp.modules.cashdesk.overrides import approve_request, grant_override, inbox, refuse_request, request_override
 from oualimp.modules.cashdesk.order_payments import list_order_payments, queue, record_order_payment
+from oualimp.modules.cashdesk.refunds import (
+    decide_account_credit,
+    decide_cash_refund,
+    get_refund,
+    held_for_customer,
+    hold_cancelled_order_payments,
+    list_pending_decisions,
+    list_refunds,
+    pay_refund,
+    record_refund_decision,
+)
 from oualimp.modules.cashdesk.schemas import (
     ClosingIn,
     ClosingOut,
@@ -46,6 +61,9 @@ from oualimp.modules.cashdesk.schemas import (
     OverrideOut,
     PaymentPreviewOut,
     ReceiptOut,
+    RefundDecisionOut,
+    RefundOut,
+    RefundReceiptOut,
 )
 
 __all__ = [
@@ -70,31 +88,56 @@ __all__ = [
     "PaymentPreview",
     "PaymentPreviewOut",
     "ReceiptOut",
+    "Refund",
+    "RefundDecision",
+    "RefundDecisionOut",
+    "RefundDecisionStatus",
+    "RefundOut",
+    "RefundReceiptOut",
+    "RefundSource",
     "approve_request",
     "cancel_deposit",
     "close_cash_desk",
     "confirm_increase",
     "confirm_payment",
+    "decide_account_credit",
+    "decide_cash_refund",
     "expected_cash",
     "get_deposit",
+    "get_refund",
     "grant_override",
+    "held_for_customer",
+    "hold_cancelled_order_payments",
     "inbox",
     "increase_preview",
     "is_closed",
     "list_closings",
     "list_deposits",
     "list_order_payments",
+    "list_pending_decisions",
+    "list_refunds",
+    "pay_refund",
     "payment_preview",
     "queue",
     "record_deposit",
     "record_order_payment",
+    "record_refund_decision",
     "refuse_request",
     "request_override",
     "router",
     "void_unused_override",
 ]
 
-from oualimp.modules.concrete import register_close_hook, register_increase_cancel_hook
+from oualimp.modules.accounts import register_held_provider
+from oualimp.modules.concrete import (
+    register_cancel_hook,
+    register_close_hook,
+    register_increase_cancel_hook,
+    register_return_hook,
+)
 
 register_close_hook(void_unused_override)
+register_cancel_hook(hold_cancelled_order_payments)
 register_increase_cancel_hook(void_unused_override)
+register_return_hook(record_refund_decision)
+register_held_provider(held_for_customer)
