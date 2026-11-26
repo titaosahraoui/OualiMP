@@ -14,7 +14,9 @@ def _deliver(agent_client, guard_client, order_id: str, qty: str) -> dict:
     return w
 
 
-def _refunds(cashier_client, customer) -> Decimal:
+def _refunds(admin_client, cashier_client, customer) -> Decimal:
+    for d in admin_client.get("/api/refund-decisions").json():
+        assert admin_client.post(f"/api/refund-decisions/{d['id']}/credit").status_code == 200
     entries = cashier_client.get(f"/api/customers/{customer.id}/account").json()["entries"]
     return sum(
         (Decimal(e["amount"]) for e in entries if e["kind"] in ("order_credit", "adjustment")),
@@ -30,18 +32,18 @@ def _adjust(manager_client, withdrawal_id: str, returned: str, credit: str):
 
 
 # #19-1: adjustment credits are capped in total, not one by one.
-def test_adjustment_credits_capped_cumulatively(agent_client, cashier_client, guard_client, manager_client, db, customer, freezer):
+def test_adjustment_credits_capped_cumulatively(agent_client, cashier_client, guard_client, manager_client, admin_client, db, customer, freezer):
     freezer.move_to("2026-11-18T10:00:00Z")
     o = confirmed_order(agent_client, cashier_client, db, customer)  # 2.00 m³, 23324.00
     w = _deliver(agent_client, guard_client, o["id"], "2.00")
     assert _adjust(manager_client, w["id"], "0.00", "20000.00").status_code == 201
     r = _adjust(manager_client, w["id"], "0.00", "20000.00")
     assert (r.status_code, r.json()) == (422, {"detail": "credit_too_large"})
-    assert _refunds(cashier_client, customer) == Decimal("20000.00")
+    assert _refunds(admin_client, cashier_client, customer) == Decimal("20000.00")
 
 
 # #19-2: a credit cannot pay for returned concrete that close_early refunds again.
-def test_returned_concrete_is_not_refunded_twice(agent_client, cashier_client, guard_client, manager_client, db, customer, freezer):
+def test_returned_concrete_is_not_refunded_twice(agent_client, cashier_client, guard_client, manager_client, admin_client, db, customer, freezer):
     freezer.move_to("2026-11-18T10:00:00Z")
     o = confirmed_order(agent_client, cashier_client, db, customer)  # 2.00 m³, 23324.00
     w = _deliver(agent_client, guard_client, o["id"], "1.00")
@@ -50,11 +52,11 @@ def test_returned_concrete_is_not_refunded_twice(agent_client, cashier_client, g
     assert (r.status_code, r.json()) == (422, {"detail": "credit_too_large"})
     assert _adjust(manager_client, w["id"], "1.00", "0.00").status_code == 201
     assert manager_client.post(f"/api/orders/{o['id']}/close", json={"reason": "Fin"}).status_code == 200
-    assert _refunds(cashier_client, customer) == Decimal("23324.00")
+    assert _refunds(admin_client, cashier_client, customer) == Decimal("23324.00")
 
 
 # #19-2: a later return cannot leave earlier credits above the value of what is still delivered.
-def test_return_after_credit_cannot_exceed_delivered_value(agent_client, cashier_client, guard_client, manager_client, db, customer, freezer):
+def test_return_after_credit_cannot_exceed_delivered_value(agent_client, cashier_client, guard_client, manager_client, admin_client, db, customer, freezer):
     freezer.move_to("2026-11-18T10:00:00Z")
     o = confirmed_order(agent_client, cashier_client, db, customer)  # 11662.00 per m³
     w = _deliver(agent_client, guard_client, o["id"], "2.00")
@@ -65,7 +67,7 @@ def test_return_after_credit_cannot_exceed_delivered_value(agent_client, cashier
     # Returning 0.50 leaves 17493.00 delivered, enough to cover the credit; closing refunds the rest.
     assert _adjust(manager_client, w["id"], "0.50", "0.00").status_code == 201
     assert manager_client.post(f"/api/orders/{o['id']}/close", json={"reason": "Fin"}).status_code == 200
-    assert _refunds(cashier_client, customer) <= Decimal("23324.00")
+    assert _refunds(admin_client, cashier_client, customer) <= Decimal("23324.00")
 
 
 # #19-3: an increase past the maximum quantity is a 422, not a numeric overflow.
@@ -101,7 +103,7 @@ def test_order_list_matches_order_page_after_return(agent_client, cashier_client
 
 
 # #18-2 / #19-7: closing early with nothing delivered zeroes the order's money totals.
-def test_close_early_with_nothing_withdrawn_zeroes_totals(agent_client, cashier_client, manager_client, db, customer, freezer):
+def test_close_early_with_nothing_withdrawn_zeroes_totals(agent_client, cashier_client, manager_client, admin_client, db, customer, freezer):
     freezer.move_to("2026-11-18T10:00:00Z")
     o = confirmed_order(agent_client, cashier_client, db, customer)
     closed = manager_client.post(f"/api/orders/{o['id']}/close", json={"reason": "Annulé"}).json()
@@ -112,7 +114,7 @@ def test_close_early_with_nothing_withdrawn_zeroes_totals(agent_client, cashier_
         "0.00",
         "0.00",
     )
-    assert _refunds(cashier_client, customer) == Decimal("23324.00")
+    assert _refunds(admin_client, cashier_client, customer) == Decimal("23324.00")
 
 
 # #19-9: an unknown increase status is rejected instead of silently matching nothing.

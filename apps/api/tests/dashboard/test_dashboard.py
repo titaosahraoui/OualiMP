@@ -92,7 +92,9 @@ def test_excluded_things(admin_client, agent_client, cashier_client, guard_clien
         "/api/deposits", json={"customer_id": str(customer.id), "method": "cheque", "amount": "500.00", "reference": "CHQ1", "bank": "BNA"}
     ).json()
     assert cashier_client.post(f"/api/deposits/{dep['id']}/cancel", json={"reason": "Erreur"}).status_code == 200
-    assert manager_client.post(f"/api/orders/{o['id']}/close", json={"reason": "Fin"}).status_code == 200  # credits 11662.00
+    assert manager_client.post(f"/api/orders/{o['id']}/close", json={"reason": "Fin"}).status_code == 200  # holds 11662.00
+    (dec,) = admin_client.get("/api/refund-decisions").json()
+    assert admin_client.post(f"/api/refund-decisions/{dec['id']}/credit").status_code == 200
     d = dash(admin_client)
     assert (d["delivered_m3"], d["loads"], d["unexited_withdrawals"]) == ("1.00", 1, 0)
     assert (d["sales_ttc"], d["credits_ttc"]) == ("23324.00", "11662.00")

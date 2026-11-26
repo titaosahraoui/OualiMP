@@ -1,6 +1,8 @@
 import { screen, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 
+import type { components } from "@oualimp/contracts";
+
 import { money } from "../test/money";
 import { renderApp } from "../test/render";
 import { CASHIER, MANAGER, mockMe, server } from "../test/server";
@@ -203,4 +205,57 @@ it("the old confirmations address leads to the cash desk", async () => {
   mockMe(cashier);
   renderApp("/cash/orders");
   expect(await screen.findByRole("heading", { name: "Caisse" })).toBeInTheDocument();
+});
+
+it("lists pending cash Refunds in Caisse, pays one and shows its Receipt link", async () => {
+  mockMe(cashier);
+  const pendingRefund: components["schemas"]["RefundOut"] = {
+    id: "ref1",
+    decision_id: "rd1",
+    order_id: "o1",
+    order_number: "CMD-P1-2026-000001",
+    customer_id: "c1",
+    customer_name: "Sarl Batir",
+    source: "close_early",
+    reason: "Chantier terminé",
+    amount: "21063.00",
+    number: null,
+    cashier_name: null,
+    paid_at: null,
+    created_at: "2026-01-05T11:00:00Z",
+  };
+  let pending: components["schemas"]["RefundOut"][] = [pendingRefund];
+  let paid: components["schemas"]["RefundOut"][] = [];
+  server.use(
+    http.get("*/api/refunds", ({ request }) => {
+      const isPending = new URL(request.url).searchParams.get("pending") === "true";
+      return HttpResponse.json(isPending ? pending : paid);
+    }),
+    http.post("*/api/refunds/ref1/pay", () => {
+      const done = {
+        ...pendingRefund,
+        number: "RC-2026-000009",
+        cashier_name: "Ali Caissier",
+        paid_at: "2026-01-05T11:05:00Z",
+      };
+      pending = [];
+      paid = [done];
+      return HttpResponse.json(done);
+    }),
+  );
+  const { user } = renderApp("/cash");
+  const main = await screen.findByRole("main");
+  expect(await within(main).findByText("Chantier terminé")).toBeInTheDocument();
+  expect(within(main).getByText(money("21063.00"))).toBeInTheDocument();
+
+  await user.click(within(main).getByRole("button", { name: "Rembourser" }));
+  const dialog = await screen.findByRole("dialog");
+  await user.click(within(dialog).getByRole("button", { name: "Confirmer le remboursement" }));
+
+  const receiptLink = await within(main).findByRole("link", { name: "Imprimer le reçu" });
+  expect(receiptLink).toHaveAttribute("href", "/cash/refund-receipts/ref1");
+  expect(await within(main).findByRole("link", { name: "RC-2026-000009" })).toHaveAttribute(
+    "href",
+    "/cash/refund-receipts/ref1",
+  );
 });

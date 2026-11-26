@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from oualimp.clock import algiers_day, now_utc
 from oualimp.db import get_db
 from oualimp.modules.accounts import balance
-from oualimp.modules.cashdesk import closings, confirmations, deposits as service, order_payments, overrides
+from oualimp.modules.cashdesk import closings, confirmations, deposits as service, order_payments, overrides, refunds
 from oualimp.modules.cashdesk.models import (
     CashClosing,
     Deposit,
@@ -16,6 +16,8 @@ from oualimp.modules.cashdesk.models import (
     OrderPayment,
     Override,
     OverrideRequest,
+    Refund,
+    RefundDecision,
 )
 from oualimp.modules.cashdesk.schemas import (
     CancelIn,
@@ -37,6 +39,9 @@ from oualimp.modules.cashdesk.schemas import (
     QueueItemOut,
     ReceiptCustomer,
     ReceiptOut,
+    RefundDecisionOut,
+    RefundOut,
+    RefundReceiptOut,
 )
 from oualimp.modules.identity import CurrentUser, Role, require_roles
 from oualimp.money import to_str
@@ -48,6 +53,8 @@ increases_router = APIRouter(prefix="/order-increases", tags=["cashdesk"])
 order_payments_router = APIRouter(prefix="/order-payments", tags=["cashdesk"])
 queue_router = APIRouter(prefix="/cash-queue", tags=["cashdesk"])
 override_requests_router = APIRouter(prefix="/override-requests", tags=["cashdesk"])
+refund_decisions_router = APIRouter(prefix="/refund-decisions", tags=["cashdesk"])
+refunds_router = APIRouter(prefix="/refunds", tags=["cashdesk"])
 router = APIRouter()
 router.include_router(deposits_router)
 router.include_router(closings_router)
@@ -56,6 +63,8 @@ router.include_router(increases_router)
 router.include_router(order_payments_router)
 router.include_router(queue_router)
 router.include_router(override_requests_router)
+router.include_router(refund_decisions_router)
+router.include_router(refunds_router)
 
 
 CASHIER = Depends(require_roles(Role.CASHIER))
@@ -420,3 +429,102 @@ def cash_queue(db: Session = Depends(get_db), me: CurrentUser = DESK) -> list[Qu
         )
         for i in order_payments.queue(db, me)
     ]
+
+
+def refund_decision_out(d: RefundDecision) -> RefundDecisionOut:
+    return RefundDecisionOut(
+        id=d.id,
+        order_id=d.order_id,
+        order_number=d.order_number,
+        customer_id=d.customer_id,
+        customer_name=d.customer.display_name,
+        source=d.source,
+        amount=d.amount,
+        reason=d.reason,
+        status=d.status,
+        created_by_name=d.created_by_name,
+        created_at=d.created_at,
+        decided_by_name=d.decided_by_name,
+        decided_at=d.decided_at,
+    )
+
+
+@refund_decisions_router.get("", responses={403: {}})
+def list_refund_decisions(db: Session = Depends(get_db), me: CurrentUser = ADMIN) -> list[RefundDecisionOut]:
+    """Pending Refund Decisions in the Admin's À valider inbox, oldest first."""
+    return [refund_decision_out(d) for d in refunds.list_pending_decisions(db)]
+
+
+@refund_decisions_router.post("/{decision_id}/credit", responses={403: {}, 404: {}, 409: {}})
+def credit_refund_decision(
+    decision_id: uuid.UUID, db: Session = Depends(get_db), me: CurrentUser = ADMIN
+) -> RefundDecisionOut:
+    d = refunds.decide_account_credit(db, decision_id, actor=me)
+    out = refund_decision_out(d)
+    db.commit()
+    return out
+
+
+@refund_decisions_router.post("/{decision_id}/cash", responses={403: {}, 404: {}, 409: {}})
+def cash_refund_decision(
+    decision_id: uuid.UUID, db: Session = Depends(get_db), me: CurrentUser = ADMIN
+) -> RefundDecisionOut:
+    d = refunds.decide_cash_refund(db, decision_id, actor=me)
+    out = refund_decision_out(d)
+    db.commit()
+    return out
+
+
+def refund_out(r: Refund) -> RefundOut:
+    return RefundOut(
+        id=r.id,
+        decision_id=r.decision_id,
+        order_id=r.order_id,
+        order_number=r.order_number,
+        customer_id=r.customer_id,
+        customer_name=r.customer.display_name,
+        source=r.decision.source,
+        reason=r.decision.reason,
+        amount=r.amount,
+        number=r.number,
+        cashier_name=r.cashier_name,
+        paid_at=r.paid_at,
+        created_at=r.created_at,
+    )
+
+
+@refunds_router.get("", responses={403: {}, 422: {}})
+def list_refunds(
+    pending: bool = False,
+    day: date | None = None,
+    db: Session = Depends(get_db),
+    me: CurrentUser = DESK,
+) -> list[RefundOut]:
+    return [refund_out(r) for r in refunds.list_refunds(db, me, pending=pending, day=day)]
+
+
+@refunds_router.post("/{refund_id}/pay", responses={403: {}, 404: {}, 409: {}})
+def pay_refund(refund_id: uuid.UUID, db: Session = Depends(get_db), me: CurrentUser = CASHIER) -> RefundOut:
+    r = refunds.pay_refund(db, refund_id, actor=me)
+    out = refund_out(r)
+    db.commit()
+    return out
+
+
+@refunds_router.get("/{refund_id}/receipt", responses={403: {}, 404: {}, 409: {}})
+def refund_receipt(
+    refund_id: uuid.UUID, request: Request, db: Session = Depends(get_db), me: CurrentUser = DESK
+) -> RefundReceiptOut:
+    r = refunds.get_refund(db, refund_id, me)
+    c = r.customer
+    return RefundReceiptOut(
+        company_name=request.app.state.settings.company_name,
+        number=r.number,
+        at=r.paid_at,
+        customer=ReceiptCustomer(display_name=c.display_name, phone=c.phone, nif=c.nif),
+        order_number=r.order_number,
+        source=r.decision.source,
+        reason=r.decision.reason,
+        amount=r.amount,
+        cashier_name=r.cashier_name,
+    )

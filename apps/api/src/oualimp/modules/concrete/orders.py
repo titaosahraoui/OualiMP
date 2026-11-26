@@ -267,15 +267,28 @@ def list_orders(
 CloseHook = Callable[[Session, Order, CurrentUser], None]
 _CLOSE_HOOKS: list[CloseHook] = []
 
+CancelHook = Callable[[Session, Order, str, CurrentUser], None]
+_CANCEL_HOOKS: list[CancelHook] = []
+
 
 def register_close_hook(fn: CloseHook) -> None:
     if fn not in _CLOSE_HOOKS:
         _CLOSE_HOOKS.append(fn)
 
 
+def register_cancel_hook(fn: CancelHook) -> None:
+    if fn not in _CANCEL_HOOKS:
+        _CANCEL_HOOKS.append(fn)
+
+
 def _run_close_hooks(db: Session, order: Order, actor: CurrentUser) -> None:
     for hook in _CLOSE_HOOKS:
         hook(db, order, actor)
+
+
+def _run_cancel_hooks(db: Session, order: Order, reason: str, actor: CurrentUser) -> None:
+    for hook in _CANCEL_HOOKS:
+        hook(db, order, reason, actor)
 
 
 def cancel_order(db: Session, order_id: uuid.UUID, *, reason: str, actor: CurrentUser) -> Order:
@@ -297,6 +310,7 @@ def cancel_order(db: Session, order_id: uuid.UUID, *, reason: str, actor: Curren
         data={"number": order.number, "reason": reason},
     )
     _run_close_hooks(db, order, actor)
+    _run_cancel_hooks(db, order, reason, actor)
     db.flush()
     return order
 

@@ -23,4 +23,9 @@ class CashdeskError(DomainError):
         "override_request_outdated": 409,
         "nothing_left_to_pay": 409,
         "occasional_override_forbidden": 409,
+        "refund_decision_not_found": 404,
+        "refund_decision_not_pending": 409,
+        "refund_not_found": 404,
+        "refund_already_paid": 409,
+        "refund_not_paid": 409,
     }

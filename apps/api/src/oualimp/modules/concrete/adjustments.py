@@ -5,8 +5,8 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from oualimp.clock import now_utc
-from oualimp.modules.accounts import EntryKind, post_entry
 from oualimp.modules.audit import record_event
+from oualimp.modules.concrete.changes import PendingReturn, run_return_hooks
 from oualimp.modules.concrete.errors import ConcreteError
 from oualimp.modules.concrete.models import (
     Adjustment,
@@ -86,16 +86,18 @@ def create_adjustment(
     db.flush()
 
     if credit_amount > Decimal("0.00") and order.customer_id is not None:
-        post_entry(
+        run_return_hooks(
             db,
-            customer_id=order.customer_id,
-            kind=EntryKind.ADJUSTMENT,
-            amount=credit_amount,
-            actor=actor,
-            label=withdrawal.number,
-            ref_type="adjustment",
-            ref_id=adj.id,
-            note=reason,
+            PendingReturn(
+                order=order,
+                amount=credit_amount,
+                source="adjustment",
+                reason=reason,
+                ref_type="adjustment",
+                ref_id=adj.id,
+                label=withdrawal.number,
+            ),
+            actor,
         )
 
     refresh_status(db, order)

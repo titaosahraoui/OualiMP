@@ -96,3 +96,67 @@ it("a manager has no À valider entry", async () => {
   await screen.findAllByRole("link");
   expect(screen.queryByRole("link", { name: /À valider/ })).toBeNull();
 });
+
+const REFUND_DECISION = {
+  id: "rd1",
+  order_id: "o2",
+  order_number: "CMD-P1-2026-000002",
+  customer_id: "c1",
+  customer_name: "Sarl Batir",
+  source: "close_early" as const,
+  amount: "21063.00",
+  reason: "Chantier terminé",
+  status: "pending" as const,
+  created_by_name: "Sofia Responsable",
+  created_at: "2026-11-24T10:00:00Z",
+  decided_by_name: null,
+  decided_at: null,
+};
+
+function refundDecisionsApi() {
+  let pending = [REFUND_DECISION];
+  const actions: { action: string; id: unknown }[] = [];
+  const decide = (action: string) =>
+    http.post(`*/api/refund-decisions/:id/${action}`, ({ params }) => {
+      actions.push({ action, id: params.id });
+      pending = [];
+      return HttpResponse.json({ ...REFUND_DECISION, status: action === "credit" ? "account_credit" : "cash_refund" });
+    });
+  server.use(
+    http.get("*/api/refund-decisions", () => HttpResponse.json(pending)),
+    decide("credit"),
+    decide("cash"),
+  );
+  return actions;
+}
+
+it("lists pending Refund Decisions, updates nav badge, and lets Admin choose credit or cash", async () => {
+  mockMe(ADMIN);
+  inboxApi();
+  const actions = refundDecisionsApi();
+  const { user } = renderApp("/admin/approvals");
+
+  const nav = await screen.findByRole("link", { name: /À valider/ });
+  expect(await within(nav).findByText("2")).toBeInTheDocument();
+
+  const link = await screen.findByRole("link", { name: "CMD-P1-2026-000002" });
+  const row = link.closest("tr")!;
+  expect(within(row).getByText("Chantier terminé")).toBeInTheDocument();
+  expect(within(row).getByText(money("21063.00"))).toBeInTheDocument();
+
+  await user.click(within(row).getByRole("button", { name: "Avoir sur compte" }));
+  const dialog = await screen.findByRole("dialog");
+  await user.click(within(dialog).getByRole("button", { name: "Avoir sur compte" }));
+  await waitFor(() => expect(actions).toEqual([{ action: "credit", id: "rd1" }]));
+});
+
+it("Admin can choose Rembourser en espèces on a Refund Decision", async () => {
+  mockMe(ADMIN);
+  const actions = refundDecisionsApi();
+  const { user } = renderApp("/admin/approvals");
+  await user.click(await screen.findByRole("button", { name: "Rembourser en espèces" }));
+  const dialog = await screen.findByRole("dialog");
+  await user.click(within(dialog).getByRole("button", { name: "Rembourser en espèces" }));
+  await waitFor(() => expect(actions).toEqual([{ action: "cash", id: "rd1" }]));
+  expect(await screen.findByText("Rien à valider")).toBeInTheDocument();
+});

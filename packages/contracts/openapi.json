@@ -23,6 +23,11 @@
             "title": "Entries",
             "type": "array"
           },
+          "held": {
+            "default": "0.00",
+            "title": "Held",
+            "type": "string"
+          },
           "next_before": {
             "anyOf": [
               {
@@ -1902,6 +1907,7 @@
           "order_credit",
           "order_payment",
           "adjustment",
+          "refund",
           "reversal"
         ],
         "title": "EntryKind",
@@ -4927,6 +4933,266 @@
         ],
         "title": "ReduceIn",
         "type": "object"
+      },
+      "RefundDecisionOut": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by_name": {
+            "title": "Created By Name",
+            "type": "string"
+          },
+          "customer_id": {
+            "format": "uuid",
+            "title": "Customer Id",
+            "type": "string"
+          },
+          "customer_name": {
+            "title": "Customer Name",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decided_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By Name"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "order_id": {
+            "format": "uuid",
+            "title": "Order Id",
+            "type": "string"
+          },
+          "order_number": {
+            "title": "Order Number",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/RefundSource"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RefundDecisionStatus"
+          }
+        },
+        "required": [
+          "id",
+          "order_id",
+          "order_number",
+          "customer_id",
+          "customer_name",
+          "source",
+          "amount",
+          "reason",
+          "status",
+          "created_by_name",
+          "created_at",
+          "decided_by_name",
+          "decided_at"
+        ],
+        "title": "RefundDecisionOut",
+        "type": "object"
+      },
+      "RefundDecisionStatus": {
+        "enum": [
+          "pending",
+          "account_credit",
+          "cash_refund"
+        ],
+        "title": "RefundDecisionStatus",
+        "type": "string"
+      },
+      "RefundOut": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "cashier_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cashier Name"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "customer_id": {
+            "format": "uuid",
+            "title": "Customer Id",
+            "type": "string"
+          },
+          "customer_name": {
+            "title": "Customer Name",
+            "type": "string"
+          },
+          "decision_id": {
+            "format": "uuid",
+            "title": "Decision Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "order_id": {
+            "format": "uuid",
+            "title": "Order Id",
+            "type": "string"
+          },
+          "order_number": {
+            "title": "Order Number",
+            "type": "string"
+          },
+          "paid_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid At"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/RefundSource"
+          }
+        },
+        "required": [
+          "id",
+          "decision_id",
+          "order_id",
+          "order_number",
+          "customer_id",
+          "customer_name",
+          "source",
+          "reason",
+          "amount",
+          "number",
+          "cashier_name",
+          "paid_at",
+          "created_at"
+        ],
+        "title": "RefundOut",
+        "type": "object"
+      },
+      "RefundReceiptOut": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "cashier_name": {
+            "title": "Cashier Name",
+            "type": "string"
+          },
+          "company_name": {
+            "title": "Company Name",
+            "type": "string"
+          },
+          "customer": {
+            "$ref": "#/components/schemas/ReceiptCustomer"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "order_number": {
+            "title": "Order Number",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/RefundSource"
+          }
+        },
+        "required": [
+          "company_name",
+          "number",
+          "at",
+          "customer",
+          "order_number",
+          "source",
+          "reason",
+          "amount",
+          "cashier_name"
+        ],
+        "title": "RefundReceiptOut",
+        "type": "object"
+      },
+      "RefundSource": {
+        "enum": [
+          "reduction",
+          "close_early",
+          "cancellation",
+          "adjustment"
+        ],
+        "title": "RefundSource",
+        "type": "string"
       },
       "Role": {
         "enum": [
@@ -10306,6 +10572,303 @@
         "summary": "Update Product",
         "tags": [
           "pricing"
+        ]
+      }
+    },
+    "/api/refund-decisions": {
+      "get": {
+        "description": "Pending Refund Decisions in the Admin's \u00c0 valider inbox, oldest first.",
+        "operationId": "list_refund_decisions_api_refund_decisions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RefundDecisionOut"
+                  },
+                  "title": "Response List Refund Decisions Api Refund Decisions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "summary": "List Refund Decisions",
+        "tags": [
+          "cashdesk"
+        ]
+      }
+    },
+    "/api/refund-decisions/{decision_id}/cash": {
+      "post": {
+        "operationId": "cash_refund_decision_api_refund_decisions__decision_id__cash_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "decision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Decision Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefundDecisionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cash Refund Decision",
+        "tags": [
+          "cashdesk"
+        ]
+      }
+    },
+    "/api/refund-decisions/{decision_id}/credit": {
+      "post": {
+        "operationId": "credit_refund_decision_api_refund_decisions__decision_id__credit_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "decision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Decision Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefundDecisionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Credit Refund Decision",
+        "tags": [
+          "cashdesk"
+        ]
+      }
+    },
+    "/api/refunds": {
+      "get": {
+        "operationId": "list_refunds_api_refunds_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "pending",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Pending",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "day",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Day"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RefundOut"
+                  },
+                  "title": "Response List Refunds Api Refunds Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "List Refunds",
+        "tags": [
+          "cashdesk"
+        ]
+      }
+    },
+    "/api/refunds/{refund_id}/pay": {
+      "post": {
+        "operationId": "pay_refund_api_refunds__refund_id__pay_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "refund_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Refund Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefundOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pay Refund",
+        "tags": [
+          "cashdesk"
+        ]
+      }
+    },
+    "/api/refunds/{refund_id}/receipt": {
+      "get": {
+        "operationId": "refund_receipt_api_refunds__refund_id__receipt_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "refund_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Refund Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefundReceiptOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Refund Receipt",
+        "tags": [
+          "cashdesk"
         ]
       }
     },

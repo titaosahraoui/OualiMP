@@ -14,16 +14,24 @@ import { useConfirmPayment } from "../orders/queries";
 import { sumDecimals } from "./cents";
 import { DEPOSITS_KEY } from "./DepositsPage";
 import { InternalPaymentPanel } from "./InternalPaymentPanel";
-import { useCashQueue, useOrderPaymentsOfDay, type QueueItem } from "./orderPayments";
+import {
+  useCashQueue,
+  useOrderPaymentsOfDay,
+  usePaidRefundsOfDay,
+  usePayRefund,
+  useRefundQueue,
+  type QueueItem,
+  type Refund,
+} from "./orderPayments";
 import { PaymentPanel } from "./PaymentPanel";
 
 function messageOf(error: unknown): string {
   return errorMessage(error instanceof ApiError ? error.code : "network");
 }
 
-function matches(item: QueueItem, q: string): boolean {
+function matches(q: string, ...fields: string[]): boolean {
   const s = q.trim().toLowerCase();
-  return !s || item.number.toLowerCase().includes(s) || item.customer_name.toLowerCase().includes(s);
+  return !s || fields.some((f) => f.toLowerCase().includes(s));
 }
 
 /** The payment panel of one queue row, in a modal; it stays open after the last payment to show its Receipt. */
@@ -57,10 +65,11 @@ function ChargeModal({ item, onClose }: { item: QueueItem; onClose: () => void }
   );
 }
 
-/** Today's movements of money at the desk: Account Top-ups (Deposits) and Order Payments, newest first. */
+/** Today's movements of money at the desk: Account Top-ups (Deposits), Order Payments, and paid Refunds, newest first. */
 function TodayMovements() {
   const { t } = useTranslation();
   const payments = useOrderPaymentsOfDay();
+  const refunds = usePaidRefundsOfDay();
   const deposits = useQuery({
     queryKey: [...DEPOSITS_KEY, "today"],
     queryFn: async () => {
@@ -92,17 +101,30 @@ function TodayMovements() {
       cancelled: !!p.cancelled_at,
       receipt: `/cash/order-receipts/${p.id}`,
     })),
+    ...(refunds.data ?? []).map((r) => ({
+      id: r.id,
+      number: r.number ?? "",
+      at: r.paid_at ?? r.created_at,
+      what: t("cashDesk.refundPayment", { number: r.order_number }),
+      customer: r.customer_name,
+      method: "cash",
+      amount: `-${r.amount}`,
+      cancelled: false,
+      receipt: `/cash/refund-receipts/${r.id}`,
+    })),
   ].sort((a, b) => b.at.localeCompare(a.at));
 
   return (
     <Stack gap="xs">
       <Title order={3}>{t("cashDesk.todayTitle")}</Title>
-      {(payments.isError || deposits.isError) && (
+      {(payments.isError || deposits.isError || refunds.isError) && (
         <Alert color="red" role="alert">
-          {messageOf(payments.error ?? deposits.error)}
+          {messageOf(payments.error ?? deposits.error ?? refunds.error)}
         </Alert>
       )}
-      {payments.isSuccess && deposits.isSuccess && rows.length === 0 && <Text c="dimmed">{t("cashDesk.todayEmpty")}</Text>}
+      {payments.isSuccess && deposits.isSuccess && refunds.isSuccess && rows.length === 0 && (
+        <Text c="dimmed">{t("cashDesk.todayEmpty")}</Text>
+      )}
       {rows.length > 0 && (
         <Table.ScrollContainer minWidth={640}>
           <Table striped>
@@ -146,17 +168,72 @@ function TodayMovements() {
   );
 }
 
-/** Caisse: what waits for payment (Orders and quantity increases), account top-ups, and today's movements. */
+function RefundPayModal({
+  refund,
+  onClose,
+  onPaid,
+}: {
+  refund: Refund;
+  onClose: () => void;
+  onPaid: (paid: Refund) => void;
+}) {
+  const { t } = useTranslation();
+  const pay = usePayRefund();
+  return (
+    <Modal
+      opened
+      onClose={onClose}
+      title={t("cashDesk.refundConfirmTitle", { number: refund.order_number })}
+      closeButtonProps={{ "aria-label": t("common.close") }}
+    >
+      <Stack>
+        {pay.error && (
+          <Alert color="red" role="alert">
+            {messageOf(pay.error)}
+          </Alert>
+        )}
+        <Text size="sm">
+          {t("cashDesk.refundConfirmQuestion", { amount: formatDzd(refund.amount), customer: refund.customer_name })}
+        </Text>
+        <Group justify="flex-end">
+          <Button variant="default" onClick={onClose}>
+            {t("common.cancel")}
+          </Button>
+          <Button
+            color="orange"
+            loading={pay.isPending}
+            onClick={() =>
+              pay.mutate(refund.id, {
+                onSuccess: (done) => {
+                  onPaid(done);
+                  onClose();
+                },
+              })
+            }
+          >
+            {t("cashDesk.refundConfirmButton")}
+          </Button>
+        </Group>
+      </Stack>
+    </Modal>
+  );
+}
+
+/** Caisse: what waits for payment (Orders and quantity increases), Refunds to pay, account top-ups, and today's movements. */
 export function CashDeskPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { user } = useAuth();
   const canPay = user?.role === "cashier" || user?.role === "admin";
   const queue = useCashQueue();
+  const refundQueue = useRefundQueue();
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<QueueItem | null>(null);
+  const [payingRefund, setPayingRefund] = useState<Refund | null>(null);
+  const [paidRefund, setPaidRefund] = useState<Refund | null>(null);
   const items = queue.data ?? [];
-  const shown = items.filter((i) => matches(i, search));
+  const shown = items.filter((i) => matches(search, i.number, i.customer_name));
+  const pendingRefunds = (refundQueue.data ?? []).filter((r) => matches(search, r.order_number, r.customer_name));
 
   function open(item: QueueItem) {
     if (canPay) setSelected(item);
@@ -236,7 +313,63 @@ export function CashDeskPage() {
         </Table.ScrollContainer>
       )}
       <TodayMovements />
+      {paidRefund && (
+        <Alert color="green" role="status">
+          <Text size="sm">{t("cashDesk.refundPaid", { number: paidRefund.number })}</Text>
+          <Anchor component={Link} to={`/cash/refund-receipts/${paidRefund.id}`} size="sm">
+            {t("payment.printReceipt")}
+          </Anchor>
+        </Alert>
+      )}
+      {pendingRefunds.length > 0 && (
+        <Stack gap="xs">
+          <Title order={3}>{t("cashDesk.refundsQueueTitle")}</Title>
+          <Table.ScrollContainer minWidth={640}>
+            <Table striped>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>{t("orders.number")}</Table.Th>
+                  <Table.Th>{t("orders.date")}</Table.Th>
+                  <Table.Th>{t("orders.customer")}</Table.Th>
+                  <Table.Th>{t("approvals.refundReason")}</Table.Th>
+                  <Table.Th ta="right">{t("cash.amountCol")}</Table.Th>
+                  <Table.Th />
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {pendingRefunds.map((r) => (
+                  <Table.Tr key={r.id}>
+                    <Table.Td>
+                      <Anchor component={Link} to={`/orders/${r.order_id}`}>
+                        {r.order_number}
+                      </Anchor>
+                    </Table.Td>
+                    <Table.Td>{formatDateTime(r.created_at)}</Table.Td>
+                    <Table.Td>{r.customer_name}</Table.Td>
+                    <Table.Td>{r.reason}</Table.Td>
+                    <Table.Td ta="right" fw={700}>
+                      {formatDzd(r.amount)}
+                    </Table.Td>
+                    <Table.Td>
+                      {canPay && (
+                        <Group justify="flex-end">
+                          <Button size="xs" color="orange" onClick={() => setPayingRefund(r)}>
+                            {t("cashDesk.refundAction")}
+                          </Button>
+                        </Group>
+                      )}
+                    </Table.Td>
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </Table>
+          </Table.ScrollContainer>
+        </Stack>
+      )}
       {selected && <ChargeModal item={selected} onClose={() => setSelected(null)} />}
+      {payingRefund && (
+        <RefundPayModal refund={payingRefund} onClose={() => setPayingRefund(null)} onPaid={setPaidRefund} />
+      )}
     </Stack>
   );
 }

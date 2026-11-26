@@ -30,6 +30,7 @@ def get_account(
         customer_id=customer_id,
         balance=current,
         debt=max(-current, Decimal(0)),
+        held=service.held_amount(db, customer_id),
         entries=[EntryOut.model_validate(line) for line in lines],
         next_before=next_before,
     )

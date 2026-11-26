@@ -10,14 +10,43 @@ Read these under the Customer's account lock (`lock_account`) when acting on the
 import uuid
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from oualimp.modules.accounts import balance
-from oualimp.modules.cashdesk.models import OrderPayment, OrderPaymentMethod
+from oualimp.modules.cashdesk.models import (
+    OrderPayment,
+    OrderPaymentMethod,
+    Refund,
+    RefundDecision,
+    RefundDecisionStatus,
+    RefundSource,
+)
 from oualimp.modules.concrete import payable_charges_of
 
 ZERO = Decimal("0.00")
+
+
+def held_on_balance(db: Session, customer_id: uuid.UUID) -> Decimal:
+    """Held money that already sits on `balance` (from cancelled Orders' Order Payments) and must be excluded
+    from `available_balance` until either credited to the account or paid out as cash."""
+    pending = db.scalar(
+        select(func.coalesce(func.sum(RefundDecision.amount), 0)).where(
+            RefundDecision.customer_id == customer_id,
+            RefundDecision.source == RefundSource.CANCELLATION,
+            RefundDecision.status == RefundDecisionStatus.PENDING,
+        )
+    )
+    unpaid_cash = db.scalar(
+        select(func.coalesce(func.sum(Refund.amount), 0))
+        .join(RefundDecision, RefundDecision.id == Refund.decision_id)
+        .where(
+            Refund.customer_id == customer_id,
+            Refund.paid_at.is_(None),
+            RefundDecision.source == RefundSource.CANCELLATION,
+        )
+    )
+    return (Decimal(pending) + Decimal(unpaid_cash)).quantize(Decimal("0.01"))
 
 
 def _pending_payments(db: Session, customer_id: uuid.UUID) -> list[tuple[OrderPaymentMethod, Decimal]]:
@@ -37,13 +66,14 @@ def _pending_payments(db: Session, customer_id: uuid.UUID) -> list[tuple[OrderPa
 
 def available_balance(db: Session, customer_id: uuid.UUID) -> Decimal:
     committed = sum((a for _, a in _pending_payments(db, customer_id)), ZERO)
-    return max(ZERO, balance(db, customer_id) - committed)
+    return max(ZERO, balance(db, customer_id) - committed - held_on_balance(db, customer_id))
 
 
 def would_unback_pending_debits(db: Session, customer_id: uuid.UUID, amount: Decimal) -> bool:
-    """Whether taking `amount` off the balance would leave Account Debits of unconfirmed charges without
-    the money behind them."""
+    """Whether taking `amount` off the balance would leave pending Account Debits or held cancelled
+    Order Payments without the money behind them."""
     pending = _pending_payments(db, customer_id)
-    if not any(m is OrderPaymentMethod.ACCOUNT_DEBIT for m, _ in pending):
+    held = held_on_balance(db, customer_id)
+    if not any(m is OrderPaymentMethod.ACCOUNT_DEBIT for m, _ in pending) and held <= 0:
         return False
-    return balance(db, customer_id) - amount < sum((a for _, a in pending), ZERO)
+    return balance(db, customer_id) - amount < sum((a for _, a in pending), ZERO) + held

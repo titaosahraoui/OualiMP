@@ -124,6 +124,7 @@ export function App() {
                     <Route path="deposits" element={<DepositsPage />} />
                     <Route path="receipts/:id" element={<ReceiptPage />} />
                     <Route path="order-receipts/:id" element={<ReceiptPage kind="order" />} />
+                    <Route path="refund-receipts/:id" element={<ReceiptPage kind="refund" />} />
                     <Route path="closings" element={<ClosingsPage />} />
                     <Route
                       element={

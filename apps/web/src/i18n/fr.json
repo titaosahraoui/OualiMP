@@ -190,7 +190,12 @@
     "fleet_text_required": "Indiquez le camion et le chauffeur du client",
     "vehicle_required": "Choisissez un camion",
     "driver_required": "Choisissez un chauffeur",
-    "pump_not_allowed": "La pompe ne peut plus être changée sur cette commande"
+    "pump_not_allowed": "La pompe ne peut plus être changée sur cette commande",
+    "refund_decision_not_found": "Décision de remboursement introuvable",
+    "refund_decision_not_pending": "Cette décision de remboursement a déjà été prise",
+    "refund_not_found": "Remboursement introuvable",
+    "refund_already_paid": "Ce remboursement a déjà été versé",
+    "refund_not_paid": "Ce remboursement n'a pas encore été versé"
   },
   "catalogue": {
     "products": "Produits",
@@ -264,6 +269,8 @@
     "title": "Compte client",
     "balance": "Solde",
     "debt": "Dette",
+    "held": "Bloqué en attente de décision",
+    "heldLine": "Bloqué en attente de décision : {{amount}}",
     "ambiguous": "Montant ambigu : utilisez l'espace pour les milliers et la virgule pour les décimales (ex. 150 000,50)",
     "invalidNumber": "Nombre invalide (ex. 150 000,50)",
     "statement": "Relevé de compte",
@@ -281,7 +288,9 @@
     "deposit": "Alimentation de compte",
     "order_charge": "Commande",
     "order_credit": "Avoir commande",
+    "order_payment": "Paiement de commande",
     "adjustment": "Ajustement",
+    "refund": "Remboursement",
     "reversal": "Annulation"
   },
   "dashboard": {
@@ -481,12 +490,12 @@
     "reduceQuantityTitle": "Réduire la quantité — {{number}}",
     "newQuantityM3": "Nouvelle quantité (m³)",
     "reduceExplanation": "La nouvelle quantité doit être supérieure ou égale au volume déjà retiré ({{withdrawn}}) et inférieure à la quantité actuelle ({{quantity}}).",
-    "reduceCreditWarning": "La valeur du volume réduit sera créditée sur le compte du client.",
+    "reduceCreditWarning": "La valeur du volume réduit sera bloquée en attente d'une décision de l'administrateur (avoir sur compte ou remboursement en espèces).",
     "reduceConfirm": "Confirmer la réduction",
     "closeOrder": "Clôturer la commande",
     "closeOrderTitle": "Clôturer la commande — {{number}}",
     "closeExplanation": "Cette action clôture définitivement la commande (volume retiré : {{withdrawn}}, restant : {{remaining}}).",
-    "closeCreditWarning": "Le montant du volume non retiré sera crédité sur le compte du client.",
+    "closeCreditWarning": "Le montant du volume non retiré sera bloqué en attente d'une décision de l'administrateur (avoir sur compte ou remboursement en espèces).",
     "closeConfirm": "Confirmer la clôture",
     "discountCeiling": "Remise max : {{max}}",
     "discountAboveCeiling": "Au-dessus de votre remise maximale ({{max}})",
@@ -624,7 +633,10 @@
       "driver": "Chauffeur {{name}}",
       "driverAny": "Chauffeur",
       "lessor": "Loueur {{name}}",
-      "lessorAny": "Loueur"
+      "lessorAny": "Loueur",
+      "refund_decision": "Décision de remboursement",
+      "refund": "Remboursement {{number}}",
+      "refundAny": "Remboursement"
     },
     "action": {
       "plant.created": "Site créé",
@@ -665,7 +677,11 @@
       "vehicle.out_of_service": "Véhicule mis hors service",
       "withdrawal.cancelled": "Bon annulé",
       "withdrawal.paper_entered": "Bon papier saisi",
-      "order_payment.recorded": "Paiement de commande encaissé"
+      "order_payment.recorded": "Paiement de commande encaissé",
+      "refund_decision.created": "Décision de remboursement créée",
+      "refund_decision.credited": "Remboursement décidé : avoir sur compte",
+      "refund_decision.cash_ordered": "Remboursement décidé : en espèces",
+      "refund.paid": "Remboursement en espèces versé"
     },
     "field": {
       "name": "Nom",
@@ -704,14 +720,18 @@
         "driver": "Chauffeur",
         "user": "Utilisateur",
         "price_list": "Tarif",
-        "override": "Dérogation"
+        "override": "Dérogation",
+        "refund_decision": "Décision de remboursement",
+        "refund": "Remboursement"
       }
     },
     "emptyFiltered": "Aucun événement ne correspond à ces filtres"
   },
   "approvals": {
-    "intro": "Demandes de dérogation envoyées par la caisse : l'approuver laisse confirmer la commande, le reste à payer devient une dette du client.",
+    "intro": "Demandes de dérogation envoyées par la caisse et décisions de remboursement en attente.",
     "empty": "Rien à valider",
+    "overridesTitle": "Demandes de dérogation",
+    "refundDecisionsTitle": "Décisions de remboursement",
     "order": "Commande",
     "customer": "Client",
     "total": "Total TTC",
@@ -726,7 +746,22 @@
     "approveTitle": "Approuver la dérogation pour {{number}}",
     "refuseTitle": "Refuser la dérogation pour {{number}}",
     "approveQuestion": "{{customer}} pourra confirmer la commande avec {{amount}} restant dû, qui deviendra une dette.",
-    "refuseQuestion": "La commande de {{customer}} restera en attente : {{amount}} reste à payer."
+    "refuseQuestion": "La commande de {{customer}} restera en attente : {{amount}} reste à payer.",
+    "refundAmount": "Montant",
+    "refundReason": "Motif",
+    "refundCreatedBy": "Par {{name}} le {{at}}",
+    "refundSource": {
+      "reduction": "Réduction",
+      "close_early": "Clôture anticipée",
+      "cancellation": "Annulation",
+      "adjustment": "Régularisation"
+    },
+    "creditAccount": "Avoir sur compte",
+    "cashRefund": "Rembourser en espèces",
+    "creditTitle": "Avoir sur compte — {{number}}",
+    "cashTitle": "Remboursement en espèces — {{number}}",
+    "creditQuestion": "Créditer {{amount}} sur le compte de {{customer}} (utilisable pour ses prochaines commandes) ?",
+    "cashQuestion": "Mettre {{amount}} en file de remboursement en espèces à la caisse pour {{customer}} ?"
   },
   "ceilings": {
     "intro": "Remise maximale qu'un rôle peut consentir sur une commande.",
@@ -790,7 +825,9 @@
     "cancelled": "ANNULÉ",
     "print": "Imprimer",
     "orderTitle": "REÇU DE PAIEMENT",
+    "refundTitle": "REÇU DE REMBOURSEMENT",
     "order": "Commande",
+    "reason": "Motif",
     "increaseOf": "Augmentation de la commande",
     "chargeTtc": "Montant TTC",
     "leftAfter": "Reste à payer"
@@ -1002,6 +1039,13 @@
     "what": "Objet",
     "topUp": "Alimentation de compte",
     "orderPayment": "Paiement {{number}}",
+    "refundPayment": "Remboursement {{number}}",
+    "refundsQueueTitle": "Remboursements à payer",
+    "refundAction": "Rembourser",
+    "refundConfirmTitle": "Verser le remboursement — {{number}}",
+    "refundConfirmQuestion": "Remettre {{amount}} en espèces à {{customer}} ?",
+    "refundConfirmButton": "Confirmer le remboursement",
+    "refundPaid": "Remboursement {{number}} enregistré.",
     "back": "Retour à la caisse"
   }
 }

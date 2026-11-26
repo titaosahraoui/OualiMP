@@ -1,6 +1,7 @@
 """The Customer Account ledger. Services never commit; the caller owns the transaction."""
 
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
@@ -11,6 +12,22 @@ from sqlalchemy.orm import Session
 from oualimp.clock import now_utc
 from oualimp.modules.accounts.models import AccountEntry, EntryKind
 from oualimp.modules.identity import CurrentUser
+
+
+HeldProvider = Callable[[Session, uuid.UUID], Decimal]
+_HELD_PROVIDER: HeldProvider | None = None
+
+
+def register_held_provider(fn: HeldProvider) -> None:
+    """Called by cashdesk to expose money held in pending Refund Decisions on the Customer Account."""
+    global _HELD_PROVIDER
+    _HELD_PROVIDER = fn
+
+
+def held_amount(db: Session, customer_id: uuid.UUID) -> Decimal:
+    if _HELD_PROVIDER is None:
+        return Decimal("0.00")
+    return _HELD_PROVIDER(db, customer_id)
 
 
 @dataclass(frozen=True)

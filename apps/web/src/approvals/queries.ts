@@ -4,14 +4,16 @@ import type { components } from "@oualimp/contracts";
 
 import { api } from "../api/client";
 import { ApiError, errorCode } from "../api/errors";
-import { CASH_QUEUE_KEY } from "../cash/orderPayments";
+import { CASH_QUEUE_KEY, REFUNDS_KEY } from "../cash/orderPayments";
 import { CUSTOMERS_KEY } from "../customers/queries";
 import { ORDERS_KEY } from "../orders/queries";
 
 export type InboxItem = components["schemas"]["InboxItemOut"];
+export type RefundDecision = components["schemas"]["RefundDecisionOut"];
 
-/** The Admin's À valider inbox: pending Override requests. */
+/** The Admin's À valider inbox: pending Override requests and Refund Decisions. */
 export const OVERRIDE_REQUESTS_KEY = ["override-requests"] as const;
+export const REFUND_DECISIONS_KEY = ["refund-decisions"] as const;
 
 export function useOverrideInbox(enabled = true) {
   return useQuery({
@@ -23,6 +25,41 @@ export function useOverrideInbox(enabled = true) {
       if (!data) throw new ApiError(errorCode(error));
       return data;
     },
+  });
+}
+
+export function useRefundDecisions(enabled = true) {
+  return useQuery({
+    queryKey: REFUND_DECISIONS_KEY,
+    enabled,
+    refetchInterval: 60_000,
+    queryFn: async () => {
+      const { data, error } = await api.GET("/api/refund-decisions");
+      if (!data) throw new ApiError(errorCode(error));
+      return data;
+    },
+  });
+}
+
+export function useDecideRefund(decision: "credit" | "cash") {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const params = { path: { decision_id: id } };
+      const { data, error } =
+        decision === "credit"
+          ? await api.POST("/api/refund-decisions/{decision_id}/credit", { params })
+          : await api.POST("/api/refund-decisions/{decision_id}/cash", { params });
+      if (!data) throw new ApiError(errorCode(error));
+      return data;
+    },
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: REFUND_DECISIONS_KEY }),
+        queryClient.invalidateQueries({ queryKey: REFUNDS_KEY }),
+        queryClient.invalidateQueries({ queryKey: CUSTOMERS_KEY }),
+        queryClient.invalidateQueries({ queryKey: ORDERS_KEY }),
+      ]),
   });
 }
 
