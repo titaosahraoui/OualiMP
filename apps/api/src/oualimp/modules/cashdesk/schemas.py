@@ -83,7 +83,12 @@ class ClosingOut(BaseModel):
     id: uuid.UUID
     day: date
     cashier_name: str
-    expected_cash: Money
+    expected_cash: SignedMoney  # cash_top_ups + cash_order_payments - cash_refunds
+    cash_top_ups: Money
+    cash_order_payments: Money
+    cash_refunds: Money
+    cheque_count: int
+    cheque_total: Money
     counted_cash: Money
     difference: SignedMoney
     note: str | None
@@ -92,8 +97,15 @@ class ClosingOut(BaseModel):
 
 class ClosingPreviewOut(BaseModel):
     day: date
-    expected_cash: Money
-    cash_deposit_count: int
+    expected_cash: SignedMoney  # cash_top_ups + cash_order_payments - cash_refunds
+    cash_top_ups: Money
+    cash_top_up_count: int
+    cash_order_payments: Money
+    cash_order_payment_count: int
+    cash_refunds: Money  # cash Refunds paid out
+    cash_refund_count: int
+    cheque_total: Money  # cheque Top-ups and Order Payments, listed apart for the bank
+    cheque_count: int
     closed: ClosingOut | None
 
 
@@ -184,6 +196,7 @@ class OrderPaymentOut(BaseModel):
     bank: str | None
     cashier_name: str
     cancelled_at: datetime | None
+    cancel_reason: str | None
 
 
 class OrderPaymentResultOut(BaseModel):

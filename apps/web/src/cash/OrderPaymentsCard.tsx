@@ -1,13 +1,18 @@
-import { Anchor, Badge, Card, Table, Text, Title } from "@mantine/core";
+import { Anchor, Badge, Button, Card, Table, Text, Title } from "@mantine/core";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
 import { formatDateTime, formatDzd } from "../format";
-import { useOrderPaymentsOf } from "./orderPayments";
+import { CancelOrderPaymentModal } from "./CancelOrderPaymentModal";
+import { useOrderPaymentsOf, type OrderPayment } from "./orderPayments";
 
-/** Every Order Payment received for one Order (and its quantity increases), with their Receipts. */
-export function OrderPaymentsCard({ orderId }: { orderId: string }) {
+/** Every Order Payment received for one Order (and its quantity increases), with their Receipts.
+ * `canCancel` (Admin): cancel any payment, even of a confirmed Order (ADR 0004); a Cashier cancels
+ * their own payments of the day from the cash desk. */
+export function OrderPaymentsCard({ orderId, canCancel = false }: { orderId: string; canCancel?: boolean }) {
   const { t } = useTranslation();
+  const [cancelling, setCancelling] = useState<OrderPayment | null>(null);
   const payments = useOrderPaymentsOf(orderId);
   const rows = payments.data ?? [];
   if (rows.length === 0) return null;
@@ -25,6 +30,7 @@ export function OrderPaymentsCard({ orderId }: { orderId: string }) {
               <Table.Th>{t("cash.methodCol")}</Table.Th>
               <Table.Th ta="right">{t("cash.amountCol")}</Table.Th>
               <Table.Th ta="right">{t("payment.leftToPay")}</Table.Th>
+              {canCancel && <Table.Th />}
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
@@ -53,11 +59,27 @@ export function OrderPaymentsCard({ orderId }: { orderId: string }) {
                     {formatDzd(p.left_after)}
                   </Text>
                 </Table.Td>
+                {canCancel && (
+                  <Table.Td ta="right">
+                    {!p.cancelled_at && (
+                      <Button
+                        size="xs"
+                        variant="subtle"
+                        color="red"
+                        aria-label={t("payment.cancelPayment")}
+                        onClick={() => setCancelling(p)}
+                      >
+                        {t("cash.cancel")}
+                      </Button>
+                    )}
+                  </Table.Td>
+                )}
               </Table.Tr>
             ))}
           </Table.Tbody>
         </Table>
       </Table.ScrollContainer>
+      {cancelling && <CancelOrderPaymentModal payment={cancelling} onClose={() => setCancelling(null)} />}
     </Card>
   );
 }

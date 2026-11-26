@@ -259,3 +259,70 @@ it("lists pending cash Refunds in Caisse, pays one and shows its Receipt link", 
     "/cash/refund-receipts/ref1",
   );
 });
+
+const PAYMENT = {
+  id: "op1",
+  number: "RC-2026-000002",
+  at: "2026-01-05T09:00:00Z",
+  order_id: "o1",
+  increase_id: null,
+  order_number: "CMD-P1-2026-000001",
+  customer_id: "c1",
+  customer_name: "Sarl Batir",
+  method: "cash",
+  amount: "19952.00",
+  charge_ttc: "119952.00",
+  left_after: "100000.00",
+  reference: null,
+  bank: null,
+  cashier_name: "Cashier",
+  cancelled_at: null,
+  cancel_reason: null,
+};
+
+it("the Cashier cancels today's Order Payment with a reason", async () => {
+  mockMe(cashier);
+  let body: unknown;
+  let cancelled = false;
+  server.use(
+    http.get("*/api/order-payments", () =>
+      HttpResponse.json([cancelled ? { ...PAYMENT, cancelled_at: "2026-01-05T10:00:00Z", cancel_reason: "Erreur" } : PAYMENT]),
+    ),
+    http.post("*/api/order-payments/op1/cancel", async ({ request }) => {
+      body = await request.json();
+      cancelled = true;
+      return HttpResponse.json({ ...PAYMENT, cancelled_at: "2026-01-05T10:00:00Z", cancel_reason: "Erreur" });
+    }),
+  );
+  const { user } = renderApp("/cash");
+  const main = await screen.findByRole("main");
+  const row = (await within(main).findByRole("link", { name: "RC-2026-000002" })).closest("tr")!;
+  await user.click(within(row).getByRole("button", { name: "Annuler" }));
+  const dialog = await screen.findByRole("dialog", { name: "Annuler le paiement RC-2026-000002" });
+  const submit = within(dialog).getByRole("button", { name: "Confirmer l'annulation" });
+  expect(submit).toBeDisabled();
+  await user.type(within(dialog).getByLabelText(/Motif/), "Erreur");
+  await user.click(submit);
+  await screen.findByText("Annulé");
+  expect(body).toEqual({ reason: "Erreur" });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  const after = within(main).getByRole("link", { name: "RC-2026-000002" }).closest("tr")!;
+  expect(within(after).queryByRole("button", { name: "Annuler" })).toBeNull();
+});
+
+it("a refused cancellation says why", async () => {
+  mockMe(cashier);
+  server.use(
+    http.get("*/api/order-payments", () => HttpResponse.json([PAYMENT])),
+    http.post("*/api/order-payments/op1/cancel", () =>
+      HttpResponse.json({ detail: "cancel_not_allowed" }, { status: 403 }),
+    ),
+  );
+  const { user } = renderApp("/cash");
+  const row = (await screen.findByRole("link", { name: "RC-2026-000002" })).closest("tr")!;
+  await user.click(within(row).getByRole("button", { name: "Annuler" }));
+  const dialog = await screen.findByRole("dialog");
+  await user.type(within(dialog).getByLabelText(/Motif/), "Erreur");
+  await user.click(within(dialog).getByRole("button", { name: "Confirmer l'annulation" }));
+  expect(await within(dialog).findByText("Vous ne pouvez pas annuler cet encaissement")).toBeInTheDocument();
+});

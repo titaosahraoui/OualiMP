@@ -2,6 +2,7 @@
 
 Other modules see the Order's rules through operations, not lock or status-setter functions:
 Payment Confirmation through the pending charge (`peek_charge`, `open_charge`, `current_charge`),
+cancelling an Order Payment through `lock_paid_charge`,
 the gate through `lookup_delivery_note` and `record_gate_exit`."""
 
 from oualimp.modules.concrete.api import router
@@ -20,9 +21,11 @@ from oualimp.modules.concrete.models import (
 from oualimp.modules.concrete.orders import register_cancel_hook, register_close_hook
 from oualimp.modules.concrete.payments import (
     Charge,
+    PaidCharge,
     PayableCharge,
     PendingCharge,
     current_charge,
+    lock_paid_charge,
     list_payable,
     open_charge,
     payable_charges_of,
@@ -44,6 +47,7 @@ __all__ = [
     "OrderIncrease",
     "OrderKind",
     "OrderStatus",
+    "PaidCharge",
     "PayableCharge",
     "PendingCharge",
     "PendingReturn",
@@ -53,6 +57,7 @@ __all__ = [
     "current_charge",
     "list_exited_between",
     "list_payable",
+    "lock_paid_charge",
     "lookup_delivery_note",
     "open_charge",
     "payable_charges_of",

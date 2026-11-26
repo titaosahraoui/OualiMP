@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from oualimp.modules.concrete.changes import (
@@ -27,7 +27,16 @@ from oualimp.modules.concrete.changes import (
     pending_increase,
 )
 from oualimp.modules.concrete.errors import ConcreteError
-from oualimp.modules.concrete.models import IncreaseStatus, Order, OrderIncrease, OrderKind, OrderStatus
+from oualimp.modules.audit import record_event
+from oualimp.modules.concrete.models import (
+    IncreaseStatus,
+    Order,
+    OrderIncrease,
+    OrderKind,
+    OrderStatus,
+    Withdrawal,
+    WithdrawalStatus,
+)
 from oualimp.modules.concrete.orders import get_order, list_orders, lock_order, mark_confirmed
 from oualimp.modules.identity import CurrentUser
 
@@ -166,3 +175,70 @@ def payable_charges_of(db: Session, customer_id: uuid.UUID) -> set[tuple[uuid.UU
         .where(*of_customer, OrderIncrease.status == IncreaseStatus.PENDING)
     )
     return {(o, None) for o in db.scalars(orders)} | {(o, i) for o, i in db.execute(incs)}
+
+
+@dataclass(frozen=True)
+class PaidCharge:
+    """The charge an Order Payment was for, locked, as seen when cancelling that payment.
+
+    `awaiting`: still payable, nothing was charged yet. Otherwise the Order was confirmed and `reopen`
+    puts it back to awaiting payment; the caller reverses the `amount` charged (0 for an Internal Order)."""
+
+    order: Order
+    amount: Decimal
+    awaiting: bool
+    reopen: Callable[[], None] | None
+
+
+def lock_paid_charge(
+    db: Session, actor: CurrentUser, *, order_id: uuid.UUID, increase_id: uuid.UUID | None
+) -> PaidCharge:
+    """Lock the Order (and the increase) an Order Payment was for. A confirmed Order can only be reopened
+    while it is open with nothing withdrawn (`order_has_withdrawals`) and no quantity increase
+    (`charge_not_reopenable`, as for a confirmed increase or a closed Order). Money already returned from
+    the Order (a reduction) is the cash desk's to check: concrete keeps no trace of it."""
+    order = lock_order(db, order_id, actor)
+    if increase_id is not None:
+        inc = lock_increase(db, increase_id, actor)
+        if inc.status != IncreaseStatus.PENDING:
+            raise ConcreteError("charge_not_reopenable")
+        return PaidCharge(order=order, amount=_increase_amount(inc), awaiting=True, reopen=None)
+    if order.status is OrderStatus.AWAITING_PAYMENT:
+        return PaidCharge(order=order, amount=_order_amount(order), awaiting=True, reopen=None)
+    if order.status is OrderStatus.CLOSED_EARLY:
+        raise ConcreteError("charge_not_reopenable")
+    withdrawals = db.scalar(
+        select(func.count(Withdrawal.id)).where(
+            Withdrawal.order_id == order.id, Withdrawal.status != WithdrawalStatus.CANCELLED
+        )
+    )
+    if withdrawals:
+        raise ConcreteError("order_has_withdrawals")
+    increases = db.scalar(
+        select(func.count(OrderIncrease.id)).where(
+            OrderIncrease.order_id == order.id, OrderIncrease.status != IncreaseStatus.CANCELLED
+        )
+    )
+    if increases or order.status is not OrderStatus.OPEN:
+        raise ConcreteError("charge_not_reopenable")
+    return PaidCharge(
+        order=order, amount=_order_amount(order), awaiting=False, reopen=lambda: _reopen(db, order, actor)
+    )
+
+
+def _reopen(db: Session, order: Order, actor: CurrentUser) -> None:
+    """open -> awaiting_payment, once a payment of the confirmed Order is cancelled. Audited."""
+    order.status = OrderStatus.AWAITING_PAYMENT
+    order.confirmed_by = None
+    order.confirmed_by_name = None
+    order.confirmed_at = None
+    db.flush()
+    record_event(
+        db,
+        actor_id=actor.id,
+        actor_name=actor.username,
+        action="order.reopened",
+        entity_type="order",
+        entity_id=order.id,
+        data={"number": order.number},
+    )

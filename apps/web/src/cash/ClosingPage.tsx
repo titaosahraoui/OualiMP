@@ -13,6 +13,41 @@ import { DayInput } from "../ui/DayInput";
 import { fromCents, toCents } from "./cents";
 
 type Closing = components["schemas"]["ClosingOut"];
+type Preview = components["schemas"]["ClosingPreviewOut"];
+
+/** A money-out figure shown with its minus sign, so the cards read as the sum they make. */
+function outflow(amount: string): string {
+  return toCents(amount) === 0n ? amount : `-${amount}`;
+}
+
+/** Expected cash = cash Top-ups + cash Order Payments − cash Refunds; cheques are listed apart (ADR 0004).
+ * Counts are only known before the closing (the preview); a closing keeps the amounts. */
+function Breakdown({ figures, counts }: { figures: Closing | Preview; counts?: Preview }) {
+  const { t } = useTranslation();
+  const ops = (count: number | undefined) => (count === undefined ? undefined : t("closing.operations", { count }));
+  return (
+    <Stack gap="sm">
+      <SimpleGrid cols={{ base: 1, sm: 3 }}>
+        <StatCard label={t("closing.topUps")} value={formatDzd(figures.cash_top_ups)} hint={ops(counts?.cash_top_up_count)} />
+        <StatCard
+          label={t("closing.orderPayments")}
+          value={formatDzd(figures.cash_order_payments)}
+          hint={ops(counts?.cash_order_payment_count)}
+        />
+        <StatCard
+          label={t("closing.refunds")}
+          value={formatDzd(outflow(figures.cash_refunds))}
+          hint={ops(counts?.cash_refund_count)}
+        />
+      </SimpleGrid>
+      <StatCard
+        label={t("closing.cheques")}
+        value={formatDzd(figures.cheque_total)}
+        hint={t("closing.chequeCount", { count: figures.cheque_count })}
+      />
+    </Stack>
+  );
+}
 
 function ClosedView({ closing }: { closing: Closing }) {
   const { t } = useTranslation();
@@ -20,6 +55,7 @@ function ClosedView({ closing }: { closing: Closing }) {
   return (
     <Stack>
       <Alert color="green">{t("closing.doneTitle")}</Alert>
+      <Breakdown figures={closing} />
       <SimpleGrid cols={{ base: 1, sm: 3 }}>
         <StatCard label={t("closing.expected")} value={formatDzd(closing.expected_cash)} />
         <StatCard label={t("closing.counted")} value={formatDzd(closing.counted_cash)} />
@@ -116,10 +152,8 @@ export function ClosingPage() {
       {p && !closed && (
         <form onSubmit={onSubmit}>
           <Stack>
-            <SimpleGrid cols={{ base: 1, sm: 2 }}>
-              <StatCard label={t("closing.expected")} value={formatDzd(p.expected_cash)} />
-              <StatCard label={t("closing.count")} value={String(p.cash_deposit_count)} />
-            </SimpleGrid>
+            <Breakdown figures={p} counts={p} />
+            <StatCard label={t("closing.expected")} value={formatDzd(p.expected_cash)} />
             {close.isError && (
               <Alert color="red" role="alert">
                 {errorMessage(close.error instanceof ApiError ? close.error.code : "network")}

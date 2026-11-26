@@ -2,8 +2,9 @@
 
 from oualimp.modules.cashdesk.api import router
 from oualimp.modules.cashdesk.closings import (
+    CashSummary,
+    cash_summary,
     close_cash_desk,
-    expected_cash,
     is_closed,
     list_closings,
 )
@@ -38,7 +39,12 @@ from oualimp.modules.cashdesk.models import (
     RefundSource,
 )
 from oualimp.modules.cashdesk.overrides import approve_request, grant_override, inbox, refuse_request, request_override
-from oualimp.modules.cashdesk.order_payments import list_order_payments, queue, record_order_payment
+from oualimp.modules.cashdesk.order_payments import (
+    cancel_order_payment,
+    list_order_payments,
+    queue,
+    record_order_payment,
+)
 from oualimp.modules.cashdesk.refunds import (
     decide_account_credit,
     decide_cash_refund,
@@ -68,6 +74,7 @@ from oualimp.modules.cashdesk.schemas import (
 
 __all__ = [
     "CashClosing",
+    "CashSummary",
     "CashdeskError",
     "ClosingIn",
     "ClosingOut",
@@ -97,12 +104,13 @@ __all__ = [
     "RefundSource",
     "approve_request",
     "cancel_deposit",
+    "cancel_order_payment",
+    "cash_summary",
     "close_cash_desk",
     "confirm_increase",
     "confirm_payment",
     "decide_account_credit",
     "decide_cash_refund",
-    "expected_cash",
     "get_deposit",
     "get_refund",
     "grant_override",

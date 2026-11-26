@@ -12,6 +12,7 @@ import { formatDateTime, formatDzd } from "../format";
 import { StatCard } from "../layout/StatCard";
 import { useConfirmPayment } from "../orders/queries";
 import { sumDecimals } from "./cents";
+import { CancelOrderPaymentModal } from "./CancelOrderPaymentModal";
 import { DEPOSITS_KEY } from "./DepositsPage";
 import { InternalPaymentPanel } from "./InternalPaymentPanel";
 import {
@@ -20,6 +21,7 @@ import {
   usePaidRefundsOfDay,
   usePayRefund,
   useRefundQueue,
+  type OrderPayment,
   type QueueItem,
   type Refund,
 } from "./orderPayments";
@@ -65,9 +67,11 @@ function ChargeModal({ item, onClose }: { item: QueueItem; onClose: () => void }
   );
 }
 
-/** Today's movements of money at the desk: Account Top-ups (Deposits), Order Payments, and paid Refunds, newest first. */
-function TodayMovements() {
+/** Today's movements of money at the desk: Account Top-ups (Deposits), Order Payments, and paid Refunds, newest first.
+ * `canCancel`: the Cashier (or Admin) cancels Order Payments here; only an Admin an Internal one (it confirmed its Order). */
+function TodayMovements({ canCancel, isAdmin }: { canCancel: boolean; isAdmin: boolean }) {
   const { t } = useTranslation();
+  const [cancelling, setCancelling] = useState<OrderPayment | null>(null);
   const payments = useOrderPaymentsOfDay();
   const refunds = usePaidRefundsOfDay();
   const deposits = useQuery({
@@ -89,6 +93,7 @@ function TodayMovements() {
       amount: d.amount,
       cancelled: !!d.cancelled_at,
       receipt: `/cash/receipts/${d.id}`,
+      payment: null as OrderPayment | null,
     })),
     ...(payments.data ?? []).map((p) => ({
       id: p.id,
@@ -100,6 +105,7 @@ function TodayMovements() {
       amount: p.amount,
       cancelled: !!p.cancelled_at,
       receipt: `/cash/order-receipts/${p.id}`,
+      payment: p,
     })),
     ...(refunds.data ?? []).map((r) => ({
       id: r.id,
@@ -111,6 +117,7 @@ function TodayMovements() {
       amount: `-${r.amount}`,
       cancelled: false,
       receipt: `/cash/refund-receipts/${r.id}`,
+      payment: null,
     })),
   ].sort((a, b) => b.at.localeCompare(a.at));
 
@@ -136,6 +143,7 @@ function TodayMovements() {
                 <Table.Th>{t("cash.customerCol")}</Table.Th>
                 <Table.Th>{t("cash.methodCol")}</Table.Th>
                 <Table.Th ta="right">{t("cash.amountCol")}</Table.Th>
+                {canCancel && <Table.Th />}
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
@@ -158,12 +166,22 @@ function TodayMovements() {
                   <Table.Td ta="right" td={r.cancelled ? "line-through" : undefined}>
                     {formatDzd(r.amount)}
                   </Table.Td>
+                  {canCancel && (
+                    <Table.Td ta="right">
+                      {r.payment && !r.cancelled && (isAdmin || r.payment.method !== "internal") && (
+                        <Button size="xs" variant="subtle" color="red" onClick={() => setCancelling(r.payment)}>
+                          {t("cash.cancel")}
+                        </Button>
+                      )}
+                    </Table.Td>
+                  )}
                 </Table.Tr>
               ))}
             </Table.Tbody>
           </Table>
         </Table.ScrollContainer>
       )}
+      {cancelling && <CancelOrderPaymentModal payment={cancelling} onClose={() => setCancelling(null)} />}
     </Stack>
   );
 }
@@ -312,7 +330,7 @@ export function CashDeskPage() {
           </Table>
         </Table.ScrollContainer>
       )}
-      <TodayMovements />
+      <TodayMovements canCancel={canPay} isAdmin={user?.role === "admin"} />
       {paidRefund && (
         <Alert color="green" role="status">
           <Text size="sm">{t("cashDesk.refundPaid", { number: paidRefund.number })}</Text>

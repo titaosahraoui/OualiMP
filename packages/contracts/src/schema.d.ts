@@ -811,6 +811,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/order-payments/{payment_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Order Payment
+         * @description The Cashier (own payment, today, before closing, charge unpaid) or an Admin (ADR 0004).
+         */
+        post: operations["cancel_order_payment_api_order_payments__payment_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/order-payments/{payment_id}/receipt": {
         parameters: {
             query?: never;
@@ -1590,8 +1610,18 @@ export interface components {
              * Format: date-time
              */
             at: string;
+            /** Cash Order Payments */
+            cash_order_payments: string;
+            /** Cash Refunds */
+            cash_refunds: string;
+            /** Cash Top Ups */
+            cash_top_ups: string;
             /** Cashier Name */
             cashier_name: string;
+            /** Cheque Count */
+            cheque_count: number;
+            /** Cheque Total */
+            cheque_total: string;
             /** Counted Cash */
             counted_cash: string;
             /**
@@ -1613,8 +1643,22 @@ export interface components {
         };
         /** ClosingPreviewOut */
         ClosingPreviewOut: {
-            /** Cash Deposit Count */
-            cash_deposit_count: number;
+            /** Cash Order Payment Count */
+            cash_order_payment_count: number;
+            /** Cash Order Payments */
+            cash_order_payments: string;
+            /** Cash Refund Count */
+            cash_refund_count: number;
+            /** Cash Refunds */
+            cash_refunds: string;
+            /** Cash Top Up Count */
+            cash_top_up_count: number;
+            /** Cash Top Ups */
+            cash_top_ups: string;
+            /** Cheque Count */
+            cheque_count: number;
+            /** Cheque Total */
+            cheque_total: string;
             closed: components["schemas"]["ClosingOut"] | null;
             /**
              * Day
@@ -2480,6 +2524,8 @@ export interface components {
             at: string;
             /** Bank */
             bank: string | null;
+            /** Cancel Reason */
+            cancel_reason: string | null;
             /** Cancelled At */
             cancelled_at: string | null;
             /** Cashier Name */
@@ -5790,6 +5836,60 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    cancel_order_payment_api_order_payments__payment_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                payment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderPaymentOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

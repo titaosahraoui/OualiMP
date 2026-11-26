@@ -23,10 +23,10 @@ def test_expected_counts_only_live_cash_of_this_cashier_today(db, customer, free
     deposit(cashier_client, customer, amount="50.00")
     freezer.move_to("2026-11-18T18:00:00Z")
     p = cashier_client.get("/api/cash-closings/preview").json()
-    assert (p["day"], p["expected_cash"], p["cash_deposit_count"], p["closed"]) == ("2026-11-18", "1000.00", 1, None)
+    assert (p["day"], p["expected_cash"], p["cash_top_up_count"], p["closed"]) == ("2026-11-18", "1000.00", 1, None)
     # The previous Algiers day is previewable too.
     q = cashier_client.get("/api/cash-closings/preview", params={"day": "2026-11-17"}).json()
-    assert (q["expected_cash"], q["cash_deposit_count"]) == ("50.00", 1)
+    assert (q["expected_cash"], q["cash_top_up_count"]) == ("50.00", 1)
 
 
 def test_close_with_difference_needs_note(cashier_client, customer):
@@ -146,3 +146,41 @@ def test_roles(agent_client, guard_client, manager_client, customer):
 def test_amount_validation(cashier_client):
     for bad in ("-1.00", "1.234", "abc", "1000000000000.00"):
         assert close(cashier_client, counted_cash=bad).json() == {"detail": "invalid_request"}
+
+
+def test_expected_cash_is_top_ups_plus_order_payments_minus_refunds_cheques_apart(
+    agent_client, cashier_client, cashier2_client, admin_client, db, customer, freezer
+):
+    from concrete.helpers import make_order
+
+    freezer.move_to("2026-11-18T09:00:00Z")
+    deposit(cashier_client, customer, amount="5000.00")
+    deposit(cashier_client, customer, method="cheque", reference="CH-1", bank="BNA", amount="400.00")
+    deposit(cashier2_client, customer, amount="999.00")  # another Cashier
+    o = make_order(agent_client, db, customer)  # 23324.00
+    pay = f"/api/orders/{o['id']}/payments"
+    assert cashier_client.post(pay, json={"method": "cash", "amount": "3000.00"}).status_code == 201
+    cheque = {"method": "cheque", "amount": "600.00", "reference": "CH-2", "bank": "CPA"}
+    assert cashier_client.post(pay, json=cheque).status_code == 201
+    assert cashier_client.post(pay, json={"method": "account_debit", "amount": "500.00"}).status_code == 201
+    # The Order is cancelled: its 4100.00 is held; the Admin orders a cash Refund the Cashier pays out.
+    assert agent_client.post(f"/api/orders/{o['id']}/cancel", json={"reason": "Annulé"}).status_code == 200
+    (d,) = admin_client.get("/api/refund-decisions").json()
+    assert admin_client.post(f"/api/refund-decisions/{d['id']}/cash").status_code == 200
+    (ref,) = cashier_client.get("/api/refunds", params={"pending": "true"}).json()
+    assert cashier_client.post(f"/api/refunds/{ref['id']}/pay").status_code == 200
+
+    p = cashier_client.get("/api/cash-closings/preview").json()
+    assert (p["cash_top_ups"], p["cash_top_up_count"]) == ("5000.00", 1)
+    assert (p["cash_order_payments"], p["cash_order_payment_count"]) == ("3000.00", 1)
+    assert (p["cash_refunds"], p["cash_refund_count"]) == ("4100.00", 1)
+    assert (p["cheque_total"], p["cheque_count"]) == ("1000.00", 2)
+    assert (p["expected_cash"], p["cash_top_up_count"]) == ("3900.00", 1)  # 5000 + 3000 - 4100
+
+    c = close(cashier_client, counted_cash="3900.00").json()
+    assert (c["expected_cash"], c["cash_top_ups"], c["cash_order_payments"], c["cash_refunds"]) == (
+        "3900.00", "5000.00", "3000.00", "4100.00"
+    )
+    assert (c["cheque_total"], c["cheque_count"], c["difference"]) == ("1000.00", 2, "0.00")
+    (listed,) = cashier_client.get("/api/cash-closings").json()
+    assert (listed["cash_refunds"], listed["cheque_count"]) == ("4100.00", 2)

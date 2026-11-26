@@ -34,14 +34,18 @@ export function ClosingsPage() {
       )}
       {closings.isSuccess && rows.length === 0 && <Text c="dimmed">{t("closing.empty")}</Text>}
       {rows.length > 0 && (
-        <Table.ScrollContainer minWidth={640}>
+        <Table.ScrollContainer minWidth={960}>
           <Table striped>
             <Table.Thead>
               <Table.Tr>
                 <Table.Th>{t("closing.cashier")}</Table.Th>
+                <Table.Th ta="right">{t("closing.topUps")}</Table.Th>
+                <Table.Th ta="right">{t("closing.orderPayments")}</Table.Th>
+                <Table.Th ta="right">{t("closing.refunds")}</Table.Th>
                 <Table.Th ta="right">{t("closing.expectedCol")}</Table.Th>
                 <Table.Th ta="right">{t("closing.countedCol")}</Table.Th>
                 <Table.Th ta="right">{t("closing.difference")}</Table.Th>
+                <Table.Th ta="right">{t("closing.chequesCol")}</Table.Th>
                 <Table.Th>{t("closing.note")}</Table.Th>
                 <Table.Th>{t("closing.time")}</Table.Th>
               </Table.Tr>
@@ -50,11 +54,15 @@ export function ClosingsPage() {
               {rows.map((c) => (
                 <Table.Tr key={c.id}>
                   <Table.Td>{c.cashier_name}</Table.Td>
+                  <Table.Td ta="right">{formatDzd(c.cash_top_ups)}</Table.Td>
+                  <Table.Td ta="right">{formatDzd(c.cash_order_payments)}</Table.Td>
+                  <Table.Td ta="right">{formatDzd(c.cash_refunds)}</Table.Td>
                   <Table.Td ta="right">{formatDzd(c.expected_cash)}</Table.Td>
                   <Table.Td ta="right">{formatDzd(c.counted_cash)}</Table.Td>
                   <Table.Td ta="right" c={toCents(c.difference) === 0n ? undefined : "red"}>
                     {formatDzd(c.difference)}
                   </Table.Td>
+                  <Table.Td ta="right">{`${formatDzd(c.cheque_total)} (${c.cheque_count})`}</Table.Td>
                   <Table.Td>{c.note}</Table.Td>
                   <Table.Td>{formatDateTime(c.at).slice(11)}</Table.Td>
                 </Table.Tr>

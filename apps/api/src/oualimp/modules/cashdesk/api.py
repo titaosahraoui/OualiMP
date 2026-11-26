@@ -151,12 +151,19 @@ def preview_closing(
 ) -> ClosingPreviewOut:
     day = day or algiers_day(now_utc())
     closings.check_day(day)
-    expected, count = closings.expected_cash(db, me.id, day)
+    s = closings.cash_summary(db, me.id, day)
     existing = closings.get_closing(db, me.id, day)
     return ClosingPreviewOut(
         day=day,
-        expected_cash=expected,
-        cash_deposit_count=count,
+        expected_cash=s.expected_cash,
+        cash_top_ups=s.cash_top_ups,
+        cash_top_up_count=s.cash_top_up_count,
+        cash_order_payments=s.cash_order_payments,
+        cash_order_payment_count=s.cash_order_payment_count,
+        cash_refunds=s.cash_refunds,
+        cash_refund_count=s.cash_refund_count,
+        cheque_total=s.cheque_total,
+        cheque_count=s.cheque_count,
         closed=None if existing is None else closing_out(existing),
     )
 
@@ -333,6 +340,7 @@ def order_payment_out(p: OrderPayment) -> OrderPaymentOut:
         bank=p.bank,
         cashier_name=p.cashier_name,
         cancelled_at=p.cancelled_at,
+        cancel_reason=p.cancel_reason,
     )
 
 
@@ -383,6 +391,17 @@ def list_payments_of_day(
     day: date | None = None, db: Session = Depends(get_db), me: CurrentUser = DESK
 ) -> list[OrderPaymentOut]:
     return [order_payment_out(p) for p in order_payments.list_order_payments(db, me, day=day)]
+
+
+@order_payments_router.post("/{payment_id}/cancel", responses={403: {}, 404: {}, 409: {}, 422: {}})
+def cancel_order_payment(
+    payment_id: uuid.UUID, body: CancelIn, db: Session = Depends(get_db), me: CurrentUser = CASHIER
+) -> OrderPaymentOut:
+    """The Cashier (own payment, today, before closing, charge unpaid) or an Admin (ADR 0004)."""
+    p = order_payments.cancel_order_payment(db, payment_id, reason=body.reason, actor=me)
+    out = order_payment_out(p)
+    db.commit()
+    return out
 
 
 @order_payments_router.get("/{payment_id}/receipt", responses={404: {}})

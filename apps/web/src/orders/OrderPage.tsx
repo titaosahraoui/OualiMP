@@ -304,7 +304,7 @@ export function OrderPage() {
       {!awaiting && isSale && !!order.pending_increase && isCashier && (
         <PaymentPanel order={order} increaseId={order.pending_increase.id} />
       )}
-      {isSale && (isCashier || isManager) && <OrderPaymentsCard orderId={order.id} />}
+      {isSale && (isCashier || isManager) && <OrderPaymentsCard orderId={order.id} canCancel={isAdmin} />}
       {!awaiting && <QuantityActions order={order} />}
       {order.customer_returning && order.customer_id && (
         <Alert color="blue" title={t("customers.occasional.returning")}>

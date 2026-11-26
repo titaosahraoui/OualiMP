@@ -28,10 +28,18 @@ from oualimp.modules.cashdesk.closings import is_closed, lock_cashier
 from oualimp.modules.cashdesk.confirmations import ConfirmationResult, _confirm, amount_paid
 from oualimp.modules.cashdesk.deposits import sees_all
 from oualimp.modules.cashdesk.errors import CashdeskError
-from oualimp.modules.cashdesk.models import OrderPayment, OrderPaymentMethod
-from oualimp.modules.concrete import OrderKind, PayableCharge, PendingCharge, list_payable, open_charge
+from oualimp.modules.cashdesk.models import OrderPayment, OrderPaymentMethod, RefundDecision
+from oualimp.modules.concrete import (
+    ConcreteError,
+    OrderKind,
+    PayableCharge,
+    PendingCharge,
+    list_payable,
+    lock_paid_charge,
+    open_charge,
+)
 from oualimp.modules.customers import get_customer
-from oualimp.modules.identity import CurrentUser
+from oualimp.modules.identity import CurrentUser, Role
 from oualimp.modules.numbering import next_number
 from oualimp.money import to_str
 
@@ -205,3 +213,97 @@ def list_order_payments(
         if not sees_all(actor):
             stmt = stmt.where(OrderPayment.cashier_id == actor.id)
     return list(db.scalars(stmt.order_by(OrderPayment.at, OrderPayment.number)))
+
+
+def cancel_order_payment(db: Session, payment_id: uuid.UUID, *, reason: str, actor: CurrentUser) -> OrderPayment:
+    """Cancel by reversal (ADR 0004): the payment stays, its Receipt shows it cancelled, its number is never
+    reused, and the credit it posted gets a negative entry. A Cashier may cancel only their own payment
+    of today, before their Cash Closing, while its charge is still unpaid. An Admin may also cancel a
+    payment of a confirmed Order without Withdrawals: the Order goes back to awaiting payment and its
+    charge is reversed by an entry too. An Override used to confirm it stays used: confirming the Order
+    again with something left unpaid needs a new one. Refused once money has gone back from the Order
+    (a Refund Decision, e.g. a reduction), since its charge no longer matches its total.
+
+    Lock order: paying cashier -> order row (`lock_paid_charge`) -> payment row -> account -> audit. The
+    paying Cashier's lock (also for an Admin) serialises with their Cash Closing."""
+    cashier = actor.role is Role.CASHIER
+    found = db.get(OrderPayment, payment_id)
+    if found is None or (cashier and found.cashier_id != actor.id):
+        raise CashdeskError("order_payment_not_found")  # another Cashier's payment is not revealed
+    lock_cashier(db, found.cashier_id)
+    if found.cancelled_at is not None:
+        raise CashdeskError("already_cancelled")
+    if cashier:
+        today = algiers_day(now_utc())
+        if algiers_day(found.at) != today or is_closed(db, actor.id, today):
+            raise CashdeskError("cancel_not_allowed")
+    try:
+        charge = lock_paid_charge(db, actor, order_id=found.order_id, increase_id=found.increase_id)
+    except ConcreteError as e:
+        if cashier and e.code in ("order_has_withdrawals", "charge_not_reopenable"):
+            raise CashdeskError("cancel_not_allowed") from None  # a Cashier never reopens an Order
+        raise
+    payment = db.scalar(
+        select(OrderPayment)
+        .where(OrderPayment.id == payment_id)
+        .with_for_update(of=OrderPayment)
+        .execution_options(populate_existing=True)
+    )
+    if payment.cancelled_at is not None:
+        raise CashdeskError("already_cancelled")
+    if cashier and not charge.awaiting:
+        raise CashdeskError("cancel_not_allowed")
+    order = charge.order
+    if not charge.awaiting and db.scalar(select(RefundDecision.id).where(RefundDecision.order_id == order.id).limit(1)):
+        raise CashdeskError("charge_not_reopenable")  # money went back since it was confirmed
+    if payment.customer_id is not None:
+        lock_account(db, payment.customer_id)
+
+    payment.cancelled_at = now_utc()
+    payment.cancelled_by = actor.id
+    payment.cancel_reason = reason
+    db.flush()
+    # Account Debit and Internal payments posted no credit: nothing to reverse for the payment itself.
+    if payment.customer_id is not None and payment.method in (OrderPaymentMethod.CASH, OrderPaymentMethod.CHEQUE):
+        post_entry(
+            db,
+            customer_id=payment.customer_id,
+            kind=EntryKind.REVERSAL,
+            amount=-payment.amount,
+            actor=actor,
+            label=payment.number,
+            ref_type="order_payment",
+            ref_id=payment.id,
+            note=reason,
+        )
+    if not charge.awaiting:
+        if order.customer_id is not None and charge.amount > 0:
+            post_entry(
+                db,
+                customer_id=order.customer_id,
+                kind=EntryKind.REVERSAL,
+                amount=charge.amount,
+                actor=actor,
+                label=order.number,
+                ref_type="order",
+                ref_id=order.id,
+                note=reason,
+            )
+        charge.reopen()
+    record_event(
+        db,
+        actor_id=actor.id,
+        actor_name=actor.username,
+        action="order_payment.cancelled",
+        entity_type="order_payment",
+        entity_id=payment.id,
+        data={
+            "number": payment.number,
+            "order": payment.order_number,
+            "method": payment.method.value,
+            "amount": to_str(payment.amount),
+            "reason": reason,
+            "order_reopened": not charge.awaiting,
+        },
+    )
+    return payment
