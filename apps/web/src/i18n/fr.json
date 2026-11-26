@@ -335,6 +335,7 @@
     "closingDifferences": "Écarts de caisse",
     "overrides": "Dépassements accordés",
     "overrideUsed": "Utilisé",
+    "overrideExpired": "Expiré",
     "charts": {
       "deliveredByDay": "Livré par jour (m³)",
       "salesAndDeposits": "Ventes et encaissements par jour (DA)",

@@ -177,7 +177,9 @@ def dashboard_for(db: Session, start: date, end: date) -> DashboardOut:
             approved_by_name=o.approved_by_name,
             reason=o.reason,
             created_at=o.created_at,
-            used=o.used_at is not None,
+            # A used Override records the Debt it left (0 or more); a voided or expired one has none.
+            used=o.debt_after is not None,
+            expired=o.used_at is not None and o.debt_after is None,
         )
         for o, number, name in db.execute(
             select(Override, Order.number, _customer_name())

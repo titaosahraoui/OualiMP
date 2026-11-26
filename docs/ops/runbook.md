@@ -79,6 +79,20 @@ From this version a Delivered Withdrawal must name a registered Vehicle and Driv
 3. Check: Flotte → Véhicules and Flotte → Chauffeurs list everything the Plants use; open a Delivered Order's new Withdrawal form and confirm the truck and driver pickers offer them.
 4. If a truck or driver is missing, the Agent sees "Aucun résultat" in the picker and cannot create the Delivery Note (Managers and Admin get a "+ Nouveau" link in the picker to add it on the spot). Ask a Manager to register it; paper Delivery Notes (section 7) follow the same rule when entered afterwards.
 
+### Upgrading to Order Payments at the cash desk (ADR 0004)
+
+Migrations 0022 to 0028 move existing records to the new rules. Nothing has to be entered by hand:
+
+- Orders and quantity increases that were _Awaiting confirmation_ become _Awaiting payment_ with nothing paid: the Caisse queue lists each one with its full total left to pay, oldest first. Internal Orders that waited for a Manager now wait in the same queue, to be confirmed with the Internal method of payment.
+- Credit Limits and their role ceilings (Plafonds) are removed. Customer balances do not change; a negative balance stays as **Debt** on the Customer Account.
+- Overrides that were granted but not used yet (often by a Manager) are expired: the dashboard lists them as _Expiré_. If such an Order still needs one, the Cashier asks an Admin again from the queue.
+- Past Account Top-ups (called Deposits before this version), bank transfers included, stay in history; transfer is no longer offered for new ones.
+- Receipts keep their numbers. Top-ups, Order Payments and Refunds share the `RC` series, which continues after the highest number already issued.
+
+Check after step 4 above: the Caisse tab shows every Order that was waiting, and the three spot-checked Customers of section 3 show the same balance as before.
+
+**Downgrade is not supported.** Going back below 0022 would drop Order Payments while their ledger entries stay (the ledger is append-only) and set every Credit Limit to 0, so the migration refuses it once an Order Payment exists. To go back, restore the backup taken in step 1 (section 6); anything recorded since is lost.
+
 ## 5. Backups
 
 What runs:

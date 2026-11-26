@@ -2743,6 +2743,8 @@ export interface components {
             created_at: string;
             /** Customer Name */
             customer_name: string;
+            /** Expired */
+            expired: boolean;
             /**
              * Order Id
              * Format: uuid

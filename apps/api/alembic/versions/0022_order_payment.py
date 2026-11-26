@@ -55,6 +55,10 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    # Not supported once Order Payments exist: their append-only ledger entries would outlive them.
+    # Restore the backup taken before the upgrade instead (docs/ops/runbook.md).
+    if op.get_bind().execute(sa.text("select exists (select 1 from order_payment)")).scalar():
+        raise RuntimeError("cannot downgrade below 0022: Order Payments exist; restore the pre-upgrade backup")
     op.drop_index("ix_order_payment_cashier_at", table_name="order_payment")
     op.drop_index("ix_order_payment_order", table_name="order_payment")
     op.drop_table("order_payment")

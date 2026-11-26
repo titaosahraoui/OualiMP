@@ -3936,6 +3936,10 @@
             "title": "Customer Name",
             "type": "string"
           },
+          "expired": {
+            "title": "Expired",
+            "type": "boolean"
+          },
           "order_id": {
             "format": "uuid",
             "title": "Order Id",
@@ -3961,7 +3965,8 @@
           "approved_by_name",
           "reason",
           "created_at",
-          "used"
+          "used",
+          "expired"
         ],
         "title": "OverrideRow",
         "type": "object"
