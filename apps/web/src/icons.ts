@@ -6,7 +6,6 @@
  */
 export type { Icon } from "@tabler/icons-react";
 
-export { default as IconBuildingFactory } from "@tabler/icons-react/dist/esm/icons/IconBuildingFactory.mjs";
 export { default as IconBuildingFactory2 } from "@tabler/icons-react/dist/esm/icons/IconBuildingFactory2.mjs";
 export { default as IconBuildingStore } from "@tabler/icons-react/dist/esm/icons/IconBuildingStore.mjs";
 export { default as IconCash } from "@tabler/icons-react/dist/esm/icons/IconCash.mjs";
