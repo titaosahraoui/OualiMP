@@ -110,6 +110,11 @@ function Attention({ d }: { d: Dashboard }) {
                               {t("dashboard.overrideUsed")}
                             </Badge>
                           )}
+                          {o.expired && (
+                            <Badge variant="light" color="orange">
+                              {t("dashboard.overrideExpired")}
+                            </Badge>
+                          )}
                         </Table.Td>
                       </Table.Tr>
                     ))}
