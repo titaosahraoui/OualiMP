@@ -6,7 +6,7 @@ import { useDeliverySuggestion } from "./queries";
 
 type Prices = { transport_km: string; pump_m3: string; pump_km: string } | null | undefined;
 
-/** Beside the order form, once the quantity is known: the Plant's free trucks and rotations, its free Pumps
+/** Beside the order form, once the quantity is known: which of the Plant's free trucks to send and how many trips each, its free Pumps
  * and their prices. A hint only: nothing is reserved. With a Pump, the agent picks which one goes. */
 export function DeliverySuggestionCard({
   plantId,
@@ -38,21 +38,23 @@ export function DeliverySuggestionCard({
         <Text fw={600}>{t("orders.suggestion.title")}</Text>
         {!collected && (
           <>
-            {s.rotations !== null && s.load_m3 !== null ? (
-              <Text fw={500}>{t("orders.suggestion.rotations", { count: s.rotations, load: formatM3(s.load_m3) })}</Text>
+            {s.rotations !== null && s.capacity_m3 !== null ? (
+              <Text fw={500}>
+                {t("orders.suggestion.rotations", { count: s.rotations, capacity: formatM3(s.capacity_m3) })}
+              </Text>
             ) : (
               <Text c="orange">{t("orders.suggestion.noTruck")}</Text>
             )}
-            <Text size="sm" c="dimmed">
-              {t("orders.suggestion.trucks", { count: s.trucks.length })}
-              {s.busy_trucks > 0 && ` · ${t("orders.suggestion.loading", { count: s.busy_trucks })}`}
-            </Text>
-            {s.trucks.map((v) => (
+            {s.plan.map((v) => (
               <Text key={v.id} size="sm">
-                {`${v.label} · ${v.plate}${v.capacity_m3 ? ` · ${formatM3(v.capacity_m3)}` : ""}`}
+                {`${v.label} · ${v.plate}${v.capacity_m3 ? ` · ${formatM3(v.capacity_m3)}` : ""} × ${v.trips}`}
                 {v.rented && ` · ${t("orders.suggestion.rented")}`}
               </Text>
             ))}
+            <Text size="xs" c="dimmed">
+              {t("orders.suggestion.trucks", { count: s.trucks.length })}
+              {s.busy_trucks > 0 && ` · ${t("orders.suggestion.loading", { count: s.busy_trucks })}`}
+            </Text>
             {prices && <Text size="sm">{t("orders.suggestion.transportPrice", { price: formatDzd(prices.transport_km) })}</Text>}
             <Divider />
           </>

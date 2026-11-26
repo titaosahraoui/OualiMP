@@ -393,7 +393,7 @@ export interface paths {
         };
         /**
          * Delivery Suggestion
-         * @description Free trucks (with rotations for `quantity_m3`) and free Pumps of the Plant, for the order form.
+         * @description Free trucks, a plan of which to send for `quantity_m3`, and free Pumps of the Plant, for the order form.
          */
         get: operations["delivery_suggestion_api_delivery_suggestion_get"];
         put?: never;
@@ -1942,8 +1942,10 @@ export interface components {
             busy_pumps: number;
             /** Busy Trucks */
             busy_trucks: number;
-            /** Load M3 */
-            load_m3: string | null;
+            /** Capacity M3 */
+            capacity_m3: string | null;
+            /** Plan */
+            plan: components["schemas"]["PlannedTruckOut"][];
             /** Pumps */
             pumps: components["schemas"]["SuggestedPumpOut"][];
             /** Rotations */
@@ -2845,6 +2847,24 @@ export interface components {
             requested_at: string;
             /** Requested By Name */
             requested_by_name: string;
+        };
+        /** PlannedTruckOut */
+        PlannedTruckOut: {
+            /** Capacity M3 */
+            capacity_m3: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
+            /** Plate */
+            plate: string;
+            /** Rented */
+            rented: boolean;
+            /** Trips */
+            trips: number;
         };
         /** PlantAdminOut */
         PlantAdminOut: {

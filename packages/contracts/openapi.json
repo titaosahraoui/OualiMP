@@ -1459,7 +1459,7 @@
             "title": "Busy Trucks",
             "type": "integer"
           },
-          "load_m3": {
+          "capacity_m3": {
             "anyOf": [
               {
                 "type": "string"
@@ -1468,7 +1468,14 @@
                 "type": "null"
               }
             ],
-            "title": "Load M3"
+            "title": "Capacity M3"
+          },
+          "plan": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedTruckOut"
+            },
+            "title": "Plan",
+            "type": "array"
           },
           "pumps": {
             "items": {
@@ -1499,8 +1506,9 @@
         "required": [
           "trucks",
           "busy_trucks",
-          "load_m3",
+          "plan",
           "rotations",
+          "capacity_m3",
           "pumps",
           "busy_pumps"
         ],
@@ -4213,6 +4221,52 @@
           "requested_at"
         ],
         "title": "PendingIncreaseOut",
+        "type": "object"
+      },
+      "PlannedTruckOut": {
+        "properties": {
+          "capacity_m3": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity M3"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "plate": {
+            "title": "Plate",
+            "type": "string"
+          },
+          "rented": {
+            "title": "Rented",
+            "type": "boolean"
+          },
+          "trips": {
+            "title": "Trips",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "plate",
+          "capacity_m3",
+          "rented",
+          "trips"
+        ],
+        "title": "PlannedTruckOut",
         "type": "object"
       },
       "PlantAdminOut": {
@@ -7583,7 +7637,7 @@
     },
     "/api/delivery-suggestion": {
       "get": {
-        "description": "Free trucks (with rotations for `quantity_m3`) and free Pumps of the Plant, for the order form.",
+        "description": "Free trucks, a plan of which to send for `quantity_m3`, and free Pumps of the Plant, for the order form.",
         "operationId": "delivery_suggestion_api_delivery_suggestion_get",
         "parameters": [
           {

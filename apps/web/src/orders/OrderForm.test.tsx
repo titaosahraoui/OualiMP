@@ -373,8 +373,9 @@ describe("delivery suggestion", () => {
       { id: "t2", label: "Toupie B", plate: "22222-120-16", capacity_m3: "12.00", rented: true },
     ],
     busy_trucks: 1,
-    load_m3: "12.00",
+    plan: [{ id: "t2", label: "Toupie B", plate: "22222-120-16", capacity_m3: "12.00", rented: true, trips: 1 }],
     rotations: 1,
+    capacity_m3: "12.00",
     pumps: [{ id: "pu1", label: "Girafe 36 m", plate: "33333-120-16", rented: false }],
     busy_pumps: 2,
   };
@@ -390,15 +391,16 @@ describe("delivery suggestion", () => {
     return asked;
   }
 
-  it("once the quantity is typed, suggests the free trucks and the rotations", async () => {
+  it("once the quantity is typed, suggests which free trucks to send and how many trips", async () => {
     mockApi();
     const asked = mockSuggestion();
     const { user } = renderApp("/orders/new");
     await fillSale(user, "10,5");
     const card = await screen.findByTestId("delivery-suggestion");
-    expect(await within(card).findByText("1 rotation de 12,00 m³")).toBeInTheDocument();
+    expect(await within(card).findByText("1 rotation · 12,00 m³ de capacité")).toBeInTheDocument();
     expect(within(card).getByText("2 toupies libres · 1 en chargement")).toBeInTheDocument();
-    expect(within(card).getByText(/Toupie B · 22222-120-16 · 12,00 m³/)).toBeInTheDocument();
+    expect(within(card).getByText(/Toupie B · 22222-120-16 · 12,00 m³ × 1 · louée/)).toBeInTheDocument();
+    expect(within(card).queryByText(/Toupie A/)).not.toBeInTheDocument();
     expect(within(card).getByText(money("30.00", { prefix: "Transport : ", exact: false }))).toBeInTheDocument();
     expect(Object.fromEntries(asked.at(-1)!)).toEqual({ plant_id: "pl1", quantity_m3: "10.5" });
   });
