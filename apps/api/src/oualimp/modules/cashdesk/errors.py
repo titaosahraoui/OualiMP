@@ -28,4 +28,5 @@ class CashdeskError(DomainError):
         "refund_not_found": 404,
         "refund_already_paid": 409,
         "refund_not_paid": 409,
+        "charge_not_reopenable": 409,
     }

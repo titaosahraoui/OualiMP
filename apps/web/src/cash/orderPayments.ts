@@ -125,3 +125,28 @@ export function usePayRefund() {
       ]),
   });
 }
+
+/** Cancel an Order Payment with a reason: the Cashier (own, today, before closing, Order unconfirmed) or an
+ * Admin, whose cancellation of a confirmed Order's payment sends the Order back to awaiting payment. */
+export function useCancelOrderPayment() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ paymentId, reason }: { paymentId: string; reason: string }) => {
+      const { data, error } = await api.POST("/api/order-payments/{payment_id}/cancel", {
+        params: { path: { payment_id: paymentId } },
+        body: { reason },
+      });
+      if (!data) throw new ApiError(errorCode(error));
+      return data;
+    },
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ORDER_PAYMENTS_KEY }),
+        queryClient.invalidateQueries({ queryKey: ORDERS_KEY }),
+        queryClient.invalidateQueries({ queryKey: ["order-increases"] }),
+        queryClient.invalidateQueries({ queryKey: CASH_QUEUE_KEY }),
+        queryClient.invalidateQueries({ queryKey: CUSTOMERS_KEY }),
+        queryClient.invalidateQueries({ queryKey: ["cash-closing-preview"] }),
+      ]),
+  });
+}

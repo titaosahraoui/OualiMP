@@ -46,7 +46,7 @@ Money (cash or cheque) received from a Customer by a Cashier and credited to the
 _Avoid_: Deposit (in new text), versement, alimentation
 
 **Order Payment**:
-Money received by a Cashier for one specific Order (or quantity increase): cash, cheque, Account Debit (from the Customer Account's available balance) or Internal (Internal Orders only, no money). Cash and cheque are also posted to the Customer Account; an Account Debit is not (the money is already there), nor is Internal, which has no Customer Account but still a Receipt. An Order may receive several.
+Money received by a Cashier for one specific Order (or quantity increase): cash, cheque, Account Debit (from the Customer Account's available balance) or Internal (Internal Orders only, no money). Cash and cheque are also posted to the Customer Account; an Account Debit is not (the money is already there), nor is Internal, which has no Customer Account but still a Receipt. An Order may receive several. Cancelled only by reversal, with a reason: by the Cashier the same day before their Cash Closing while the Order is unconfirmed, otherwise by an Admin (a confirmed Order without Withdrawals goes back to _Awaiting payment_).
 _Avoid_: Paiement de commande (in code), payment (alone), encaissement
 
 **Available balance**:

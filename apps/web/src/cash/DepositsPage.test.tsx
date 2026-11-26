@@ -92,7 +92,7 @@ it("shows the French error for a refused cancellation in the modal", async () =>
   const dialog = await screen.findByRole("dialog");
   await user.type(within(dialog).getByLabelText(/Motif/), "Erreur");
   await user.click(within(dialog).getByRole("button", { name: "Confirmer l'annulation" }));
-  expect(await within(dialog).findByText("Vous ne pouvez pas annuler cette alimentation de compte")).toBeInTheDocument();
+  expect(await within(dialog).findByText("Vous ne pouvez pas annuler cet encaissement")).toBeInTheDocument();
 });
 
 it("links each row to its receipt", async () => {

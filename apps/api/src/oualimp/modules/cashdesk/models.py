@@ -122,6 +122,13 @@ class CashClosing(UUIDPk, Base):
     cashier_name: Mapped[str] = mapped_column(String(120))
     day: Mapped[date] = mapped_column(Date)
     expected_cash: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    # What expected_cash is made of (ADR 0004): cash Top-ups + cash Order Payments - cash Refunds paid.
+    cash_top_ups: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    cash_order_payments: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    cash_refunds: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    # Cheques (Top-ups and Order Payments) are taken to the bank, not counted in the drawer.
+    cheque_count: Mapped[int]
+    cheque_total: Mapped[Decimal] = mapped_column(Numeric(14, 2))
     counted_cash: Mapped[Decimal] = mapped_column(Numeric(14, 2))
     difference: Mapped[Decimal] = mapped_column(Numeric(14, 2))
     note: Mapped[str | None] = mapped_column(String(500))

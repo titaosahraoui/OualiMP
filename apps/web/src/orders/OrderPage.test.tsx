@@ -325,3 +325,63 @@ describe("walk-in customer", () => {
     expect(screen.queryByText("passage")).toBeNull();
   });
 });
+
+it("the Admin cancels a payment of a confirmed Order from its payments", async () => {
+  mockMe({ ...ADMIN, plants: [P1] });
+  mockOrder({ ...BASE, status: "open", confirmed_at: "2026-01-05T10:00:00Z", confirmed_by_name: "Cashier" });
+  const payment = {
+    id: "op1",
+    number: "RC-2026-000009",
+    at: "2026-01-05T09:30:00Z",
+    order_id: "o1",
+    increase_id: null,
+    order_number: "CMD-P1-2026-000001",
+    customer_id: "c1",
+    customer_name: "Sarl Batir",
+    method: "cheque",
+    amount: "142612.58",
+    charge_ttc: "142612.58",
+    left_after: "0.00",
+    reference: "CH-9",
+    bank: "BNA",
+    cashier_name: "Cashier",
+    cancelled_at: null,
+    cancel_reason: null,
+  };
+  const bodies: unknown[] = [];
+  server.use(
+    http.get("*/api/orders/o1/payments", () => HttpResponse.json([payment])),
+    http.post("*/api/order-payments/op1/cancel", async ({ request }) => {
+      bodies.push(await request.json());
+      return HttpResponse.json({ ...payment, cancelled_at: "2026-01-06T08:00:00Z", cancel_reason: "Chèque rejeté" });
+    }),
+  );
+  const { user } = renderApp("/orders/o1");
+  const row = (await screen.findByRole("link", { name: "RC-2026-000009" })).closest("tr")!;
+  await user.click(within(row).getByRole("button", { name: "Annuler le paiement" }));
+  const dialog = await screen.findByRole("dialog", { name: "Annuler le paiement RC-2026-000009" });
+  expect(within(dialog).getByText(/repassera en attente de paiement/)).toBeInTheDocument();
+  await user.type(within(dialog).getByLabelText(/Motif/), "Chèque rejeté");
+  await user.click(within(dialog).getByRole("button", { name: "Confirmer l'annulation" }));
+  await waitFor(() => expect(bodies).toEqual([{ reason: "Chèque rejeté" }]));
+});
+
+it("a manager sees an Order's payments but cannot cancel them", async () => {
+  mockMe(manager);
+  mockOrder({ ...BASE, status: "open" });
+  server.use(
+    http.get("*/api/orders/o1/payments", () =>
+      HttpResponse.json([
+        {
+          id: "op1", number: "RC-2026-000009", at: "2026-01-05T09:30:00Z", order_id: "o1", increase_id: null,
+          order_number: "CMD-P1-2026-000001", customer_id: "c1", customer_name: "Sarl Batir", method: "cash",
+          amount: "1.00", charge_ttc: "142612.58", left_after: "0.00", reference: null, bank: null,
+          cashier_name: "Cashier", cancelled_at: null, cancel_reason: null,
+        },
+      ]),
+    ),
+  );
+  renderApp("/orders/o1");
+  expect(await screen.findByRole("link", { name: "RC-2026-000009" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Annuler le paiement" })).toBeNull();
+});

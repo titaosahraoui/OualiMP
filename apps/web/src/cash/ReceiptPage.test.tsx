@@ -89,3 +89,29 @@ it("shows a cash Refund receipt", async () => {
   expect(screen.getByText(/^21\s063,00\sDA$/)).toBeInTheDocument();
   expect(screen.getByText("Le client")).toBeInTheDocument();
 });
+
+it("a cancelled Order Payment receipt shows ANNULÉ", async () => {
+  server.use(
+    http.get("*/api/order-payments/op1/receipt", () =>
+      HttpResponse.json({
+        company_name: "Béton Ouali",
+        number: "RC-2026-000010",
+        at: "2026-11-18T09:05:00Z",
+        customer: { display_name: "Sarl Batir", phone: null, nif: null },
+        order_number: "CMD-P1-2026-000001",
+        is_increase: false,
+        charge_ttc: "23324.00",
+        method: "cash",
+        amount: "5000.00",
+        left_after: "18324.00",
+        reference: null,
+        bank: null,
+        cashier_name: "Ali Caissier",
+        cancelled_at: "2026-11-18T10:00:00Z",
+      }),
+    ),
+  );
+  renderApp("/cash/order-receipts/op1");
+  expect(await screen.findByText("ANNULÉ")).toBeInTheDocument();
+  expect(screen.getByText("RC-2026-000010")).toBeInTheDocument();
+});

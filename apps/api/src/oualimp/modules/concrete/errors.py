@@ -39,4 +39,6 @@ class ConcreteError(DomainError):
         "destination_too_long": 422,
         "walk_in_conflict": 422,
         "walk_in_not_allowed": 422,
+        "order_has_withdrawals": 409,
+        "charge_not_reopenable": 409,
     }

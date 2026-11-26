@@ -14,12 +14,29 @@ const CLOSED: Closing = {
   at: "2026-11-18T17:00:00Z",
   cashier_name: "Ali Caissier",
   expected_cash: "1000.00",
+  cash_top_ups: "700.00",
+  cash_order_payments: "500.00",
+  cash_refunds: "200.00",
+  cheque_count: 2,
+  cheque_total: "4000.00",
   counted_cash: "990.00",
   difference: "-10.00",
   note: "Billet déchiré",
 };
 
-const PREVIEW = { day: "2026-11-18", expected_cash: "1000.00", cash_deposit_count: 3, closed: null };
+const PREVIEW = {
+  day: "2026-11-18",
+  expected_cash: "1000.00",
+  cash_top_ups: "700.00",
+  cash_top_up_count: 3,
+  cash_order_payments: "500.00",
+  cash_order_payment_count: 1,
+  cash_refunds: "200.00",
+  cash_refund_count: 1,
+  cheque_total: "4000.00",
+  cheque_count: 2,
+  closed: null,
+};
 
 beforeEach(() => mockMe(CASHIER));
 
@@ -33,8 +50,7 @@ it("closing shows écart and requires a note when non-zero", async () => {
     }),
   );
   const { user } = renderApp("/cash/closing");
-  expect(await screen.findByText(/^1\s000,00\sDA$/)).toBeInTheDocument();
-  expect(screen.getByText("3")).toBeInTheDocument();
+  expect(within(await screen.findByRole("group", { name: "Espèces attendues" })).getByText(/^1\s000,00\sDA$/)).toBeInTheDocument();
   await user.type(screen.getByLabelText("Espèces comptées"), "990");
   const ecart = screen.getByTestId("difference");
   expect(ecart).toHaveTextContent(/10,00/);
@@ -114,4 +130,25 @@ it("changing the day clears the counted amount and the note", async () => {
   await pickDay(user, "Jour", "2026-11-17");
   expect(await screen.findByLabelText("Espèces comptées")).toHaveValue("");
   expect(screen.getByLabelText(/^Note/)).toHaveValue("");
+});
+
+it("the expected cash is broken down, cheques apart", async () => {
+  server.use(http.get("*/api/cash-closings/preview", () => HttpResponse.json(PREVIEW)));
+  renderApp("/cash/closing");
+  const card = async (name: string) => within(await screen.findByRole("group", { name }));
+  expect((await card("Alimentations en espèces")).getByText(/^700,00\sDA$/)).toBeInTheDocument();
+  expect((await card("Alimentations en espèces")).getByText("3 opérations")).toBeInTheDocument();
+  expect((await card("Paiements de commandes en espèces")).getByText(/^500,00\sDA$/)).toBeInTheDocument();
+  expect((await card("Paiements de commandes en espèces")).getByText("1 opération")).toBeInTheDocument();
+  expect((await card("Remboursements en espèces")).getByText(/200,00\sDA$/)).toBeInTheDocument();
+  expect((await card("Chèques à remettre en banque")).getByText(/^4\s000,00\sDA$/)).toBeInTheDocument();
+  expect((await card("Chèques à remettre en banque")).getByText("2 chèques")).toBeInTheDocument();
+});
+
+it("a closed day shows its breakdown and cheques", async () => {
+  server.use(http.get("*/api/cash-closings/preview", () => HttpResponse.json({ ...PREVIEW, closed: CLOSED })));
+  renderApp("/cash/closing");
+  const cheques = within(await screen.findByRole("group", { name: "Chèques à remettre en banque" }));
+  expect(cheques.getByText("2 chèques")).toBeInTheDocument();
+  expect(within(screen.getByRole("group", { name: "Remboursements en espèces" })).getByText(/200,00/)).toBeInTheDocument();
 });

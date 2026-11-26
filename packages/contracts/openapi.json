@@ -497,8 +497,28 @@
             "title": "At",
             "type": "string"
           },
+          "cash_order_payments": {
+            "title": "Cash Order Payments",
+            "type": "string"
+          },
+          "cash_refunds": {
+            "title": "Cash Refunds",
+            "type": "string"
+          },
+          "cash_top_ups": {
+            "title": "Cash Top Ups",
+            "type": "string"
+          },
           "cashier_name": {
             "title": "Cashier Name",
+            "type": "string"
+          },
+          "cheque_count": {
+            "title": "Cheque Count",
+            "type": "integer"
+          },
+          "cheque_total": {
+            "title": "Cheque Total",
             "type": "string"
           },
           "counted_cash": {
@@ -540,6 +560,11 @@
           "day",
           "cashier_name",
           "expected_cash",
+          "cash_top_ups",
+          "cash_order_payments",
+          "cash_refunds",
+          "cheque_count",
+          "cheque_total",
           "counted_cash",
           "difference",
           "note",
@@ -550,9 +575,37 @@
       },
       "ClosingPreviewOut": {
         "properties": {
-          "cash_deposit_count": {
-            "title": "Cash Deposit Count",
+          "cash_order_payment_count": {
+            "title": "Cash Order Payment Count",
             "type": "integer"
+          },
+          "cash_order_payments": {
+            "title": "Cash Order Payments",
+            "type": "string"
+          },
+          "cash_refund_count": {
+            "title": "Cash Refund Count",
+            "type": "integer"
+          },
+          "cash_refunds": {
+            "title": "Cash Refunds",
+            "type": "string"
+          },
+          "cash_top_up_count": {
+            "title": "Cash Top Up Count",
+            "type": "integer"
+          },
+          "cash_top_ups": {
+            "title": "Cash Top Ups",
+            "type": "string"
+          },
+          "cheque_count": {
+            "title": "Cheque Count",
+            "type": "integer"
+          },
+          "cheque_total": {
+            "title": "Cheque Total",
+            "type": "string"
           },
           "closed": {
             "anyOf": [
@@ -577,7 +630,14 @@
         "required": [
           "day",
           "expected_cash",
-          "cash_deposit_count",
+          "cash_top_ups",
+          "cash_top_up_count",
+          "cash_order_payments",
+          "cash_order_payment_count",
+          "cash_refunds",
+          "cash_refund_count",
+          "cheque_total",
+          "cheque_count",
           "closed"
         ],
         "title": "ClosingPreviewOut",
@@ -3271,6 +3331,17 @@
             ],
             "title": "Bank"
           },
+          "cancel_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancel Reason"
+          },
           "cancelled_at": {
             "anyOf": [
               {
@@ -3372,7 +3443,8 @@
           "reference",
           "bank",
           "cashier_name",
-          "cancelled_at"
+          "cancelled_at",
+          "cancel_reason"
         ],
         "title": "OrderPaymentOut",
         "type": "object"
@@ -8992,6 +9064,62 @@
           }
         },
         "summary": "List Payments Of Day",
+        "tags": [
+          "cashdesk"
+        ]
+      }
+    },
+    "/api/order-payments/{payment_id}/cancel": {
+      "post": {
+        "description": "The Cashier (own payment, today, before closing, charge unpaid) or an Admin (ADR 0004).",
+        "operationId": "cancel_order_payment_api_order_payments__payment_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "payment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Payment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderPaymentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Cancel Order Payment",
         "tags": [
           "cashdesk"
         ]
