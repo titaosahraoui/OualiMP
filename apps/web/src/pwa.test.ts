@@ -18,8 +18,8 @@ describe("index.html declares an iOS standalone app", () => {
     expect(themes.some((m) => m.includes("(prefers-color-scheme: dark)"))).toBe(true);
   });
 
-  it("uses a translucent status bar", () => {
-    expect(metas("apple-mobile-web-app-status-bar-style")[0]).toContain('content="black-translucent"');
+  it("uses an opaque status bar, since iOS cuts a translucent one off the bottom of the installed app", () => {
+    expect(metas("apple-mobile-web-app-status-bar-style")[0]).toContain('content="default"');
   });
 
   it("ships every splash screen it links", () => {
@@ -41,7 +41,7 @@ describe("PWA manifest and service worker config", () => {
     expect(manifest.display).toBe("standalone");
     expect(manifest.lang).toBe("fr");
     expect(manifest.shortcuts).toEqual([
-      { name: "Tableau de bord", url: "/admin/dashboard" },
+      { name: "Dashboard", url: "/admin/dashboard" },
       { name: "À valider", url: "/admin/approvals" },
     ]);
   });
