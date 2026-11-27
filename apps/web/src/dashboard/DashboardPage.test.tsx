@@ -227,7 +227,8 @@ describe("offline with no saved dashboard", () => {
       window.dispatchEvent(new Event("offline"));
     });
     expect(screen.queryAllByTestId("skeleton")).toHaveLength(0);
-    expect(await screen.findByRole("button", { name: "Réessayer" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Pas de connexion" })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Réessayer" }).length).toBeGreaterThan(0);
     Object.defineProperty(window.navigator, "onLine", { configurable: true, value: true });
     act(() => {
       window.dispatchEvent(new Event("online"));
