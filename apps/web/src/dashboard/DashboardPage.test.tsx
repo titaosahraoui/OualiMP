@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 
 import { dashboardFixture, EMPTY_DASHBOARD } from "../test/dashboardFixture";
@@ -173,5 +173,23 @@ describe("DashboardPage on a phone", () => {
     expect(within(card).getByText("3")).toBeInTheDocument();
     expect(within(card).getByText(/^145\s790,00\sDA$/)).toBeInTheDocument();
     expect(screen.queryByRole("row", { name: /Centrale 1/ })).toBeNull();
+  });
+
+  it("offline, says when the figures on screen are from", async () => {
+    mockMe(ADMIN);
+    serve(() => HttpResponse.json(dashboardFixture()));
+    renderApp("/admin/dashboard");
+    expect((await screen.findAllByText("12,50 m³")).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/^Données du /)).not.toBeInTheDocument();
+    Object.defineProperty(window.navigator, "onLine", { configurable: true, value: false });
+    act(() => {
+      window.dispatchEvent(new Event("offline"));
+    });
+    expect(await screen.findByText(/^Données du \d{2}\/\d{2} à \d{2}:\d{2}$/)).toBeInTheDocument();
+    expect(screen.getAllByText("12,50 m³").length).toBeGreaterThan(0);
+    Object.defineProperty(window.navigator, "onLine", { configurable: true, value: true });
+    act(() => {
+      window.dispatchEvent(new Event("online"));
+    });
   });
 });

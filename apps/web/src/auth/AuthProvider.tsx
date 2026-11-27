@@ -14,6 +14,7 @@ import type { components } from "@oualimp/contracts";
 
 import { api, SESSION_LOST_EVENT } from "../api/client";
 import { ApiError, errorCode } from "../api/errors";
+import { wipeDeviceData } from "../offline/persist";
 
 export type Me = components["schemas"]["MeOut"];
 export type Role = Me["role"];
@@ -81,6 +82,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const logout = useCallback(async () => {
+    // The saved dashboard goes first; if that fails the person is still signed out.
+    try {
+      await wipeDeviceData(queryClient);
+    } catch (e) {
+      console.error("Could not wipe the data saved on this device", e);
+    }
     try {
       await api.POST("/api/auth/logout");
     } finally {

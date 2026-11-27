@@ -66,6 +66,8 @@ services:
     build:
       context: ../..
       dockerfile: infrastructure/docker/web.Dockerfile
+      args:
+        VITE_BUILD_ID: ${GIT_SHA:-dev}
     restart: unless-stopped
     environment:
       OUALIMP_DOMAIN: ${OUALIMP_DOMAIN:?set OUALIMP_DOMAIN in .env}

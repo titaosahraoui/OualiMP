@@ -10,6 +10,9 @@ RUN pnpm install --frozen-lockfile
 
 COPY apps/web/ apps/web/
 COPY packages/contracts/ packages/contracts/
+# Git SHA of the build (compose passes it); a new build discards the dashboard a device saved from an older one.
+ARG VITE_BUILD_ID=dev
+ENV VITE_BUILD_ID=$VITE_BUILD_ID
 RUN pnpm --filter web build
 
 FROM caddy:2

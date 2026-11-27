@@ -5,7 +5,8 @@ import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { ApiError, errorMessage } from "../api/errors";
-import { formatDateTime, formatDzd, formatM3 } from "../format";
+import { formatDateTime, formatDayMonthTime, formatDzd, formatM3 } from "../format";
+import { useOnline } from "../offline/useOnline";
 import { DashboardCharts } from "./DashboardCharts";
 import { periodFromSearch, type Period } from "./period";
 import { PeriodPicker } from "./PeriodPicker";
@@ -145,6 +146,7 @@ export function DashboardPage() {
   const period = periodFromSearch(search);
   const dashboard = useDashboard(period);
   const d = dashboard.data;
+  const online = useOnline();
   // Read on the first render, so a phone never flashes the wide table before the cards.
   const phone = useMediaQuery("(max-width: 48em)", undefined, { getInitialValueInEffect: false });
 
@@ -165,6 +167,11 @@ export function DashboardPage() {
 
       {d && !dashboard.error && (
         <>
+          {!online && (
+            <Text size="sm" c="dimmed">
+              {t("dashboard.asOf", { when: formatDayMonthTime(dashboard.dataUpdatedAt) })}
+            </Text>
+          )}
           <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }}>
             <Figure label={t("dashboard.delivered")} value={formatM3(d.delivered_m3)} detail={t("dashboard.loads", { count: d.loads })} />
             <Figure

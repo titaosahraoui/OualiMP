@@ -315,6 +315,7 @@
   },
   "dashboard": {
     "title": "Tableau de bord",
+    "asOf": "Données du {{when}}",
     "preset": {
       "today": "Aujourd'hui",
       "yesterday": "Hier",
