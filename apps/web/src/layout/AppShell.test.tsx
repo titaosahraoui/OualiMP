@@ -355,9 +355,14 @@ describe("Home Screen badge", () => {
 
   it("other roles get no badge calls", async () => {
     const { setAppBadge, clearAppBadge } = badge();
+    const requested: string[] = [];
+    server.events.on("request:start", ({ request }) => requested.push(new URL(request.url).pathname));
     mockMe(CASHIER);
     renderApp("/");
     await screen.findByText("Bienvenue, Ali Caissier");
+    server.events.removeAllListeners();
+    expect(requested).not.toContain("/api/override-requests");
+    expect(requested).not.toContain("/api/refund-decisions");
     expect(setAppBadge).not.toHaveBeenCalled();
     expect(clearAppBadge).not.toHaveBeenCalled();
   });
