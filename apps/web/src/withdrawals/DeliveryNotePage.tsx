@@ -9,6 +9,7 @@ import { formatDateTime, formatM3 } from "../format";
 import { useDeliveryNote } from "./queries";
 import { Barcode } from "./Barcode";
 import { BackLink } from "../layout/BackLink";
+import { ShareButton } from "../ui/ShareButton";
 import "./deliveryNote.css";
 
 function Line({ label, value }: { label: string; value: string | null | undefined }) {
@@ -49,6 +50,7 @@ export function DeliveryNotePage() {
           )}
           <Group className="no-print">
             <Button onClick={() => window.print()}>{t("deliveryNote.print")}</Button>
+            <ShareButton title={t("deliveryNote.shareTitle", { number: w.number })} url={window.location.href} />
           </Group>
           <div className="delivery-note">
             {w.status === "cancelled" && (

@@ -95,3 +95,16 @@ it("links back to its Order, and hides the link when printing", async () => {
   expect(back).toHaveAttribute("href", "/orders/o1");
   expect(back.closest(".no-print")).not.toBeNull();
 });
+
+it("offers to share the note link when the browser can share", async () => {
+  Object.defineProperty(navigator, "share", { value: vi.fn(), configurable: true, writable: true });
+  try {
+    mockMe({ ...AGENT, plants: [P1] });
+    server.use(http.get("*/api/withdrawals/w1/note", () => HttpResponse.json(NOTE)));
+    renderApp("/withdrawals/w1/note");
+    const share = await screen.findByRole("button", { name: "Partager" });
+    expect(share.closest(".no-print")).not.toBeNull();
+  } finally {
+    delete (navigator as unknown as Record<string, unknown>).share;
+  }
+});

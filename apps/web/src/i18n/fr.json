@@ -864,6 +864,7 @@
     "customerSign": "Le client",
     "cancelled": "ANNULÉ",
     "print": "Imprimer",
+    "shareTitle": "Reçu {{number}}",
     "orderTitle": "REÇU DE PAIEMENT",
     "refundTitle": "REÇU DE REMBOURSEMENT",
     "order": "Commande",
@@ -940,6 +941,9 @@
     "empty": "Aucun bon de livraison pour cette commande",
     "quantityExceedsRemaining": "La quantité dépasse le restant disponible ({{remaining}})"
   },
+  "share": {
+    "button": "Partager"
+  },
   "deliveryNote": {
     "title": "BON DE LIVRAISON",
     "number": "N°",
@@ -963,6 +967,7 @@
     "customerSign": "Le client",
     "cancelled": "ANNULÉ",
     "print": "Imprimer",
+    "shareTitle": "Bon de livraison {{number}}",
     "backToOrder": "Commande {{number}}"
   },
   "gate": {
