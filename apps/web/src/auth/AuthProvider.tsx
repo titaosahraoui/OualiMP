@@ -14,6 +14,7 @@ import type { components } from "@oualimp/contracts";
 
 import { api, SESSION_LOST_EVENT } from "../api/client";
 import { ApiError, errorCode } from "../api/errors";
+import { applyAppBadge } from "../notifications/useAppBadge";
 import { currentSubscription, unsubscribePush } from "../notifications/push";
 import { wipeDeviceData } from "../offline/persist";
 
@@ -98,6 +99,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch (e) {
       console.error("Could not remove this device's push subscription", e);
     }
+    // The next person on this device must not inherit the Admin's count.
+    applyAppBadge(0);
     try {
       await api.POST("/api/auth/logout", { body: endpoint ? { endpoint } : undefined });
     } finally {

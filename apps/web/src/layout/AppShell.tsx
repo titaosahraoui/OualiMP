@@ -27,8 +27,10 @@ import { Link, Outlet, useLocation } from "react-router-dom";
 
 import markDark from "../assets/ouali-mark-dark.png";
 import markLight from "../assets/ouali-mark-light.png";
+import { useApprovalsCount } from "../approvals/useApprovalsCount";
 import { useAuth } from "../auth/AuthProvider";
 import { NotificationsSwitch } from "../notifications/NotificationsSwitch";
+import { useAppBadge } from "../notifications/useAppBadge";
 import { OfflineBanner } from "../offline/OfflineBanner";
 import { OfflineScreen } from "../offline/OfflineScreen";
 import { useNothingToShow } from "../offline/useNothingToShow";
@@ -116,6 +118,8 @@ export function AppShell() {
   const location = useLocation();
   const online = useOnline();
   useOfflineProbe();
+  // Only the Admin has an À valider inbox; the Home Screen badge mirrors the nav badge.
+  useAppBadge(useApprovalsCount(user?.role === "admin"));
   const nothingToShow = useNothingToShow();
   // The dashboard keeps its own saved-data view offline; every other page without data gets the retry screen.
   const offlineScreen = !online && location.pathname !== "/admin/dashboard" && nothingToShow;

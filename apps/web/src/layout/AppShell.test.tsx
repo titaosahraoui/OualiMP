@@ -320,3 +320,57 @@ describe("logout and push", () => {
     expect(err).toHaveBeenCalled();
   });
 });
+
+describe("Home Screen badge", () => {
+  const badge = () => {
+    const setAppBadge = vi.fn(async (_n?: number) => {});
+    const clearAppBadge = vi.fn(async () => {});
+    Object.defineProperty(navigator, "setAppBadge", { value: setAppBadge, configurable: true, writable: true });
+    Object.defineProperty(navigator, "clearAppBadge", { value: clearAppBadge, configurable: true, writable: true });
+    return { setAppBadge, clearAppBadge };
+  };
+  afterEach(() => {
+    delete (navigator as unknown as Record<string, unknown>).setAppBadge;
+    delete (navigator as unknown as Record<string, unknown>).clearAppBadge;
+  });
+
+  it("an admin's badge is the pending overrides plus refund decisions", async () => {
+    const { setAppBadge } = badge();
+    server.use(
+      http.get("*/api/override-requests", () => HttpResponse.json([{ id: "a" }, { id: "b" }])),
+      http.get("*/api/refund-decisions", () => HttpResponse.json([{ id: "c" }])),
+    );
+    mockMe(ADMIN);
+    renderApp("/");
+    await waitFor(() => expect(setAppBadge).toHaveBeenLastCalledWith(3));
+  });
+
+  it("an admin with nothing waiting has the badge cleared", async () => {
+    const { clearAppBadge, setAppBadge } = badge();
+    mockMe(ADMIN);
+    renderApp("/");
+    await waitFor(() => expect(clearAppBadge).toHaveBeenCalled());
+    expect(setAppBadge).not.toHaveBeenCalled();
+  });
+
+  it("other roles get no badge calls", async () => {
+    const { setAppBadge, clearAppBadge } = badge();
+    mockMe(CASHIER);
+    renderApp("/");
+    await screen.findByText("Bienvenue, Ali Caissier");
+    expect(setAppBadge).not.toHaveBeenCalled();
+    expect(clearAppBadge).not.toHaveBeenCalled();
+  });
+
+  it("logging out clears the badge", async () => {
+    const { setAppBadge, clearAppBadge } = badge();
+    server.use(http.get("*/api/override-requests", () => HttpResponse.json([{ id: "a" }])));
+    mockMe(ADMIN);
+    const { user } = renderApp("/");
+    await waitFor(() => expect(setAppBadge).toHaveBeenCalledWith(1));
+    clearAppBadge.mockClear();
+    server.use(http.get("*/api/auth/me", () => HttpResponse.json({ detail: "not_authenticated" }, { status: 401 })));
+    await user.click(await screen.findByRole("button", { name: "Se déconnecter" }));
+    await waitFor(() => expect(clearAppBadge).toHaveBeenCalled());
+  });
+});
