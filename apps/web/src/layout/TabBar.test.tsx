@@ -1,0 +1,44 @@
+import { screen, within } from "@testing-library/react";
+
+import { renderApp } from "../test/render";
+import { ADMIN, mockMe } from "../test/server";
+
+describe("on a phone", () => {
+  let original: typeof window.matchMedia;
+  beforeEach(() => {
+    original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({ ...original(query), matches: query.includes("max-width: 48em") })) as typeof window.matchMedia;
+  });
+  afterEach(() => {
+    window.matchMedia = original;
+  });
+
+  it("the Admin gets five tabs on a phone", async () => {
+    mockMe(ADMIN);
+    renderApp("/admin/dashboard");
+    const tabs = await screen.findByRole("navigation", { name: "Onglets" });
+    for (const name of ["Accueil", "Tableau de bord", "À valider", "Commandes"]) {
+      expect(within(tabs).getByRole("link", { name })).toBeInTheDocument();
+    }
+    expect(within(tabs).getByRole("button", { name: "Plus" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Menu")).toBeNull();
+  });
+
+  it("Plus opens the full menu", async () => {
+    mockMe(ADMIN);
+    const { user } = renderApp("/admin/dashboard");
+    await user.click(await screen.findByRole("button", { name: "Plus" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("link", { name: "Tarifs" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("link", { name: "Utilisateurs" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Se déconnecter" })).toBeInTheDocument();
+  });
+
+  it("the active tab is current", async () => {
+    mockMe(ADMIN);
+    renderApp("/admin/approvals");
+    const tabs = await screen.findByRole("navigation", { name: "Onglets" });
+    expect(within(tabs).getByRole("link", { name: /À valider/ })).toHaveAttribute("aria-current", "page");
+    expect(within(tabs).getByRole("link", { name: "Commandes" })).not.toHaveAttribute("aria-current");
+  });
+});

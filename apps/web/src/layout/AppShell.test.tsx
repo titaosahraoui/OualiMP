@@ -236,3 +236,35 @@ it("a cashier is told of new charges at the desk until they open Caisse", async 
   await user.click(screen.getByRole("button", { name: "Actualiser" }));
   expect(await within(caisse).findByLabelText("1")).toBeInTheDocument();
 });
+
+describe("phone shell", () => {
+  let original: typeof window.matchMedia;
+  const phone = (matches: boolean) => {
+    window.matchMedia = ((query: string) => ({ ...original(query), matches: matches && query.includes("max-width: 48em") })) as typeof window.matchMedia;
+  };
+  beforeEach(() => {
+    original = window.matchMedia;
+  });
+  afterEach(() => {
+    window.matchMedia = original;
+  });
+
+  it("a Cashier on a phone keeps the burger", async () => {
+    phone(true);
+    mockMe(CASHIER);
+    renderApp("/");
+    // Mantine hides the burger above 48em with CSS, so look it up by label rather than by role.
+    expect(await screen.findByLabelText("Menu")).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Onglets" })).toBeNull();
+  });
+
+  it("desktop is unchanged", async () => {
+    phone(false);
+    mockMe(ADMIN);
+    renderApp("/admin/dashboard");
+    expect(await screen.findByRole("button", { name: "Actualiser" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Se déconnecter" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Tableau de bord" })).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Onglets" })).toBeNull();
+  });
+});

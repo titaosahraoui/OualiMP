@@ -19,9 +19,12 @@
     "welcome": "Bienvenue, {{name}}",
     "menu": "Menu",
     "darkMode": "Mode sombre",
-    "lightMode": "Mode clair"
+    "lightMode": "Mode clair",
+    "tabs": "Onglets",
+    "more": "Plus"
   },
   "nav": {
+    "home": "Accueil",
     "dashboard": "Tableau de bord",
     "approvals": "À valider",
     "customers": "Clients",
