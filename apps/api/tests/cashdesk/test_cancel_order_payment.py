@@ -315,3 +315,17 @@ def test_only_the_last_applied_increase_can_be_undone(cashier_client, admin_clie
     assert cancel(admin_client, first_pay).status_code == 200
     got = agent_client.get(f"/api/orders/{o['id']}").json()
     assert (got["quantity_m3"], got["total_ttc"]) == ("2.00", TOTAL)
+
+
+def test_an_increase_payment_counting_toward_a_reopened_order_is_not_available_again(
+    cashier_client, admin_client, agent_client, db, customer
+):
+    """Once the Order is reopened, its applied increase's payment counts toward it: spending that money
+    again through an Account Debit would pay the Order twice with it and confirm it into Debt."""
+    o, base, _, _ = paid_increase(cashier_client, agent_client, db, customer)
+    assert cancel(admin_client, base).status_code == 200  # awaiting payment: 11 662.00 of 34 986.00 paid
+
+    prev = cashier_client.get(f"/api/orders/{o['id']}/payment").json()
+    assert (prev["paid"], prev["balance"], prev["available_balance"]) == (INCREASE, INCREASE, "0.00")
+    r = cashier_client.post(f"/api/orders/{o['id']}/payments", json={"method": "account_debit", "amount": INCREASE})
+    assert (r.status_code, r.json()) == (409, {"detail": "insufficient_balance"})

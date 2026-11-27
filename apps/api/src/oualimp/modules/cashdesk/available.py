@@ -22,7 +22,7 @@ from oualimp.modules.cashdesk.models import (
     RefundDecisionStatus,
     RefundSource,
 )
-from oualimp.modules.concrete import payable_charges_of
+from oualimp.modules.concrete import applied_increase_ids, payable_charges_of
 
 ZERO = Decimal("0.00")
 
@@ -50,18 +50,22 @@ def held_on_balance(db: Session, customer_id: uuid.UUID) -> Decimal:
 
 
 def _pending_payments(db: Session, customer_id: uuid.UUID) -> list[tuple[OrderPaymentMethod, Decimal]]:
-    """(method, amount) of the Customer's non-cancelled Order Payments toward charges still awaiting payment."""
+    """(method, amount) of the Customer's non-cancelled Order Payments toward charges still awaiting payment,
+    counted as `amount_paid` counts them: an applied increase is part of its Order, so its payments count
+    toward the Order once the Order is reopened, and are no more available than the Order's own."""
     open_charges = payable_charges_of(db, customer_id)
     if not open_charges:
         return []
+    order_ids = {o for o, _ in open_charges}
+    applied = applied_increase_ids(db, list(order_ids))
     rows = db.execute(
         select(OrderPayment.order_id, OrderPayment.increase_id, OrderPayment.method, OrderPayment.amount).where(
             OrderPayment.customer_id == customer_id,
-            OrderPayment.order_id.in_({o for o, _ in open_charges}),
+            OrderPayment.order_id.in_(order_ids),
             OrderPayment.cancelled_at.is_(None),
         )
     )
-    return [(m, a) for o, i, m, a in rows if (o, i) in open_charges]
+    return [(m, a) for o, i, m, a in rows if (o, None if i in applied else i) in open_charges]
 
 
 def available_balance(db: Session, customer_id: uuid.UUID) -> Decimal:
