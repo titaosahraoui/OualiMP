@@ -15,10 +15,12 @@ export type RefundDecision = components["schemas"]["RefundDecisionOut"];
 export const OVERRIDE_REQUESTS_KEY = ["override-requests"] as const;
 export const REFUND_DECISIONS_KEY = ["refund-decisions"] as const;
 
-export function useOverrideInbox(enabled = true) {
+/** `shell`: the AppShell's badge mounts it on every page, so the offline screen must not count it as the page's own data. */
+export function useOverrideInbox(enabled = true, shell = false) {
   return useQuery({
     queryKey: OVERRIDE_REQUESTS_KEY,
     enabled,
+    meta: shell ? { shell: true } : undefined,
     refetchInterval: 60_000, // requests come from other desks: keep the nav badge current
     queryFn: async () => {
       const { data, error } = await api.GET("/api/override-requests");
@@ -28,10 +30,11 @@ export function useOverrideInbox(enabled = true) {
   });
 }
 
-export function useRefundDecisions(enabled = true) {
+export function useRefundDecisions(enabled = true, shell = false) {
   return useQuery({
     queryKey: REFUND_DECISIONS_KEY,
     enabled,
+    meta: shell ? { shell: true } : undefined,
     refetchInterval: 60_000,
     queryFn: async () => {
       const { data, error } = await api.GET("/api/refund-decisions");

@@ -174,3 +174,21 @@ it("the banner appears and goes away", async () => {
   setOnline(true);
   await waitFor(() => expect(screen.queryByText("Hors ligne")).toBeNull());
 });
+
+it("a page that never loaded gets the retry screen even though the Admin's badge already holds data", async () => {
+  let down = false;
+  server.use(
+    http.get("*/api/override-requests", () => HttpResponse.json([{ id: "ov1" }])),
+    http.get("*/api/*", () => (down ? HttpResponse.error() : undefined)),
+  );
+  mockMe(ADMIN);
+  renderApp("/admin/dashboard");
+  expect(await screen.findByLabelText("1")).toBeInTheDocument(); // the badge count is loaded
+  down = true;
+  act(() => {
+    window.history.pushState({}, "", "/customers");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
+  expect(await screen.findByText("Pas de connexion")).toBeInTheDocument(); // the retry screen
+  expect(screen.getByRole("button", { name: "Réessayer" })).toBeInTheDocument();
+});

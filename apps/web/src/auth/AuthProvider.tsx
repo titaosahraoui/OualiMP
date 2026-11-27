@@ -44,6 +44,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const me = useQuery({
     queryKey: ME_KEY,
+    meta: { shell: true },
     queryFn: async (): Promise<Me | null> => {
       const { data, response } = await api.GET("/api/auth/me");
       if (response.status === 401) return null;

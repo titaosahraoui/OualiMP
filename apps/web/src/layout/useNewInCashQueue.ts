@@ -31,7 +31,7 @@ function save(userId: string, seen: string[]) {
  */
 export function useNewInCashQueue(userId: string, viewing: boolean): number {
   // New Orders come from the commercial desk: poll so the badge appears without a manual refresh.
-  const queue = useCashQueue({ refetchInterval: 30_000 });
+  const queue = useCashQueue({ refetchInterval: 30_000, shell: true });
   const [seen, setSeen] = useState<string[] | null>(() => load(userId));
   const keys = (queue.data ?? []).map((i) => `${i.order_id}-${i.increase_id ?? ""}`);
   const keyList = keys.join(",");
