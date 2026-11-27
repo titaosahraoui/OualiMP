@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 
+import { installPush, removePush } from "../test/pushStubs";
 import { renderApp } from "../test/render";
 import { ADMIN, AGENT, CASHIER, GUARD, MANAGER, mockMe, server } from "../test/server";
 
@@ -266,5 +267,56 @@ describe("phone shell", () => {
     expect(screen.getByRole("button", { name: "Se déconnecter" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Tableau de bord" })).toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: "Onglets" })).toBeNull();
+  });
+});
+
+describe("logout and push", () => {
+  afterEach(() => {
+    removePush();
+    vi.restoreAllMocks();
+  });
+
+  it("logout removes this device's subscription before ending the session", async () => {
+    mockMe(ADMIN);
+    const s = installPush({ existing: true, permission: "granted" });
+    const order: string[] = [];
+    let logoutBody: unknown;
+    server.use(
+      http.get("*/api/notifications/vapid-public-key", () => HttpResponse.json({ key: "AQID-vv8" })),
+      http.delete("*/api/notifications/subscription", () => {
+        order.push("delete");
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.post("*/api/auth/logout", async ({ request }) => {
+        order.push("logout");
+        logoutBody = await request.json();
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const { user } = renderApp("/");
+    await user.click(await screen.findByRole("button", { name: "Se déconnecter" }));
+    await waitFor(() => expect(order).toEqual(["delete", "logout"]));
+    expect(s.subscription.unsubscribe).toHaveBeenCalled();
+    // The endpoint also goes to logout, which drops it server-side if the DELETE had failed.
+    expect(logoutBody).toEqual({ endpoint: "https://push.example/abc" });
+  });
+
+  it("logout still ends the session when the push cleanup fails", async () => {
+    mockMe(ADMIN);
+    installPush({ existing: true, permission: "granted" });
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    let loggedOut = false;
+    server.use(
+      http.get("*/api/notifications/vapid-public-key", () => HttpResponse.json({ key: "AQID-vv8" })),
+      http.delete("*/api/notifications/subscription", () => new HttpResponse(null, { status: 500 })),
+      http.post("*/api/auth/logout", () => {
+        loggedOut = true;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const { user } = renderApp("/");
+    await user.click(await screen.findByRole("button", { name: "Se déconnecter" }));
+    await waitFor(() => expect(loggedOut).toBe(true));
+    expect(err).toHaveBeenCalled();
   });
 });

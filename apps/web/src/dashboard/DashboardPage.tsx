@@ -7,6 +7,7 @@ import { Link, useSearchParams } from "react-router-dom";
 
 import { ApiError, errorMessage } from "../api/errors";
 import { formatDateTime, formatDayMonthTime, formatDzd, formatM3 } from "../format";
+import { EnableNotificationsCard } from "../notifications/EnableNotificationsCard";
 import { OfflineScreen } from "../offline/OfflineScreen";
 import { retryNow } from "../offline/probe";
 import { useOnline } from "../offline/useOnline";
@@ -163,6 +164,8 @@ export function DashboardPage() {
         <Title order={2}>{t("dashboard.title")}</Title>
         <PeriodPicker period={period} onChange={setPeriod} />
       </Group>
+
+      <EnableNotificationsCard />
 
       {dashboard.error && (
         <Alert color="red" role="alert">

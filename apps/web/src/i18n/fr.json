@@ -22,6 +22,14 @@
     "link": "Installer sur l'écran d'accueil",
     "dismiss": "Ne plus afficher"
   },
+  "notifications": {
+    "switch": "Activer les notifications",
+    "denied": "Autorisez OualiMP dans Réglages › Notifications",
+    "failed": "Impossible de modifier les notifications. Réessayez.",
+    "cardBody": "Recevez une notification quand une dérogation ou un remboursement attend votre décision. Seule la référence s'affiche sur l'écran verrouillé.",
+    "enable": "Activer",
+    "later": "Plus tard"
+  },
   "offline": {
     "banner": "Hors ligne",
     "title": "Pas de connexion",

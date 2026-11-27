@@ -14,6 +14,7 @@ import type { components } from "@oualimp/contracts";
 
 import { api, SESSION_LOST_EVENT } from "../api/client";
 import { ApiError, errorCode } from "../api/errors";
+import { currentEndpoint, unsubscribePush } from "../notifications/push";
 import { wipeDeviceData } from "../offline/persist";
 
 export type Me = components["schemas"]["MeOut"];
@@ -88,8 +89,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch (e) {
       console.error("Could not wipe the data saved on this device", e);
     }
+    // This device stops receiving this person's notifications. The endpoint also goes to logout, which drops it server-side if the DELETE failed.
+    let endpoint: string | undefined;
     try {
-      await api.POST("/api/auth/logout");
+      endpoint = await currentEndpoint();
+      await unsubscribePush();
+    } catch (e) {
+      console.error("Could not remove this device's push subscription", e);
+    }
+    try {
+      await api.POST("/api/auth/logout", { body: endpoint ? { endpoint } : undefined });
     } finally {
       dropSession(queryClient);
     }

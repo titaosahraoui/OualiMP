@@ -28,6 +28,7 @@ import { Link, Outlet, useLocation } from "react-router-dom";
 import markDark from "../assets/ouali-mark-dark.png";
 import markLight from "../assets/ouali-mark-light.png";
 import { useAuth } from "../auth/AuthProvider";
+import { NotificationsSwitch } from "../notifications/NotificationsSwitch";
 import { OfflineBanner } from "../offline/OfflineBanner";
 import { OfflineScreen } from "../offline/OfflineScreen";
 import { useNothingToShow } from "../offline/useNothingToShow";
@@ -276,6 +277,11 @@ export function AppShell() {
                   </Text>
                 </Box>
               </Group>
+              {user.role === "admin" && (
+                <Box mt="sm">
+                  <NotificationsSwitch />
+                </Box>
+              )}
             </MantineShell.Section>
           )}
         </MantineShell.Navbar>
@@ -311,6 +317,11 @@ export function AppShell() {
             activeTo={activeTo}
             badge={(item) => (item.badge === "approvals" ? <ApprovalsBadge /> : undefined)}
           >
+            {user?.role === "admin" && (
+              <Box px="sm">
+                <NotificationsSwitch />
+              </Box>
+            )}
             <PhoneActions onDone={more.close} />
           </MoreSheet>
         </>
