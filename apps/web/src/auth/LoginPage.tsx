@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Navigate, useLocation } from "react-router-dom";
 
 import { ApiError, errorMessage } from "../api/errors";
+import { InstallGuide } from "../install/InstallGuide";
 import { useAuth } from "./AuthProvider";
 
 export function LoginPage() {
@@ -72,6 +73,7 @@ export function LoginPage() {
             <Button type="submit" loading={submitting} disabled={!username.trim() || !password}>
               {t("login.submit")}
             </Button>
+            <InstallGuide variant="link" />
           </Stack>
         </form>
       </Paper>

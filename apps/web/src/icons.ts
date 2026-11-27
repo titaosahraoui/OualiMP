@@ -34,3 +34,5 @@ export { default as IconTruck } from "@tabler/icons-react/dist/esm/icons/IconTru
 export { default as IconTruckDelivery } from "@tabler/icons-react/dist/esm/icons/IconTruckDelivery.mjs";
 export { default as IconUserCog } from "@tabler/icons-react/dist/esm/icons/IconUserCog.mjs";
 export { default as IconUsers } from "@tabler/icons-react/dist/esm/icons/IconUsers.mjs";
+export { default as IconShare } from "@tabler/icons-react/dist/esm/icons/IconShare.mjs";
+export { default as IconSquarePlus } from "@tabler/icons-react/dist/esm/icons/IconSquarePlus.mjs";

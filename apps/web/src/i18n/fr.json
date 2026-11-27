@@ -13,6 +13,15 @@
     "password": "Mot de passe",
     "submit": "Se connecter"
   },
+  "installGuide": {
+    "title": "Installer OualiMP sur l'écran d'accueil",
+    "why": "Pour ouvrir OualiMP en plein écran et recevoir les demandes à valider, ajoutez-le à l'écran d'accueil :",
+    "stepShare": "Touchez Partager, dans la barre de Safari",
+    "stepHomeScreen": "Choisissez « Sur l'écran d'accueil »",
+    "stepAdd": "Touchez « Ajouter »",
+    "link": "Installer sur l'écran d'accueil",
+    "dismiss": "Ne plus afficher"
+  },
   "offline": {
     "banner": "Hors ligne",
     "title": "Pas de connexion",
