@@ -163,6 +163,7 @@ export function ClosingPage() {
               label={t("closing.counted")}
               description={t("closing.countedHelp")}
               inputMode="decimal"
+              enterKeyHint="done"
               value={counted}
               error={countedError}
               onChange={(e) => setCounted(e.currentTarget.value)}

@@ -11,6 +11,7 @@ import { ApiError, errorCode, errorMessage } from "../api/errors";
 import { formatDateTime, formatDzd, formatPct } from "../format";
 import { DayInput } from "../ui/DayInput";
 import { useUsers } from "./UsersPage";
+import { TableScroll } from "../ui/TableScroll";
 
 type Event = components["schemas"]["AuditEventOut"];
 type Change = { from: unknown; to: unknown };
@@ -184,7 +185,7 @@ export function AuditPage() {
         <Text c="dimmed">{isFiltered(filters) ? t("audit.emptyFiltered") : t("audit.empty")}</Text>
       )}
       {rows.length > 0 && (
-        <Table.ScrollContainer minWidth={720}>
+        <TableScroll minWidth={720}>
           <Table striped>
             <Table.Thead>
               <Table.Tr>
@@ -219,7 +220,7 @@ export function AuditPage() {
               ))}
             </Table.Tbody>
           </Table>
-        </Table.ScrollContainer>
+        </TableScroll>
       )}
       {events.hasNextPage && (
         <Button variant="light" onClick={() => events.fetchNextPage()} loading={events.isFetchingNextPage}>

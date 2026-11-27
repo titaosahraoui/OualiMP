@@ -22,6 +22,7 @@ import type { components } from "@oualimp/contracts";
 
 import { api } from "../api/client";
 import { ApiError, errorCode, errorMessage } from "../api/errors";
+import { TableScroll } from "../ui/TableScroll";
 
 type User = components["schemas"]["UserOut"];
 type Role = User["role"];
@@ -267,7 +268,7 @@ export function UsersPage() {
       )}
 
       {users.data && (
-        <Table.ScrollContainer minWidth={640}>
+        <TableScroll minWidth={640}>
           <Table striped highlightOnHover>
             <Table.Thead>
               <Table.Tr>
@@ -321,7 +322,7 @@ export function UsersPage() {
               ))}
             </Table.Tbody>
           </Table>
-        </Table.ScrollContainer>
+        </TableScroll>
       )}
 
       {editing && <UserForm user={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}

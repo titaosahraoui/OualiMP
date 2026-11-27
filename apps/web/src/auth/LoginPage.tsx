@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Navigate, useLocation } from "react-router-dom";
 
 import { ApiError, errorMessage } from "../api/errors";
+import { InstallGuide } from "../install/InstallGuide";
 import { useAuth } from "./AuthProvider";
 
 export function LoginPage() {
@@ -54,6 +55,10 @@ export function LoginPage() {
             <TextInput
               label={t("login.username")}
               autoComplete="username"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              enterKeyHint="next"
               autoFocus
               value={username}
               onChange={(e) => setUsername(e.currentTarget.value)}
@@ -61,12 +66,14 @@ export function LoginPage() {
             <PasswordInput
               label={t("login.password")}
               autoComplete="current-password"
+              enterKeyHint="go"
               value={password}
               onChange={(e) => setPassword(e.currentTarget.value)}
             />
             <Button type="submit" loading={submitting} disabled={!username.trim() || !password}>
               {t("login.submit")}
             </Button>
+            <InstallGuide variant="link" />
           </Stack>
         </form>
       </Paper>

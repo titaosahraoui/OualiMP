@@ -12,6 +12,7 @@ import { useAuth } from "../auth/AuthProvider";
 import { algiersDay, formatDateTime, formatDzd, todayAlgiers } from "../format";
 import { DayInput } from "../ui/DayInput";
 import { fromCents, toCents } from "./cents";
+import { TableScroll } from "../ui/TableScroll";
 
 type Deposit = components["schemas"]["DepositOut"];
 
@@ -119,7 +120,7 @@ export function DepositsPage() {
       {deposits.isSuccess && rows.length === 0 && <Text c="dimmed">{t("cash.empty")}</Text>}
       {rows.length > 0 && (
         <>
-          <Table.ScrollContainer minWidth={720}>
+          <TableScroll minWidth={720}>
             <Table striped>
               <Table.Thead>
                 <Table.Tr>
@@ -165,7 +166,7 @@ export function DepositsPage() {
                 })}
               </Table.Tbody>
             </Table>
-          </Table.ScrollContainer>
+          </TableScroll>
           <Table data-testid="totals" maw={360} aria-label={t("cash.totals")}>
             <Table.Tbody>
               {totals.map((x) => (

@@ -193,3 +193,11 @@ describe("PaperWithdrawalModal", () => {
     expect(screen.getByRole("button", { name: "Enregistrer le BL papier" })).toBeDisabled();
   });
 });
+
+it("the quantity opens the decimal keypad", async () => {
+  setup(() => HttpResponse.json(CREATED, { status: 201 }));
+  const user = userEvent.setup();
+  renderApp("/orders/o1");
+  await user.click(await screen.findByRole("button", { name: "Saisir un BL papier" }));
+  expect(await screen.findByLabelText(/Quantité/)).toHaveAttribute("inputmode", "decimal");
+});

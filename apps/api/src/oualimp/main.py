@@ -8,7 +8,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from oualimp.config import Settings, get_settings
-from oualimp.db import get_db
+from oualimp.db import get_db, get_sessionmaker
 from oualimp.errors import DomainError
 from oualimp.logs import RequestContextMiddleware, configure_logging
 
@@ -22,6 +22,8 @@ from oualimp.modules.geo import router as geo_router
 from oualimp.modules.dashboard import router as dashboard_router
 from oualimp.modules.gate import router as gate_router
 from oualimp.modules.identity import Role, admin_router, auth_router, require_roles
+from oualimp.modules.notifications import install as install_notifications
+from oualimp.modules.notifications import router as notifications_router
 from oualimp.modules.pricing import router as pricing_router
 
 logger = logging.getLogger("oualimp.health")
@@ -31,6 +33,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="OualiMP API", version="0.1.0")
     app.state.settings = settings or get_settings()
     configure_logging(app.state.settings.log_level)
+    install_notifications(get_sessionmaker())  # Web Push after commit on the request sessions (ADR 0005)
     app.add_middleware(RequestContextMiddleware)
 
     # Errors are always {"detail": "<snake_case_code>"}; French text lives in the web app.
@@ -70,6 +73,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     api.include_router(dashboard_router)
     api.include_router(fleet_router)
     api.include_router(geo_router)
+    api.include_router(notifications_router)
     # audit has no dependency on identity, so its admin-only guard is applied here.
     api.include_router(audit_router, prefix="/admin", dependencies=[Depends(require_roles(Role.ADMIN))])
     app.include_router(api)

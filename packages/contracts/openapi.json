@@ -1967,6 +1967,22 @@
         "title": "DriverPatch",
         "type": "object"
       },
+      "EndpointIn": {
+        "properties": {
+          "endpoint": {
+            "maxLength": 2048,
+            "minLength": 9,
+            "pattern": "^https://[^\\s]+$",
+            "title": "Endpoint",
+            "type": "string"
+          }
+        },
+        "required": [
+          "endpoint"
+        ],
+        "title": "EndpointIn",
+        "type": "object"
+      },
       "EntryKind": {
         "enum": [
           "opening_balance",
@@ -5407,6 +5423,48 @@
         "title": "ScanIn",
         "type": "object"
       },
+      "SubscriptionIn": {
+        "properties": {
+          "endpoint": {
+            "maxLength": 2048,
+            "minLength": 9,
+            "pattern": "^https://[^\\s]+$",
+            "title": "Endpoint",
+            "type": "string"
+          },
+          "keys": {
+            "$ref": "#/components/schemas/SubscriptionKeys"
+          }
+        },
+        "required": [
+          "endpoint",
+          "keys"
+        ],
+        "title": "SubscriptionIn",
+        "type": "object"
+      },
+      "SubscriptionKeys": {
+        "properties": {
+          "auth": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Auth",
+            "type": "string"
+          },
+          "p256dh": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "P256Dh",
+            "type": "string"
+          }
+        },
+        "required": [
+          "p256dh",
+          "auth"
+        ],
+        "title": "SubscriptionKeys",
+        "type": "object"
+      },
       "SuggestedPumpOut": {
         "properties": {
           "id": {
@@ -5664,6 +5722,26 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "VapidKeyOut": {
+        "properties": {
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "title": "VapidKeyOut",
         "type": "object"
       },
       "VehicleFigure": {
@@ -6981,10 +7059,54 @@
     },
     "/api/auth/logout": {
       "post": {
+        "description": "Close the session. A device's push endpoint, in the body or the X-Push-Endpoint header, is forgotten\ntoo (the client deletes it first; this covers that call failing).",
         "operationId": "logout_api_auth_logout_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-push-endpoint",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Push-Endpoint"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "endpoint": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Logout",
@@ -8756,6 +8878,105 @@
           }
         },
         "summary": "Health Live"
+      }
+    },
+    "/api/notifications/subscription": {
+      "delete": {
+        "description": "Forget this device's subscription, if it is the caller's.",
+        "operationId": "delete_subscription_api_notifications_subscription_delete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndpointIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Subscription",
+        "tags": [
+          "notifications"
+        ]
+      },
+      "put": {
+        "description": "Save this device's subscription for the logged-in user (again is fine: it replaces the previous one).",
+        "operationId": "put_subscription_api_notifications_subscription_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubscriptionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Subscription",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/notifications/vapid-public-key": {
+      "get": {
+        "description": "The key the browser subscribes with; null while push is off (no VAPID keys configured).",
+        "operationId": "vapid_public_key_api_notifications_vapid_public_key_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VapidKeyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "summary": "Vapid Public Key",
+        "tags": [
+          "notifications"
+        ]
       }
     },
     "/api/order-increases": {

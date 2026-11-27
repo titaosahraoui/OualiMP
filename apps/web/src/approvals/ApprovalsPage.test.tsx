@@ -1,9 +1,10 @@
 import { screen, waitFor, within } from "@testing-library/react";
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 
 import type { components } from "@oualimp/contracts";
 
 import { money } from "../test/money";
+import { useFakePhone } from "../test/phone";
 import { renderApp } from "../test/render";
 import { ADMIN, MANAGER, mockMe, server } from "../test/server";
 
@@ -168,4 +169,53 @@ it("Rembourser en espèces is disabled while the Customer is in Debt", async () 
   renderApp("/admin/approvals");
   expect(await screen.findByRole("button", { name: "Rembourser en espèces" })).toBeDisabled();
   expect(screen.getByRole("button", { name: "Avoir sur compte" })).toBeEnabled();
+});
+
+describe("on a phone", () => {
+  useFakePhone();
+
+  it("shows requests and Refund Decisions as cards with full-width actions", async () => {
+    mockMe(ADMIN);
+    inboxApi();
+    refundDecisionsApi();
+    renderApp("/admin/approvals");
+    const cards = await screen.findAllByRole("article");
+    expect(cards).toHaveLength(2);
+    expect(screen.queryByRole("table")).toBeNull();
+    const refund = cards.find((c) => within(c).queryByRole("link", { name: "CMD-P1-2026-000002" }))!;
+    expect(within(refund).getByText(money("21063.00"))).toBeInTheDocument();
+    expect(within(refund).getByText("Chantier terminé")).toBeInTheDocument();
+    const request = cards.find((c) => within(c).queryByRole("link", { name: "CMD-P1-2026-000001" }))!;
+    expect(within(request).getByRole("link", { name: "Sarl Batir" })).toHaveAttribute("href", "/customers/c1");
+    for (const amount of ["23324.00", "10000.00", "13324.00", "-5000.00", "5000.00"]) {
+      expect(within(request).getByText(money(amount))).toBeInTheDocument();
+    }
+    for (const name of ["Approuver", "Refuser"]) {
+      expect(within(request).getByRole("button", { name })).toHaveAttribute("data-block", "true");
+      expect(within(request).getByRole("button", { name }).getAttribute("style")).toMatch(/min-height:[^;]*2\.75rem/);
+    }
+  });
+
+  it("Approuver on a card opens the decision", async () => {
+    mockMe(ADMIN);
+    inboxApi();
+    const { user } = renderApp("/admin/approvals");
+    await user.click(await screen.findByRole("button", { name: "Approuver" }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  });
+});
+
+it("shows a skeleton, not a blank page, while loading", async () => {
+  mockMe(ADMIN);
+  server.use(
+    http.get("*/api/override-requests", async () => {
+      await delay(150);
+      return HttpResponse.json([REQUEST]);
+    }),
+    http.get("*/api/refund-decisions", () => HttpResponse.json([])),
+  );
+  renderApp("/admin/approvals");
+  expect((await screen.findAllByTestId("skeleton")).length).toBeGreaterThan(0);
+  expect(await screen.findByRole("link", { name: "CMD-P1-2026-000001" })).toBeInTheDocument();
+  expect(screen.queryAllByTestId("skeleton")).toHaveLength(0);
 });

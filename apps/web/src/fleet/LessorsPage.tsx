@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { ApiError, errorMessage } from "../api/errors";
 import { useCreateLessor, useLessors, useUpdateLessor, type Lessor } from "./queries";
+import { TableScroll } from "../ui/TableScroll";
 
 function LessorForm({ lessor, onClose }: { lessor?: Lessor; onClose: () => void }) {
   const { t } = useTranslation();
@@ -42,7 +43,7 @@ function LessorForm({ lessor, onClose }: { lessor?: Lessor; onClose: () => void 
             </Alert>
           )}
           <TextInput label={t("fleet.lessors.name")} value={name} maxLength={120} onChange={(e) => setName(e.currentTarget.value)} data-autofocus />
-          <TextInput label={t("fleet.phone")} value={phone} maxLength={20} onChange={(e) => setPhone(e.currentTarget.value)} />
+          <TextInput label={t("fleet.phone")} inputMode="tel" autoComplete="tel" value={phone} maxLength={20} onChange={(e) => setPhone(e.currentTarget.value)} />
           <Group justify="flex-end">
             <Button variant="default" onClick={onClose}>
               {t("common.cancel")}
@@ -119,7 +120,7 @@ export function LessorsPage() {
 
       {lessors.data?.length === 0 && <Text c="dimmed">{t("fleet.lessors.empty")}</Text>}
       {lessors.data && lessors.data.length > 0 && (
-        <Table.ScrollContainer minWidth={480}>
+        <TableScroll minWidth={480}>
           <Table striped highlightOnHover>
             <Table.Thead>
               <Table.Tr>
@@ -135,7 +136,7 @@ export function LessorsPage() {
               ))}
             </Table.Tbody>
           </Table>
-        </Table.ScrollContainer>
+        </TableScroll>
       )}
 
       {editing && <LessorForm lessor={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}

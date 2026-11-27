@@ -113,6 +113,21 @@ def _audit_verify(factory: Callable[[], AbstractContextManager[Session]]) -> int
     return 0
 
 
+def _gen_vapid_keys() -> int:
+    """A new Web Push key pair, ready for .env: the public key is what browsers subscribe with (base64url,
+    uncompressed P-256 point), the private key is the raw 32-byte secret in base64url, which pywebpush accepts."""
+    from cryptography.hazmat.primitives import serialization
+    from py_vapid import Vapid02, b64urlencode
+
+    vapid = Vapid02()
+    vapid.generate_keys()
+    private = vapid.private_key.private_numbers().private_value.to_bytes(32, "big")
+    public = vapid.public_key.public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
+    print(f"OUALIMP_VAPID_PUBLIC_KEY={b64urlencode(public)}")
+    print(f"OUALIMP_VAPID_PRIVATE_KEY={b64urlencode(private)}")
+    return 0
+
+
 def _seed(db: Session) -> int:
     from oualimp.seed import PASSWORD, AlreadySeeded, seed
 
@@ -151,7 +166,10 @@ def main(
     imp.add_argument("--by", required=True, help="username of the Admin running the import (named in the audit trail)")
     imp.add_argument("--commit", action="store_true", help="write the import (default: dry run)")
     commands.add_parser("seed", help="fill a development database with sample data (every kind of transaction)")
+    commands.add_parser("gen-vapid-keys", help="print a new VAPID key pair for Web Push notifications")
     args = parser.parse_args(argv)
+    if args.command == "gen-vapid-keys":
+        return _gen_vapid_keys()
     if args.command == "set-app-db-password":
         return _set_app_db_password()
     factory = session_factory or get_sessionmaker()

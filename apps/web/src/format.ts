@@ -77,3 +77,11 @@ export function looksLikeGroupedThousands(raw: string): boolean {
   const s = raw.replace(/[\s  ]/g, "");
   return /^\d{1,3}([.,]\d{3})+([.,]\d+)?$/.test(s) && parseDecimalInput(raw) === null;
 }
+
+const DAY_MONTH_PARTS = new Intl.DateTimeFormat("fr-FR", { timeZone: "Africa/Algiers", day: "2-digit", month: "2-digit" });
+
+/** An instant (ms since epoch) as "dd/MM à HH:mm" in Algiers time. */
+export function formatDayMonthTime(ms: number): string {
+  const p = Object.fromEntries(DAY_MONTH_PARTS.formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
+  return `${p.day}/${p.month} à ${formatTime(new Date(ms).toISOString())}`;
+}

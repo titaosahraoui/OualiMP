@@ -25,6 +25,7 @@ import {
 import { QuoteCard } from "./QuoteCard";
 import { BackLink } from "../layout/BackLink";
 import { OccasionalBadge } from "../customers/OccasionalBadge";
+import { DetailSkeleton } from "../ui/Skeletons";
 import { displayStatus, StatusBadge } from "./StatusBadge";
 import { WithdrawalsCard } from "./WithdrawalsCard";
 import { QuantityActions } from "./QuantityActions";
@@ -169,6 +170,7 @@ function DiscountModal({ order, onClose }: { order: Order; onClose: () => void }
           <TextInput
             label={t("orders.discount")}
             inputMode="decimal"
+            enterKeyHint="done"
             value={value}
             error={value.trim() && parsed === null ? t("orders.discountInvalid") : undefined}
             onChange={(e) => setValue(e.currentTarget.value)}
@@ -245,7 +247,7 @@ export function OrderPage() {
     );
   }
   const order = orderQuery.data;
-  if (!order) return null;
+  if (!order) return orderQuery.isPending ? <DetailSkeleton /> : null;
 
   const role = user?.role;
   const isManager = role === "manager" || role === "admin";

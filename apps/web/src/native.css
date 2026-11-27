@@ -1,0 +1,100 @@
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --tabbar-h: 56px;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+}
+/* Standalone on a phone: the page never rubber-bands; .shell-main scrolls instead. */
+@media (display-mode: standalone) and (max-width: 48em) {
+  html,
+  body {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  #root {
+    height: 100vh;
+    height: -webkit-fill-available;
+    height: 100dvh;
+  }
+}
+@media (pointer: coarse) {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* Controls are not text. */
+  button,
+  [role="button"],
+  a.mantine-NavLink-root,
+  .mantine-Tabs-tab,
+  .mantine-SegmentedControl-label,
+  label {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  /* Numbers, references, notes stay selectable. */
+  input,
+  textarea,
+  [contenteditable],
+  .selectable {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  a,
+  button,
+  [role="button"],
+  input,
+  select,
+  textarea,
+  label {
+    touch-action: manipulation;
+  }
+  button:active,
+  [role="button"]:active,
+  a:active {
+    opacity: 0.6;
+    transition: opacity 0s;
+  }
+  button,
+  [role="button"],
+  a {
+    transition: opacity 0.15s ease-out;
+  }
+  /* iOS zooms into any input below 16px. */
+  .mantine-Input-input,
+  .mantine-PillsInput-input,
+  .mantine-Select-input {
+    font-size: max(16px, 1rem) !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+  }
+}
+/* Update prompt: floats bottom-right on desktop, above the tab bar on phones. */
+.update-prompt {
+  position: fixed;
+  z-index: 400;
+  right: 16px;
+  bottom: 16px;
+  width: min(360px, calc(100vw - 32px));
+  box-shadow: var(--mantine-shadow-md);
+}
+@media (max-width: 48em) {
+  .update-prompt {
+    left: 16px;
+    right: 16px;
+    width: auto;
+    bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 8px);
+  }
+}

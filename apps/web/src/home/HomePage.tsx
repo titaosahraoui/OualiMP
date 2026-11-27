@@ -5,6 +5,7 @@ import { Link, Navigate } from "react-router-dom";
 
 import { api } from "../api/client";
 import { useAuth, type Role } from "../auth/AuthProvider";
+import { InstallGuide } from "../install/InstallGuide";
 import { useOrderIncreases } from "../orders/increaseQueries";
 import { ORDERS_MAX, useOrders } from "../orders/queries";
 import { TaskCard } from "./TaskCard";
@@ -97,6 +98,7 @@ export function HomePage() {
           </Text>
         </Stack>
       </Card>
+      <InstallGuide />
       <SimpleGrid cols={{ base: 1, sm: 2, md: 3 }}>
         {(role === "commercial_agent" || role === "manager") && <SalesTasks />}
         {role === "cashier" && <CashierTasks />}

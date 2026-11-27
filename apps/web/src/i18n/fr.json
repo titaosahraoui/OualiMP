@@ -13,15 +13,46 @@
     "password": "Mot de passe",
     "submit": "Se connecter"
   },
+  "installGuide": {
+    "title": "Installer OualiMP sur l'écran d'accueil",
+    "why": "Pour ouvrir OualiMP en plein écran et recevoir les demandes à valider, ajoutez-le à l'écran d'accueil :",
+    "stepShare": "Touchez Partager, dans la barre de Safari",
+    "stepHomeScreen": "Choisissez « Sur l'écran d'accueil »",
+    "stepAdd": "Touchez « Ajouter »",
+    "link": "Installer sur l'écran d'accueil",
+    "dismiss": "Ne plus afficher"
+  },
+  "notifications": {
+    "switch": "Activer les notifications",
+    "denied": "Autorisez OualiMP dans Réglages › Notifications",
+    "failed": "Impossible de modifier les notifications. Réessayez.",
+    "cardBody": "Recevez une notification quand une dérogation ou un remboursement attend votre décision. Seule la référence s'affiche sur l'écran verrouillé.",
+    "enable": "Activer",
+    "later": "Plus tard"
+  },
+  "offline": {
+    "banner": "Hors ligne",
+    "title": "Pas de connexion",
+    "body": "Cette page ne peut pas être chargée sans réseau. Rien n'a été modifié.",
+    "retry": "Réessayer"
+  },
+  "update": {
+    "title": "Nouvelle version disponible",
+    "apply": "Mettre à jour",
+    "later": "Plus tard"
+  },
   "shell": {
     "logout": "Se déconnecter",
     "refresh": "Actualiser",
     "welcome": "Bienvenue, {{name}}",
     "menu": "Menu",
     "darkMode": "Mode sombre",
-    "lightMode": "Mode clair"
+    "lightMode": "Mode clair",
+    "tabs": "Onglets",
+    "more": "Plus"
   },
   "nav": {
+    "home": "Accueil",
     "dashboard": "Tableau de bord",
     "approvals": "À valider",
     "customers": "Clients",
@@ -68,6 +99,8 @@
     "invalid_request": "Requête invalide, vérifiez les champs",
     "forbidden_role": "Vous n'avez pas accès à cette page",
     "network": "Serveur injoignable, vérifiez la connexion",
+    "offline": "Pas de connexion. Rien n'a été enregistré.",
+    "connection_lost": "Connexion perdue. Vérifiez si l'opération a été enregistrée avant de réessayer.",
     "unknown": "Une erreur inattendue s'est produite",
     "plant_code_taken": "Ce code de site existe déjà",
     "plant_code_invalid": "Code invalide : 1 à 6 lettres majuscules ou chiffres",
@@ -299,6 +332,7 @@
   },
   "dashboard": {
     "title": "Tableau de bord",
+    "asOf": "Données du {{when}}",
     "preset": {
       "today": "Aujourd'hui",
       "yesterday": "Hier",
@@ -830,6 +864,7 @@
     "customerSign": "Le client",
     "cancelled": "ANNULÉ",
     "print": "Imprimer",
+    "shareTitle": "Reçu {{number}}",
     "orderTitle": "REÇU DE PAIEMENT",
     "refundTitle": "REÇU DE REMBOURSEMENT",
     "order": "Commande",
@@ -906,6 +941,9 @@
     "empty": "Aucun bon de livraison pour cette commande",
     "quantityExceedsRemaining": "La quantité dépasse le restant disponible ({{remaining}})"
   },
+  "share": {
+    "button": "Partager"
+  },
   "deliveryNote": {
     "title": "BON DE LIVRAISON",
     "number": "N°",
@@ -929,6 +967,7 @@
     "customerSign": "Le client",
     "cancelled": "ANNULÉ",
     "print": "Imprimer",
+    "shareTitle": "Bon de livraison {{number}}",
     "backToOrder": "Commande {{number}}"
   },
   "gate": {

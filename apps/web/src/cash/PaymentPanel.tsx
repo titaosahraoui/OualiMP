@@ -151,6 +151,7 @@ function PayForm({
               label={t("cash.amount")}
               description={t("cash.amountHelp")}
               inputMode="decimal"
+              enterKeyHint="done"
               value={amount}
               error={amountError}
               onChange={(e) => setAmount(e.currentTarget.value)}

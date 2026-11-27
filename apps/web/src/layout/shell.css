@@ -23,3 +23,120 @@
     display: none !important;
   }
 }
+
+/* Standalone on a phone: .shell-main is the scroller, clear of the notch and the tab bar. */
+@media (display-mode: standalone) and (max-width: 48em) {
+  .shell-main {
+    height: 100vh;
+    height: -webkit-fill-available;
+    height: 100dvh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+    padding-top: calc(var(--app-shell-header-offset, 0px) + var(--safe-top));
+    padding-bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 16px);
+  }
+}
+
+/* Phone shell for roles with tabs: translucent header and tab bar, like iOS. */
+@media (max-width: 48em) {
+  .shell-header--phone {
+    padding-top: var(--safe-top);
+    background: color-mix(in srgb, var(--mantine-color-body) 80%, transparent);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    backdrop-filter: saturate(180%) blur(20px);
+  }
+
+  .tabbar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 100;
+    display: flex;
+    height: calc(var(--tabbar-h) + var(--safe-bottom));
+    padding-bottom: var(--safe-bottom);
+    padding-left: var(--safe-left);
+    padding-right: var(--safe-right);
+    background: color-mix(in srgb, var(--mantine-color-body) 80%, transparent);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    backdrop-filter: saturate(180%) blur(20px);
+    border-top: 0.5px solid var(--mantine-color-default-border);
+    transition: transform 0.2s ease;
+  }
+  .tabbar[data-hidden="true"] {
+    transform: translateY(100%);
+  }
+  .tabbar-tab {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    color: var(--mantine-color-dimmed);
+    text-decoration: none;
+  }
+  .tabbar-tab[aria-current="page"] {
+    color: var(--mantine-primary-color-filled);
+  }
+  .tabbar-label {
+    font-size: 11px;
+    line-height: 1.1;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tabbar-icon {
+    position: relative;
+    display: inline-flex;
+  }
+  .tabbar-badge {
+    position: absolute;
+    top: -6px;
+    left: 14px;
+  }
+
+  .sheet-handle {
+    width: 36px;
+    height: 5px;
+    margin: 0 auto var(--mantine-spacing-sm);
+    border-radius: 3px;
+    background: var(--mantine-color-default-border);
+  }
+  .sheet-actions {
+    border-top: 1px solid var(--mantine-color-default-border);
+    padding-top: var(--mantine-spacing-md);
+  }
+}
+
+/* The header already holds the safe area, so .shell-main only clears the header. */
+@media (display-mode: standalone) and (max-width: 48em) {
+  .shell-header--phone ~ .shell-main {
+    padding-top: var(--app-shell-header-offset, 0px);
+  }
+}
+
+/* Phones on browsers without View Transitions: each screen fades in. Where View Transitions exist (iOS 18+),
+   they drive the tab switch and this rule stays out of their way. Opacity and transform only, never layout.
+   Desktop gets no animation. */
+@media (max-width: 48em) {
+  @supports not (view-transition-name: none) {
+    .screen-enter {
+      animation: screen-in 0.2s ease-out;
+    }
+  }
+}
+@keyframes screen-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .screen-enter {
+    animation: none;
+  }
+}

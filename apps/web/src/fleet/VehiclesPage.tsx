@@ -7,6 +7,7 @@ import { formatM3 } from "../format";
 import { IconDots } from "../icons";
 import { useBackInService, useCanManage, useSetOutOfService, useUpdateVehicle, useVehicles, type Vehicle } from "./queries";
 import { VehicleForm } from "./VehicleForm";
+import { TableScroll } from "../ui/TableScroll";
 
 function OutOfServiceModal({ vehicle, onClose }: { vehicle: Vehicle; onClose: () => void }) {
   const { t } = useTranslation();
@@ -198,7 +199,7 @@ export function VehiclesPage() {
 
       {vehicles.data?.length === 0 && <Text c="dimmed">{t("fleet.vehicles.empty")}</Text>}
       {vehicles.data && vehicles.data.length > 0 && (
-        <Table.ScrollContainer minWidth={760}>
+        <TableScroll minWidth={760}>
           <Table striped highlightOnHover>
             <Table.Thead>
               <Table.Tr>
@@ -217,7 +218,7 @@ export function VehiclesPage() {
               ))}
             </Table.Tbody>
           </Table>
-        </Table.ScrollContainer>
+        </TableScroll>
       )}
 
       <VehicleForm

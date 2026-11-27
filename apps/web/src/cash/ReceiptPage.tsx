@@ -7,6 +7,7 @@ import { api } from "../api/client";
 import { ApiError, errorCode, errorMessage } from "../api/errors";
 import { formatDateTime, formatDzd } from "../format";
 import { BackLink } from "../layout/BackLink";
+import { ShareButton } from "../ui/ShareButton";
 import "./receipt.css";
 
 function Line({ label, value }: { label: string; value: string | null }) {
@@ -75,6 +76,7 @@ export function ReceiptPage({ kind = "deposit" }: { kind?: "deposit" | "order" |
           <BackLink to="/cash" label={t("cashDesk.back")} />
           <Group className="no-print">
             <Button onClick={() => window.print()}>{t("receipt.print")}</Button>
+            <ShareButton title={t("receipt.shareTitle", { number: r.number })} url={window.location.href} />
           </Group>
           <div className="receipt">
             {cancelledAt && <div className="receipt-cancelled">{t("receipt.cancelled")}</div>}

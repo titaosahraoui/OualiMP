@@ -9,6 +9,7 @@ import { api } from "../api/client";
 import { ApiError, errorCode, errorMessage } from "../api/errors";
 import { formatDzd, looksLikeGroupedThousands, parseDecimalInput, todayAlgiers } from "../format";
 import { DayInput } from "../ui/DayInput";
+import { TableScroll } from "../ui/TableScroll";
 
 type PriceList = components["schemas"]["PriceListOut"];
 type Plant = components["schemas"]["PlantAdminOut"];
@@ -178,6 +179,7 @@ function PriceListForm({
       key={opts.key ?? label}
       label={label}
       inputMode="decimal"
+      enterKeyHint="done"
       value={value}
       error={fieldError(value)}
       onChange={(e) => set(e.currentTarget.value)}
@@ -290,7 +292,7 @@ export function PriceListsPage() {
               {t("priceLists.transport")} : {formatDzd(current.data.transport_km)} · {t("priceLists.pump")} : {formatDzd(current.data.pump_m3)} ·{" "}
               {t("priceLists.pumpKm")} : {formatDzd(current.data.pump_km)}
             </Text>
-            <Table.ScrollContainer minWidth={360}>
+            <TableScroll minWidth={360}>
               <Table>
                 <Table.Tbody>
                   {current.data.products.map((p) => (
@@ -311,14 +313,14 @@ export function PriceListsPage() {
                   ))}
                 </Table.Tbody>
               </Table>
-            </Table.ScrollContainer>
+            </TableScroll>
           </Stack>
         </Card>
       )}
       {history.data && history.data.length > 0 && (
         <Stack gap="xs">
           <Title order={4}>{t("priceLists.history")}</Title>
-          <Table.ScrollContainer minWidth={360}>
+          <TableScroll minWidth={360}>
             <Table striped>
               <Table.Thead>
                 <Table.Tr>
@@ -335,7 +337,7 @@ export function PriceListsPage() {
                 ))}
               </Table.Tbody>
             </Table>
-          </Table.ScrollContainer>
+          </TableScroll>
         </Stack>
       )}
       {creating && plant && ready && (

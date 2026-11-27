@@ -38,7 +38,14 @@ from oualimp.modules.cashdesk.models import (
     RefundDecisionStatus,
     RefundSource,
 )
-from oualimp.modules.cashdesk.overrides import approve_request, grant_override, inbox, refuse_request, request_override
+from oualimp.modules.cashdesk.overrides import (
+    approve_request,
+    grant_override,
+    inbox,
+    pending_approvals_count,
+    refuse_request,
+    request_override,
+)
 from oualimp.modules.cashdesk.order_payments import (
     cancel_order_payment,
     list_order_payments,
@@ -128,6 +135,7 @@ __all__ = [
     "list_refunds",
     "pay_refund",
     "payment_preview",
+    "pending_approvals_count",
     "queue",
     "record_deposit",
     "record_order_payment",
@@ -139,6 +147,7 @@ __all__ = [
 ]
 
 from oualimp.modules.accounts import register_held_provider
+from oualimp.modules.notifications import register_inbox_counter
 from oualimp.modules.concrete import (
     register_cancel_hook,
     register_close_hook,
@@ -158,3 +167,5 @@ register_increase_cancel_hook(_void_increase_override)
 register_increase_cancel_hook(hold_cancelled_increase_payments)
 register_return_hook(record_refund_decision)
 register_held_provider(held_for_customer)
+
+register_inbox_counter(pending_approvals_count)

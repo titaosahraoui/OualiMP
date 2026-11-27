@@ -184,3 +184,10 @@ it("the cashier finds a walk-in customer, marked as passage, to record their pay
   expect(await screen.findByRole("option", { name: "Karim (passage)" })).toBeInTheDocument();
   expect(seen).toContain("include");
 });
+
+it("amount opens the decimal keypad", async () => {
+  renderApp("/cash/deposits/new");
+  const amount = await screen.findByLabelText(/Montant/);
+  expect(amount).toHaveAttribute("inputmode", "decimal");
+  expect(amount).toHaveAttribute("enterkeyhint", "done");
+});

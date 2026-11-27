@@ -6,6 +6,7 @@ To shorten the commands, set this once per shell:
 
 ```sh
 cd /opt/oualimp
+export GIT_SHA=$(git rev-parse --short HEAD)   # the deployed commit; compose.prod.yml refuses to run without it
 DC="docker compose -f infrastructure/docker/compose.prod.yml --env-file infrastructure/docker/.env"
 ```
 
@@ -65,7 +66,7 @@ Do these in order, the week before the first real day:
 ## 4. Updating to a new version
 
 1. `sh infrastructure/ops/backup.sh`. Don't continue unless it prints `backup written`.
-2. `git pull`
+2. `git pull`, then set the build id again: `export GIT_SHA=$(git rev-parse --short HEAD)`. It is baked into the web build, so devices drop the dashboard they saved under the old version; a stale value would keep it.
 3. `$DC up -d --build --wait`. The `migrate` service runs the new migrations before the API starts; if it fails, the API is not started and `$DC logs migrate` says why. If the API stays unhealthy, read `$DC logs api`: `/api/health` answers 503 `database_unavailable` (logged with its cause) while the API cannot reach the database, whereas `/api/health/live` only checks that the process answers.
 4. `sh infrastructure/docker/smoke.sh https://<domain>`
 5. If the new version is broken, `git checkout <previous tag or commit>` and repeat step 3. If a migration already ran and the old version refuses the database, restore the backup from step 1 (section 6).
@@ -151,3 +152,39 @@ When the system can't be reached at a Plant (no internet, or the server is down)
    - **Refused because the load exceeds the remaining quantity** (`quantity_exceeds_remaining`): first request a quantity increase and have the Cashier confirm it, then enter the paper note.
    - **Already entered** (`paper_number_taken`): someone entered it before. Check the Order's list.
 4. **Keep the paper copies** with the day's documents. Spoiled or unused sheets are simply never entered; write "ANNULÉ" across them and file them too.
+
+## 8. Notifications push (Web Push to the Admins)
+
+The Admin's installed app (iOS Home Screen or any browser) is notified when an Override or a Refund Decision is waiting (ADR 0005). Without keys, push is simply off: the app works as before and the API logs `push_off`.
+
+**Generate the keys once**, with the stack up:
+
+```sh
+$DC exec api oualimp gen-vapid-keys
+```
+
+It prints two lines, `OUALIMP_VAPID_PUBLIC_KEY=…` and `OUALIMP_VAPID_PRIVATE_KEY=…`. Paste them into `infrastructure/docker/.env` with the other secrets, and add a contact so the push services can reach you: `OUALIMP_VAPID_SUBJECT=mailto:it@example.dz`. Keep the private key like a password (also in the password manager that holds the other secrets). Then `$DC up -d` to restart the `api` with the new values. Admins turn notifications on from the app itself (on iOS the app must first be added to the Home Screen).
+
+**Rotating the keys invalidates every subscription.** A subscription is tied to the public key it was made with: with a new pair, the push services refuse every existing one with 401 or 403, not 404/410, so the API does not delete them by itself and they stay as dead rows (`push_failed` in the logs). After a rotation you **must** clear them, and each Admin must then turn notifications on again in the app:
+
+```sh
+$DC exec db psql -U oualimp -d oualimp -c "delete from push_subscription"
+```
+
+Do not rotate without a reason (a leaked private key). Changing only `OUALIMP_VAPID_SUBJECT` does not affect subscriptions.
+
+**Firewall.** The server sends pushes itself, so it must reach the push services outbound on TCP 443: `*.push.apple.com` for iPhone and Safari, and if Admins use other browsers `fcm.googleapis.com` (Chrome, Edge, Android) and `*.push.services.mozilla.com` (Firefox). No inbound port is needed.
+
+**Checking delivery** in the API logs (`$DC logs api | grep <event>`):
+
+| Event | Meaning |
+|---|---|
+| `push_off` | No public or private key is set: nothing is sent. Check `.env` and restart the `api`. |
+| `push_prepare_failed` | The notification could not be prepared (the Admin's subscriptions could not be read); that notification is not sent. The error type is in the line. |
+| `push_dispatch_failed` | Sending to one device failed before reaching the push service. Look at `host` and `error` (DNS, firewall, timeout). |
+| `push_failed` | The push service refused or could not be reached (`status`, or `error` for network errors). A status 401/403 usually means the keys do not match the subscription. |
+| `push_subscription_gone` | The push service answered 404 or 410: the device unsubscribed or was reset, and its subscription was deleted. Normal; that Admin turns notifications on again. |
+| `push_forget_failed` | A gone subscription could not be deleted; it is retried at the next push. |
+| `push_not_sent` | The API was shutting down; the push was dropped. |
+
+Logs name the push service's host, never the subscription address.

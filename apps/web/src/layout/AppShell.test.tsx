@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 
+import { installPush, removePush } from "../test/pushStubs";
 import { renderApp } from "../test/render";
 import { ADMIN, AGENT, CASHIER, GUARD, MANAGER, mockMe, server } from "../test/server";
 
@@ -235,4 +236,146 @@ it("a cashier is told of new charges at the desk until they open Caisse", async 
   await user.click(screen.getByRole("link", { name: "Clients" }));
   await user.click(screen.getByRole("button", { name: "Actualiser" }));
   expect(await within(caisse).findByLabelText("1")).toBeInTheDocument();
+});
+
+describe("phone shell", () => {
+  let original: typeof window.matchMedia;
+  const phone = (matches: boolean) => {
+    window.matchMedia = ((query: string) => ({ ...original(query), matches: matches && query.includes("max-width: 48em") })) as typeof window.matchMedia;
+  };
+  beforeEach(() => {
+    original = window.matchMedia;
+  });
+  afterEach(() => {
+    window.matchMedia = original;
+  });
+
+  it("a Cashier on a phone keeps the burger", async () => {
+    phone(true);
+    mockMe(CASHIER);
+    renderApp("/");
+    // Mantine hides the burger above 48em with CSS, so look it up by label rather than by role.
+    expect(await screen.findByLabelText("Menu")).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Onglets" })).toBeNull();
+  });
+
+  it("desktop is unchanged", async () => {
+    phone(false);
+    mockMe(ADMIN);
+    renderApp("/admin/dashboard");
+    expect(await screen.findByRole("button", { name: "Actualiser" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Se déconnecter" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Tableau de bord" })).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Onglets" })).toBeNull();
+  });
+});
+
+describe("logout and push", () => {
+  afterEach(() => {
+    removePush();
+    vi.restoreAllMocks();
+  });
+
+  it("logout removes this device's subscription before ending the session", async () => {
+    mockMe(ADMIN);
+    const s = installPush({ existing: true, permission: "granted" });
+    const order: string[] = [];
+    let logoutBody: unknown;
+    server.use(
+      http.get("*/api/notifications/vapid-public-key", () => HttpResponse.json({ key: "AQID-vv8" })),
+      http.delete("*/api/notifications/subscription", () => {
+        order.push("delete");
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.post("*/api/auth/logout", async ({ request }) => {
+        order.push("logout");
+        logoutBody = await request.json();
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const { user } = renderApp("/");
+    await user.click(await screen.findByRole("button", { name: "Se déconnecter" }));
+    await waitFor(() => expect(order).toEqual(["delete", "logout"]));
+    expect(s.subscription.unsubscribe).toHaveBeenCalled();
+    // The endpoint also goes to logout, which drops it server-side if the DELETE had failed.
+    expect(logoutBody).toEqual({ endpoint: "https://push.example/abc" });
+  });
+
+  it("logout still ends the session when the push cleanup fails", async () => {
+    mockMe(ADMIN);
+    installPush({ existing: true, permission: "granted" });
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    let loggedOut = false;
+    server.use(
+      http.get("*/api/notifications/vapid-public-key", () => HttpResponse.json({ key: "AQID-vv8" })),
+      http.delete("*/api/notifications/subscription", () => new HttpResponse(null, { status: 500 })),
+      http.post("*/api/auth/logout", () => {
+        loggedOut = true;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const { user } = renderApp("/");
+    await user.click(await screen.findByRole("button", { name: "Se déconnecter" }));
+    await waitFor(() => expect(loggedOut).toBe(true));
+    expect(err).toHaveBeenCalled();
+  });
+});
+
+describe("Home Screen badge", () => {
+  const badge = () => {
+    const setAppBadge = vi.fn(async (_n?: number) => {});
+    const clearAppBadge = vi.fn(async () => {});
+    Object.defineProperty(navigator, "setAppBadge", { value: setAppBadge, configurable: true, writable: true });
+    Object.defineProperty(navigator, "clearAppBadge", { value: clearAppBadge, configurable: true, writable: true });
+    return { setAppBadge, clearAppBadge };
+  };
+  afterEach(() => {
+    delete (navigator as unknown as Record<string, unknown>).setAppBadge;
+    delete (navigator as unknown as Record<string, unknown>).clearAppBadge;
+  });
+
+  it("an admin's badge is the pending overrides plus refund decisions", async () => {
+    const { setAppBadge } = badge();
+    server.use(
+      http.get("*/api/override-requests", () => HttpResponse.json([{ id: "a" }, { id: "b" }])),
+      http.get("*/api/refund-decisions", () => HttpResponse.json([{ id: "c" }])),
+    );
+    mockMe(ADMIN);
+    renderApp("/");
+    await waitFor(() => expect(setAppBadge).toHaveBeenLastCalledWith(3));
+  });
+
+  it("an admin with nothing waiting has the badge cleared", async () => {
+    const { clearAppBadge, setAppBadge } = badge();
+    mockMe(ADMIN);
+    renderApp("/");
+    await waitFor(() => expect(clearAppBadge).toHaveBeenCalled());
+    expect(setAppBadge).not.toHaveBeenCalled();
+  });
+
+  it("other roles get no badge calls", async () => {
+    const { setAppBadge, clearAppBadge } = badge();
+    const requested: string[] = [];
+    server.events.on("request:start", ({ request }) => requested.push(new URL(request.url).pathname));
+    mockMe(CASHIER);
+    renderApp("/");
+    await screen.findByText("Bienvenue, Ali Caissier");
+    server.events.removeAllListeners();
+    expect(requested).not.toContain("/api/override-requests");
+    expect(requested).not.toContain("/api/refund-decisions");
+    expect(setAppBadge).not.toHaveBeenCalled();
+    expect(clearAppBadge).not.toHaveBeenCalled();
+  });
+
+  it("logging out clears the badge", async () => {
+    const { setAppBadge, clearAppBadge } = badge();
+    server.use(http.get("*/api/override-requests", () => HttpResponse.json([{ id: "a" }])));
+    mockMe(ADMIN);
+    const { user } = renderApp("/");
+    await waitFor(() => expect(setAppBadge).toHaveBeenCalledWith(1));
+    clearAppBadge.mockClear();
+    server.use(http.get("*/api/auth/me", () => HttpResponse.json({ detail: "not_authenticated" }, { status: 401 })));
+    await user.click(await screen.findByRole("button", { name: "Se déconnecter" }));
+    await waitFor(() => expect(clearAppBadge).toHaveBeenCalled());
+  });
 });

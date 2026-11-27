@@ -8,6 +8,7 @@ import type { components } from "@oualimp/contracts";
 import { api } from "../api/client";
 import { ApiError, errorCode, errorMessage } from "../api/errors";
 import { formatPct, looksLikeGroupedThousands, parseDecimalInput } from "../format";
+import { TableScroll } from "../ui/TableScroll";
 
 type Ceiling = components["schemas"]["RoleCeilingOut"];
 const CEILINGS_KEY = ["admin", "role-ceilings"];
@@ -67,6 +68,7 @@ function CeilingForm({ ceiling, onClose }: { ceiling: Ceiling; onClose: () => vo
             label={t("ceilings.discountLabel")}
             description={t("ceilings.discountHelp")}
             inputMode="decimal"
+            enterKeyHint="done"
             value={discount}
             error={fieldError(discount, discountValue)}
             onChange={(e) => setDiscount(e.currentTarget.value)}
@@ -111,7 +113,7 @@ export function CeilingsPage() {
         </Alert>
       )}
       {ceilings.data && (
-        <Table.ScrollContainer minWidth={520}>
+        <TableScroll minWidth={520}>
           <Table striped>
             <Table.Thead>
               <Table.Tr>
@@ -138,7 +140,7 @@ export function CeilingsPage() {
               ))}
             </Table.Tbody>
           </Table>
-        </Table.ScrollContainer>
+        </TableScroll>
       )}
       {editing && <CeilingForm ceiling={editing} onClose={() => setEditing(null)} />}
     </Stack>

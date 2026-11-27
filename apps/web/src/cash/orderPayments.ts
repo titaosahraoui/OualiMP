@@ -18,9 +18,10 @@ export const CASH_QUEUE_KEY = ["cash-queue"] as const;
 export const REFUNDS_KEY = ["refunds"] as const;
 
 /** What waits at the cash desk, oldest first: sales awaiting payment and pending quantity increases. */
-export function useCashQueue(options: { refetchInterval?: number } = {}) {
+export function useCashQueue(options: { refetchInterval?: number; shell?: boolean } = {}) {
   return useQuery({
     queryKey: CASH_QUEUE_KEY,
+    meta: options.shell ? { shell: true } : undefined,
     refetchInterval: options.refetchInterval,
     queryFn: async () => {
       const { data, error } = await api.GET("/api/cash-queue");

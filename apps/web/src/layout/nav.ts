@@ -7,6 +7,7 @@ import {
   IconClipboardList,
   IconFileText,
   IconHistory,
+  IconHome,
   IconLock,
   IconPackage,
   IconPlus,
@@ -28,6 +29,7 @@ export type NavItem = { to: string; label: string; icon: Icon; badge?: "approval
 /** A titled group of entries; `label` is an i18n key, or absent for an untitled group. */
 export type NavSection = { label?: string; items: NavItem[] };
 
+const HOME: NavItem = { to: "/", label: "nav.home", icon: IconHome };
 const DASHBOARD: NavItem = { to: "/admin/dashboard", label: "nav.dashboard", icon: IconChartBar };
 const APPROVALS: NavItem = { to: "/admin/approvals", label: "nav.approvals", icon: IconClipboardCheck, badge: "approvals" };
 const ORDERS: NavItem = { to: "/orders", label: "nav.orders", icon: IconClipboardList };
@@ -93,4 +95,11 @@ export function navSectionsFor(role: Role): NavSection[] {
 /** Every entry for a role, in menu order. */
 export function navFor(role: Role): NavItem[] {
   return navSectionsFor(role).flatMap((s) => s.items);
+}
+
+/** The phone's bottom tab bar: four destinations and a "Plus" that opens the full menu. No tabs keeps the burger. */
+export type Tab = NavItem | "more";
+
+export function tabsFor(role: Role): Tab[] {
+  return role === "admin" ? [HOME, DASHBOARD, APPROVALS, ORDERS, "more"] : [];
 }

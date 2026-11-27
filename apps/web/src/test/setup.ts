@@ -1,6 +1,8 @@
 import "@testing-library/jest-dom/vitest";
+import "fake-indexeddb/auto";
 
 import { cleanup, configure } from "@testing-library/react";
+import { clear } from "idb-keyval";
 
 import { server } from "./server";
 
@@ -33,9 +35,19 @@ globalThis.ResizeObserver ??= class {
 Element.prototype.scrollIntoView ??= () => {};
 
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  await clear(); // the saved dashboard (fake-indexeddb) stays with its test
   window.localStorage.clear(); // remembered menu sections and the like stay with their test
   server.resetHandlers();
 });
 afterAll(() => server.close());
+
+// The service-worker virtual module only exists in a Vite PWA build; tests get a double that never reports an update.
+vi.mock("virtual:pwa-register/react", () => ({
+  useRegisterSW: vi.fn(() => ({
+    needRefresh: [false, vi.fn()],
+    offlineReady: [false, vi.fn()],
+    updateServiceWorker: vi.fn(),
+  })),
+}));

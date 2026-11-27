@@ -6,10 +6,11 @@ import { useTranslation } from "react-i18next";
 import type { components } from "@oualimp/contracts";
 
 import { api } from "../api/client";
-import { errorCode, errorMessage } from "../api/errors";
+import { ApiError, errorCode, errorMessage } from "../api/errors";
 import { sumDecimals } from "../cash/cents";
 import { algiersDay, formatDateTime, formatM3, formatTime, todayAlgiers } from "../format";
 import { StatCard } from "../layout/StatCard";
+import { TableScroll } from "../ui/TableScroll";
 import "./gate.css";
 
 export type Exit = components["schemas"]["ExitOut"];
@@ -147,8 +148,8 @@ export function GatePage() {
           setResult({ status: "error", message: errorMessage(code), code });
         }
       }
-    } catch {
-      setResult({ status: "error", message: errorMessage("network") });
+    } catch (e) {
+      setResult({ status: "error", message: errorMessage(e instanceof ApiError ? e.code : "network") });
     } finally {
       setLoading(false);
       inputRef.current?.focus();
@@ -204,7 +205,7 @@ export function GatePage() {
             {t("gate.empty")}
           </Text>
         ) : (
-          <Table.ScrollContainer minWidth={520}>
+          <TableScroll minWidth={520}>
             <Table striped withTableBorder>
               <Table.Thead>
                 <Table.Tr>
@@ -227,7 +228,7 @@ export function GatePage() {
                 ))}
               </Table.Tbody>
             </Table>
-          </Table.ScrollContainer>
+          </TableScroll>
         )}
       </Stack>
     </Stack>

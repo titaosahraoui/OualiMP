@@ -15,6 +15,11 @@ class Settings(BaseSettings):
     company_name: str = "OualiMP"  # printed on Receipts
     log_level: str = "INFO"
 
+    # Web Push to the Admins (ADR 0005). Push is off (nothing sent, one log line) while the keys are unset.
+    vapid_public_key: str | None = None
+    vapid_private_key: str | None = None
+    vapid_subject: str = "mailto:admin@localhost"
+
     # Production passes the connection as parts so any password character is safe
     # (pasting a password into a URL breaks on '@', '%', '/', ...).
     db_host: str | None = None

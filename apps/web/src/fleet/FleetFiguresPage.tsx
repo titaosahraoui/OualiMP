@@ -9,6 +9,7 @@ import { PeriodPicker } from "../dashboard/PeriodPicker";
 import { formatM3 } from "../format";
 import { useMyPlants } from "../orders/queries";
 import { useFleetFigures } from "./queries";
+import { TableScroll } from "../ui/TableScroll";
 
 const KM = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 function km(value: string): string {
@@ -43,11 +44,11 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
     <Card withBorder>
       <Stack gap="sm">
         <Title order={4}>{title}</Title>
-        <Table.ScrollContainer minWidth={560}>
+        <TableScroll minWidth={560}>
           <Table striped withTableBorder>
             {children}
           </Table>
-        </Table.ScrollContainer>
+        </TableScroll>
       </Stack>
     </Card>
   );

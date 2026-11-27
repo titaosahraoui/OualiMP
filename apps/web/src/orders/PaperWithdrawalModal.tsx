@@ -88,6 +88,7 @@ export function PaperWithdrawalModal({ order, onClose }: { order: Order; onClose
           />
           <TextInput
             label={t("withdrawals.quantityM3")}
+            inputMode="decimal"
             value={rawQuantity}
             onChange={(e) => setRawQuantity(e.currentTarget.value)}
             error={qtyError}

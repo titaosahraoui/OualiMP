@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { formatDzd } from "../format";
+import { TableScroll } from "../ui/TableScroll";
 import { dailySeries, dayLabel, formatM3, methodBars, plantBars } from "./charts";
 import type { Dashboard } from "./queries";
 import "./viz.css";
@@ -37,20 +38,23 @@ function ChartCard({ title, chart, table }: { title: string; chart: ReactNode; t
   );
 }
 
-function SimpleTable({ rows }: { rows: [string, ...string[]][] }) {
+/** The chart's data as a table; `minWidth` keeps wide rows (labels with amounts) readable by scrolling inside the card. */
+function SimpleTable({ rows, minWidth = 0 }: { rows: [string, ...string[]][]; minWidth?: number }) {
   return (
-    <Table withTableBorder>
-      <Table.Tbody>
-        {rows.map(([label, ...cells]) => (
-          <Table.Tr key={label}>
-            <Table.Td>{label}</Table.Td>
-            {cells.map((c, i) => (
-              <Table.Td key={i}>{c}</Table.Td>
-            ))}
-          </Table.Tr>
-        ))}
-      </Table.Tbody>
-    </Table>
+    <TableScroll minWidth={minWidth}>
+      <Table withTableBorder>
+        <Table.Tbody>
+          {rows.map(([label, ...cells]) => (
+            <Table.Tr key={label}>
+              <Table.Td>{label}</Table.Td>
+              {cells.map((c, i) => (
+                <Table.Td key={i}>{c}</Table.Td>
+              ))}
+            </Table.Tr>
+          ))}
+        </Table.Tbody>
+      </Table>
+    </TableScroll>
   );
 }
 
@@ -107,6 +111,7 @@ export function DashboardCharts({ data }: { data: Dashboard }) {
             }
             table={
               <SimpleTable
+                minWidth={520}
                 rows={data.days.map((d) => [dayLabel(d.day), `${salesLabel} : ${formatDzd(d.sales_ttc)}`, `${depositsLabel} : ${formatDzd(d.deposits_total)}`])}
               />
             }

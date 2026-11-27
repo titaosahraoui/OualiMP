@@ -1,5 +1,6 @@
 # Production stack (one VPS). Run from the repository root:
 #   docker compose -f infrastructure/docker/compose.prod.yml --env-file infrastructure/docker/.env up -d --build
+# GIT_SHA must be set (GIT_SHA=$(git rev-parse --short HEAD)): it is the web build id that makes devices drop their saved dashboard after a deploy.
 name: oualimp
 
 x-api-build: &api-build
@@ -48,6 +49,10 @@ services:
       OUALIMP_COOKIE_SECURE: "true"
       OUALIMP_COMPANY_NAME: ${OUALIMP_COMPANY_NAME:-OualiMP}
       OUALIMP_LOG_LEVEL: ${OUALIMP_LOG_LEVEL:-INFO}
+      # Web Push (ADR 0005): both keys empty = push off. `oualimp gen-vapid-keys` makes the pair.
+      OUALIMP_VAPID_PUBLIC_KEY: ${OUALIMP_VAPID_PUBLIC_KEY:-}
+      OUALIMP_VAPID_PRIVATE_KEY: ${OUALIMP_VAPID_PRIVATE_KEY:-}
+      OUALIMP_VAPID_SUBJECT: ${OUALIMP_VAPID_SUBJECT:-mailto:admin@localhost}
     # Healthy = ready to serve: /api/health also checks the database as oualimp_app
     # (/api/health/live only checks that the process answers).
     healthcheck:
@@ -66,6 +71,8 @@ services:
     build:
       context: ../..
       dockerfile: infrastructure/docker/web.Dockerfile
+      args:
+        VITE_BUILD_ID: ${GIT_SHA:?set GIT_SHA to the deployed commit}
     restart: unless-stopped
     environment:
       OUALIMP_DOMAIN: ${OUALIMP_DOMAIN:?set OUALIMP_DOMAIN in .env}

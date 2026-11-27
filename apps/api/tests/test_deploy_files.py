@@ -40,3 +40,27 @@ def test_migrate_runs_once_before_the_api():
     assert "alembic upgrade head" in migrate and "oualimp set-app-db-password" in migrate
     entrypoint = (DOCKER / "api-entrypoint.sh").read_text(encoding="utf-8")
     assert "alembic" not in entrypoint and "set-app-db-password" not in entrypoint
+
+
+def test_caddy_serves_sw_uncached():
+    caddy = (DOCKER / "Caddyfile").read_text(encoding="utf-8")
+    assert "@pwa path /sw.js /manifest.webmanifest /registerSW.js" in caddy
+    assert 'Cache-Control "no-cache"' in caddy
+    assert "/assets/*" in caddy
+    assert 'Cache-Control "public, max-age=31536000, immutable"' in caddy
+    assert 'X-Frame-Options "DENY"' in caddy
+
+
+def test_api_gets_the_vapid_settings_and_only_the_api():
+    services = compose()["services"]
+    env = services["api"]["environment"]
+    for key in ("OUALIMP_VAPID_PUBLIC_KEY", "OUALIMP_VAPID_PRIVATE_KEY", "OUALIMP_VAPID_SUBJECT"):
+        assert key in env, key
+        assert "${" + key in str(env[key])  # from .env, never written into the compose file
+    assert not any("VAPID" in k for name in ("db", "migrate", "caddy") for k in services[name].get("environment", {}))
+
+
+def test_the_web_build_id_is_required_not_defaulted():
+    """An unset GIT_SHA must fail the build, or every deploy would share one id and old saved dashboards would be kept."""
+    build_id = compose()["services"]["caddy"]["build"]["args"]["VITE_BUILD_ID"]
+    assert build_id == "${GIT_SHA:?set GIT_SHA to the deployed commit}"

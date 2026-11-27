@@ -1,16 +1,18 @@
 import "@mantine/core/styles.css";
 import "@mantine/charts/styles.css";
 import "@mantine/dates/styles.css";
+import "./native.css";
 import "dayjs/locale/fr";
 import "./i18n";
 
 import { MantineProvider, Text } from "@mantine/core";
 import { DatesProvider } from "@mantine/dates";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from "react-router-dom";
 
+import { createQueryClient } from "./api/queryClient";
 import { AuditPage } from "./admin/AuditPage";
 import { CataloguePage } from "./admin/CataloguePage";
 import { CeilingsPage } from "./admin/CeilingsPage";
@@ -37,6 +39,8 @@ import { GatePage } from "./gate/GatePage";
 import { DashboardPage } from "./dashboard/DashboardPage";
 import { HomePage } from "./home/HomePage";
 import { AppShell } from "./layout/AppShell";
+import { persistOptions } from "./offline/persist";
+import { UpdatePrompt } from "./offline/UpdatePrompt";
 import { theme } from "./theme";
 import { OrderForm } from "./orders/OrderForm";
 import { OrderPage } from "./orders/OrderPage";
@@ -49,11 +53,11 @@ function ComingSoon() {
 }
 
 export function App() {
-  const [queryClient] = useState(() => new QueryClient());
+  const [queryClient] = useState(() => createQueryClient());
   return (
     <MantineProvider theme={theme} defaultColorScheme="auto">
       <DatesProvider settings={{ locale: "fr" }}>
-        <QueryClientProvider client={queryClient}>
+        <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
           <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
             <AuthProvider>
               <Routes>
@@ -172,8 +176,9 @@ export function App() {
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </AuthProvider>
+            <UpdatePrompt />
           </BrowserRouter>
-        </QueryClientProvider>
+        </PersistQueryClientProvider>
       </DatesProvider>
     </MantineProvider>
   );

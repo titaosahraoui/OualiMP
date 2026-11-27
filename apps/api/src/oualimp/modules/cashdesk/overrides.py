@@ -10,7 +10,7 @@ import uuid
 from dataclasses import dataclass
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -19,10 +19,17 @@ from oualimp.modules.accounts import balance
 from oualimp.modules.audit import record_event
 from oualimp.modules.cashdesk.confirmations import amount_paid, pending_request, unused_override
 from oualimp.modules.cashdesk.errors import CashdeskError
-from oualimp.modules.cashdesk.models import Override, OverrideRequest, OverrideRequestStatus
+from oualimp.modules.cashdesk.models import (
+    Override,
+    OverrideRequest,
+    OverrideRequestStatus,
+    RefundDecision,
+    RefundDecisionStatus,
+)
 from oualimp.modules.concrete import Charge, current_charge
 from oualimp.modules.customers import get_customer
 from oualimp.modules.identity import CurrentUser
+from oualimp.modules.notifications import notify_admins
 from oualimp.money import to_str
 
 
@@ -83,6 +90,7 @@ def request_override(db: Session, order_id: uuid.UUID, *, actor: CurrentUser) ->
         entity_id=req.id,
         data={"number": order.number, "remainder": to_str(left)},
     )
+    notify_admins(db, kind="override_requested", reference=order.number, plant_code=order.plant.code)
     return req
 
 
@@ -192,3 +200,11 @@ def inbox(db: Session) -> list[InboxItem]:
         .order_by(OverrideRequest.requested_at)
     )
     return [InboxItem(request=r, balance=balance(db, r.customer_id)) for r in db.scalars(stmt)]
+
+
+def pending_approvals_count(db: Session) -> int:
+    """What waits in the Admin's À valider inbox: pending Override requests (`inbox`) plus pending Refund
+    Decisions (`list_pending_decisions`), counted the same way."""
+    requests = select(func.count()).where(OverrideRequest.status == OverrideRequestStatus.PENDING)
+    decisions = select(func.count()).where(RefundDecision.status == RefundDecisionStatus.PENDING)
+    return db.scalar(requests.select_from(OverrideRequest)) + db.scalar(decisions.select_from(RefundDecision))
