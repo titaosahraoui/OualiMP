@@ -5076,6 +5076,10 @@
             "title": "Amount",
             "type": "string"
           },
+          "cash_refund_allowed": {
+            "title": "Cash Refund Allowed",
+            "type": "boolean"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -5155,7 +5159,8 @@
           "created_by_name",
           "created_at",
           "decided_by_name",
-          "decided_at"
+          "decided_at",
+          "cash_refund_allowed"
         ],
         "title": "RefundDecisionOut",
         "type": "object"

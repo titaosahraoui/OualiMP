@@ -470,3 +470,57 @@ def test_cancelling_an_unpaid_increase_holds_nothing(agent_client, cashier_clien
     inc = agent_client.post(f"/api/orders/{o['id']}/increases", json={"quantity_m3": "1.00"}).json()
     assert agent_client.post(f"/api/order-increases/{inc['id']}/cancel").status_code == 200
     assert admin_client.get("/api/refund-decisions").json() == []
+
+
+def _order_in_debt(agent_client, cashier_client, admin_client, db, customer) -> dict:
+    """make_order (23324.00) paid 10000.00 cash and confirmed with an Override: balance -13324.00."""
+    o = make_order(agent_client, db, customer)
+    assert cashier_client.post(f"/api/orders/{o['id']}/payments", json={"method": "cash", "amount": "10000.00"}).status_code == 201
+    req = cashier_client.post(f"/api/orders/{o['id']}/override-requests").json()
+    assert admin_client.post(f"/api/override-requests/{req['id']}/approve", json={"reason": "Client fidèle"}).status_code == 200
+    assert cashier_client.post(f"/api/orders/{o['id']}/confirm-payment").status_code == 200
+    assert account(cashier_client, customer)["balance"] == "-13324.00"
+    return o
+
+
+def test_no_cash_refund_while_the_customer_is_in_debt(
+    agent_client, cashier_client, manager_client, admin_client, db, customer, freezer
+):
+    freezer.move_to("2026-11-18T10:00:00Z")
+    o = _order_in_debt(agent_client, cashier_client, admin_client, db, customer)
+    assert manager_client.post(f"/api/orders/{o['id']}/reduce", json={"new_quantity_m3": "1.00", "reason": "Moins"}).status_code == 200
+
+    (d,) = admin_client.get("/api/refund-decisions").json()
+    assert (d["amount"], d["cash_refund_allowed"]) == ("11662.00", False)
+    r = admin_client.post(f"/api/refund-decisions/{d['id']}/cash")
+    assert (r.status_code, r.json()) == (409, {"detail": "refund_while_in_debt"})
+    assert cashier_client.get("/api/refunds", params={"pending": "true"}).json() == []
+
+    # The credit goes against the Debt instead.
+    assert admin_client.post(f"/api/refund-decisions/{d['id']}/credit").status_code == 200
+    assert account(cashier_client, customer)["balance"] == "-1662.00"
+
+
+def test_no_cash_refund_of_a_cancelled_payment_that_would_push_the_customer_into_debt(
+    agent_client, cashier_client, admin_client, db, customer, freezer
+):
+    freezer.move_to("2026-11-18T10:00:00Z")
+    _order_in_debt(agent_client, cashier_client, admin_client, db, customer)
+    o2 = make_order(agent_client, db, customer)
+    cashier_client.post(f"/api/orders/{o2['id']}/payments", json={"method": "cash", "amount": "20000.00"})
+    assert agent_client.post(f"/api/orders/{o2['id']}/cancel", json={"reason": "Annulé"}).status_code == 200
+    assert account(cashier_client, customer)["balance"] == "6676.00"
+
+    (d,) = admin_client.get("/api/refund-decisions").json()
+    assert d["cash_refund_allowed"] is False
+    r = admin_client.post(f"/api/refund-decisions/{d['id']}/cash")
+    assert (r.status_code, r.json()) == (409, {"detail": "refund_while_in_debt"})
+
+
+def test_cash_refund_allowed_without_debt(agent_client, cashier_client, manager_client, admin_client, db, customer, freezer):
+    freezer.move_to("2026-11-18T10:00:00Z")
+    o = confirmed_order(agent_client, cashier_client, db, customer)
+    manager_client.post(f"/api/orders/{o['id']}/reduce", json={"new_quantity_m3": "1.00", "reason": "Moins"})
+    (d,) = admin_client.get("/api/refund-decisions").json()
+    assert d["cash_refund_allowed"] is True
+    assert admin_client.post(f"/api/refund-decisions/{d['id']}/cash").status_code == 200

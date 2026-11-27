@@ -250,6 +250,7 @@ class RefundDecisionOut(BaseModel):
     created_at: datetime
     decided_by_name: str | None
     decided_at: datetime | None
+    cash_refund_allowed: bool  # False while a cash Refund would leave the Customer in Debt
 
 
 class RefundOut(BaseModel):

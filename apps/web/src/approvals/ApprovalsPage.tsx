@@ -1,4 +1,4 @@
-import { Alert, Anchor, Badge, Button, Group, Modal, Stack, Table, Text, Title } from "@mantine/core";
+import { Alert, Anchor, Badge, Button, Group, Modal, Stack, Table, Text, Title, Tooltip } from "@mantine/core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
@@ -153,9 +153,17 @@ export function ApprovalsPage() {
                         <Button size="xs" onClick={() => setRefundAction({ item: d, kind: "credit" })}>
                           {t("approvals.creditAccount")}
                         </Button>
-                        <Button size="xs" color="orange" variant="light" onClick={() => setRefundAction({ item: d, kind: "cash" })}>
-                          {t("approvals.cashRefund")}
-                        </Button>
+                        <Tooltip label={t("approvals.cashRefundInDebt")} disabled={d.cash_refund_allowed} multiline w={260}>
+                          <Button
+                            size="xs"
+                            color="orange"
+                            variant="light"
+                            disabled={!d.cash_refund_allowed}
+                            onClick={() => setRefundAction({ item: d, kind: "cash" })}
+                          >
+                            {t("approvals.cashRefund")}
+                          </Button>
+                        </Tooltip>
                       </Group>
                     </Table.Td>
                   </Table.Tr>

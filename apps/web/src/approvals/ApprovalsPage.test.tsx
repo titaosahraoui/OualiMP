@@ -111,10 +111,11 @@ const REFUND_DECISION = {
   created_at: "2026-11-24T10:00:00Z",
   decided_by_name: null,
   decided_at: null,
+  cash_refund_allowed: true,
 };
 
-function refundDecisionsApi() {
-  let pending = [REFUND_DECISION];
+function refundDecisionsApi(decision = REFUND_DECISION) {
+  let pending = [decision];
   const actions: { action: string; id: unknown }[] = [];
   const decide = (action: string) =>
     http.post(`*/api/refund-decisions/:id/${action}`, ({ params }) => {
@@ -159,4 +160,12 @@ it("Admin can choose Rembourser en espèces on a Refund Decision", async () => {
   await user.click(within(dialog).getByRole("button", { name: "Rembourser en espèces" }));
   await waitFor(() => expect(actions).toEqual([{ action: "cash", id: "rd1" }]));
   expect(await screen.findByText("Rien à valider")).toBeInTheDocument();
+});
+
+it("Rembourser en espèces is disabled while the Customer is in Debt", async () => {
+  mockMe(ADMIN);
+  refundDecisionsApi({ ...REFUND_DECISION, cash_refund_allowed: false });
+  renderApp("/admin/approvals");
+  expect(await screen.findByRole("button", { name: "Rembourser en espèces" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Avoir sur compte" })).toBeEnabled();
 });

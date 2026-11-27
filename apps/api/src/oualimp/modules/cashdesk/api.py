@@ -450,7 +450,7 @@ def cash_queue(db: Session = Depends(get_db), me: CurrentUser = DESK) -> list[Qu
     ]
 
 
-def refund_decision_out(d: RefundDecision) -> RefundDecisionOut:
+def refund_decision_out(d: RefundDecision, *, cash_refund_allowed: bool = False) -> RefundDecisionOut:
     return RefundDecisionOut(
         id=d.id,
         order_id=d.order_id,
@@ -465,13 +465,17 @@ def refund_decision_out(d: RefundDecision) -> RefundDecisionOut:
         created_at=d.created_at,
         decided_by_name=d.decided_by_name,
         decided_at=d.decided_at,
+        cash_refund_allowed=cash_refund_allowed,
     )
 
 
 @refund_decisions_router.get("", responses={403: {}})
 def list_refund_decisions(db: Session = Depends(get_db), me: CurrentUser = ADMIN) -> list[RefundDecisionOut]:
     """Pending Refund Decisions in the Admin's À valider inbox, oldest first."""
-    return [refund_decision_out(d) for d in refunds.list_pending_decisions(db)]
+    return [
+        refund_decision_out(d, cash_refund_allowed=refunds.cash_refund_allowed(db, d))
+        for d in refunds.list_pending_decisions(db)
+    ]
 
 
 @refund_decisions_router.post("/{decision_id}/credit", responses={403: {}, 404: {}, 409: {}})

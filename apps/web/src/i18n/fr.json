@@ -198,7 +198,8 @@
     "refund_decision_not_pending": "Cette décision de remboursement a déjà été prise",
     "refund_not_found": "Remboursement introuvable",
     "refund_already_paid": "Ce remboursement a déjà été versé",
-    "refund_not_paid": "Ce remboursement n'a pas encore été versé"
+    "refund_not_paid": "Ce remboursement n'a pas encore été versé",
+    "refund_while_in_debt": "Le client est endetté : le remboursement en espèces est impossible, choisissez l'avoir sur compte pour réduire sa dette"
   },
   "catalogue": {
     "products": "Produits",
@@ -762,6 +763,7 @@
     },
     "creditAccount": "Avoir sur compte",
     "cashRefund": "Rembourser en espèces",
+    "cashRefundInDebt": "Client endetté : le montant doit d'abord réduire sa dette. Choisissez « Avoir sur compte ».",
     "creditTitle": "Avoir sur compte — {{number}}",
     "cashTitle": "Remboursement en espèces — {{number}}",
     "creditQuestion": "Créditer {{amount}} sur le compte de {{customer}} (utilisable pour ses prochaines commandes) ?",
