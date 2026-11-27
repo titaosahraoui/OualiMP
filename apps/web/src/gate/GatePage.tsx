@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import type { components } from "@oualimp/contracts";
 
 import { api } from "../api/client";
-import { errorCode, errorMessage } from "../api/errors";
+import { ApiError, errorCode, errorMessage } from "../api/errors";
 import { sumDecimals } from "../cash/cents";
 import { algiersDay, formatDateTime, formatM3, formatTime, todayAlgiers } from "../format";
 import { StatCard } from "../layout/StatCard";
@@ -148,8 +148,8 @@ export function GatePage() {
           setResult({ status: "error", message: errorMessage(code), code });
         }
       }
-    } catch {
-      setResult({ status: "error", message: errorMessage("network") });
+    } catch (e) {
+      setResult({ status: "error", message: errorMessage(e instanceof ApiError ? e.code : "network") });
     } finally {
       setLoading(false);
       inputRef.current?.focus();

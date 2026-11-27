@@ -24,7 +24,8 @@ api.use({
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 // Offline, a write fails here, before anything is sent: nothing that records money is ever queued or replayed.
-// A fetch that dies at the network flips the app offline; the next response flips it back.
+// A fetch that dies at the network flips the app offline; the next response (or the offline probe) flips it back.
+// A write that dies after it left the device may still have been committed, so it never claims "nothing saved".
 api.use({
   onRequest({ request }) {
     if (!isOnlineNow() && !SAFE_METHODS.has(request.method.toUpperCase())) throw new ApiError("offline");
@@ -33,10 +34,10 @@ api.use({
     setOnline(true);
     return response;
   },
-  onError({ error }) {
+  onError({ error, request }) {
     if (error instanceof TypeError) {
       setOnline(false);
-      return new ApiError("offline");
+      return new ApiError(SAFE_METHODS.has(request.method.toUpperCase()) ? "offline" : "connection_lost");
     }
   },
 });

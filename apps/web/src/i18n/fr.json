@@ -78,6 +78,7 @@
     "forbidden_role": "Vous n'avez pas accès à cette page",
     "network": "Serveur injoignable, vérifiez la connexion",
     "offline": "Pas de connexion. Rien n'a été enregistré.",
+    "connection_lost": "Connexion perdue. Vérifiez si l'opération a été enregistrée avant de réessayer.",
     "unknown": "Une erreur inattendue s'est produite",
     "plant_code_taken": "Ce code de site existe déjà",
     "plant_code_invalid": "Code invalide : 1 à 6 lettres majuscules ou chiffres",

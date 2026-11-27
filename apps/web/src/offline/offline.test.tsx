@@ -2,7 +2,7 @@ import { act, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 
 import { renderApp } from "../test/render";
-import { ADMIN, CASHIER, mockMe, server } from "../test/server";
+import { ADMIN, CASHIER, GUARD, mockMe, server } from "../test/server";
 
 function setOnline(value: boolean) {
   Object.defineProperty(window.navigator, "onLine", { configurable: true, value });
@@ -82,7 +82,72 @@ it("a payment attempted offline fails and is not sent on reconnect", async () =>
   setOnline(true);
   await new Promise((r) => setTimeout(r, 300));
   expect(posts).toBe(0);
-  expect(screen.queryByRole("status")).toBeNull();
+  expect(screen.queryByText(/Paiement .* enregistré/)).toBeNull();
+});
+
+function mockPayableOrder(onPost: () => Response | Promise<Response>) {
+  server.use(
+    http.get("*/api/orders/o1/payment", () => HttpResponse.json(PREVIEW)),
+    http.get("*/api/orders/o1", () => HttpResponse.json(ORDER)),
+    http.post("*/api/orders/o1/payments", onPost),
+  );
+}
+
+it("a payment whose connection dies in flight says to check, not that nothing was saved", async () => {
+  mockMe(cashier);
+  mockPayableOrder(() => HttpResponse.error());
+  const { user } = renderApp("/orders/o1");
+  expect(await screen.findByText("Reste à payer")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Encaisser" }));
+  expect(
+    await screen.findByText("Connexion perdue. Vérifiez si l'opération a été enregistrée avant de réessayer."),
+  ).toBeInTheDocument();
+  expect(screen.queryByText("Pas de connexion. Rien n'a été enregistré.")).toBeNull();
+});
+
+it("after a blip the banner's Réessayer brings writes back, and the next payment is sent once", async () => {
+  mockMe(cashier);
+  let posts = 0;
+  let down = false;
+  mockPayableOrder(() => {
+    if (down) return HttpResponse.error();
+    posts += 1;
+    return HttpResponse.json({ detail: "unknown" }, { status: 500 });
+  });
+  // The link dies with the write: the refetches that follow fail too, so nothing flips the flag back by itself.
+  server.use(http.get("*/api/*", () => (down ? HttpResponse.error() : undefined)));
+  mockMe(cashier);
+  const { user } = renderApp("/orders/o1");
+  expect(await screen.findByText("Reste à payer")).toBeInTheDocument();
+  down = true;
+  await user.click(screen.getByRole("button", { name: "Encaisser" }));
+  expect(await screen.findByText("Hors ligne")).toBeInTheDocument();
+  expect(posts).toBe(0);
+
+  // The browser says online, but the flag says offline: the banner's Réessayer probes and clears it.
+  down = false;
+  await user.click(await screen.findByRole("button", { name: "Réessayer" }));
+  await waitFor(() => expect(screen.queryByText("Hors ligne")).toBeNull());
+  await user.click(await screen.findByRole("button", { name: "Encaisser" }));
+  await waitFor(() => expect(posts).toBe(1));
+});
+
+it("a Gate Exit attempted offline says nothing was recorded and sends nothing", async () => {
+  mockMe({ ...GUARD, plants: [P1] });
+  let posts = 0;
+  server.use(
+    http.get("*/api/gate/exits", () => HttpResponse.json([])),
+    http.post("*/api/gate/exits", () => {
+      posts += 1;
+      return HttpResponse.json({ detail: "unknown" }, { status: 500 });
+    }),
+  );
+  const { user } = renderApp("/gate");
+  const input = await screen.findByLabelText("Scanner le bon de livraison");
+  setOnline(false);
+  await user.type(input, "BL-P1-2026-000001{enter}");
+  expect(await screen.findByText("Pas de connexion. Rien n'a été enregistré.")).toBeInTheDocument();
+  expect(posts).toBe(0);
 });
 
 it("another page offline shows the retry screen, and Réessayer loads it once the network is back", async () => {

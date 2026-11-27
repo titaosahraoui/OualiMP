@@ -31,6 +31,7 @@ import { useAuth } from "../auth/AuthProvider";
 import { OfflineBanner } from "../offline/OfflineBanner";
 import { OfflineScreen } from "../offline/OfflineScreen";
 import { useNothingToShow } from "../offline/useNothingToShow";
+import { probeNow, useOfflineProbe } from "../offline/probe";
 import { useOnline } from "../offline/useOnline";
 import { ApprovalsBadge } from "./ApprovalsBadge";
 import { MoreSheet } from "./MoreSheet";
@@ -113,6 +114,7 @@ export function AppShell() {
   const queryClient = useQueryClient();
   const location = useLocation();
   const online = useOnline();
+  useOfflineProbe();
   const nothingToShow = useNothingToShow();
   // The dashboard keeps its own saved-data view offline; every other page without data gets the retry screen.
   const offlineScreen = !online && location.pathname !== "/admin/dashboard" && nothingToShow;
@@ -280,11 +282,17 @@ export function AppShell() {
       )}
       <MantineShell.Main className="shell-main">
         {!online && (
-          <Box mb="md">
-            <OfflineBanner />
+          <Box mb="md" style={{ position: "sticky", top: "var(--app-shell-header-offset, 0px)", zIndex: 10 }}>
+            <OfflineBanner
+              onRetry={
+                offlineScreen
+                  ? undefined // the screen below has its own Réessayer
+                  : () => void probeNow().then(() => queryClient.refetchQueries({ type: "active" }))
+              }
+            />
           </Box>
         )}
-        {offlineScreen && <OfflineScreen onRetry={() => void queryClient.refetchQueries({ type: "active" })} />}
+        {offlineScreen && <OfflineScreen onRetry={() => void probeNow().then(() => queryClient.refetchQueries({ type: "active" }))} />}
         {/* Hidden, not unmounted: the page keeps its queries active, so Réessayer has something to refetch. */}
         <Box display={offlineScreen ? "none" : undefined}>
           <Outlet />
