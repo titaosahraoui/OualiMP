@@ -24,7 +24,7 @@ import {
 import type { Role } from "../auth/AuthProvider";
 
 /** `label` is an i18n key; `badge` names a live count shown next to the entry. */
-export type NavItem = { to: string; label: string; icon: Icon; badge?: "approvals" };
+export type NavItem = { to: string; label: string; icon: Icon; badge?: "approvals" | "cashQueue" };
 /** A titled group of entries; `label` is an i18n key, or absent for an untitled group. */
 export type NavSection = { label?: string; items: NavItem[] };
 
@@ -67,7 +67,11 @@ export function navSectionsFor(role: Role): NavSection[] {
     case "commercial_agent":
       return [SALES];
     case "cashier":
-      return [{ label: "navSection.cash", items: [CASH_DESK, CASH_CLOSING, CLOSINGS] }, { label: "navSection.sales", items: [CLIENTS] }];
+      return [
+        // The Cashier is told when a new Order or increase reaches the desk.
+        { label: "navSection.cash", items: [{ ...CASH_DESK, badge: "cashQueue" }, CASH_CLOSING, CLOSINGS] },
+        { label: "navSection.sales", items: [CLIENTS] },
+      ];
     case "manager":
       return [SALES, { label: "navSection.cash", items: [CASH_DESK, DEPOSITS, CLOSINGS] }, FLEET];
     case "gate_guard":
