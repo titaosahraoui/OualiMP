@@ -10,6 +10,7 @@ import { errorCode, errorMessage } from "../api/errors";
 import { sumDecimals } from "../cash/cents";
 import { algiersDay, formatDateTime, formatM3, formatTime, todayAlgiers } from "../format";
 import { StatCard } from "../layout/StatCard";
+import { TableScroll } from "../ui/TableScroll";
 import "./gate.css";
 
 export type Exit = components["schemas"]["ExitOut"];
@@ -204,7 +205,7 @@ export function GatePage() {
             {t("gate.empty")}
           </Text>
         ) : (
-          <Table.ScrollContainer minWidth={520}>
+          <TableScroll minWidth={520}>
             <Table striped withTableBorder>
               <Table.Thead>
                 <Table.Tr>
@@ -227,7 +228,7 @@ export function GatePage() {
                 ))}
               </Table.Tbody>
             </Table>
-          </Table.ScrollContainer>
+          </TableScroll>
         )}
       </Stack>
     </Stack>

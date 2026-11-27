@@ -94,40 +94,42 @@ function Attention({ d }: { d: Dashboard }) {
               {d.overrides.length > 0 && (
                 <Stack gap={4}>
                   <Text fw={600}>{t("dashboard.overrides")}</Text>
-                  <Table withTableBorder>
-                    <Table.Tbody>
-                      {d.overrides.map((o) => (
-                        <Table.Tr key={`${o.order_id}-${o.created_at}`}>
-                          <Table.Td>
-                            <Anchor component={Link} to={`/orders/${o.order_id}`}>
-                              {o.order_number}
-                            </Anchor>
-                          </Table.Td>
-                          <Table.Td>{o.customer_name}</Table.Td>
-                          <Table.Td>{o.approved_by_name}</Table.Td>
-                          <Table.Td>{o.reason}</Table.Td>
-                          <Table.Td>{formatDateTime(o.created_at)}</Table.Td>
-                          <Table.Td>
-                            {o.used && (
-                              <Badge variant="light" color="gray">
-                                {t("dashboard.overrideUsed")}
-                              </Badge>
-                            )}
-                            {o.expired && (
-                              <Badge variant="light" color="orange">
-                                {t("dashboard.overrideExpired")}
-                              </Badge>
-                            )}
-                            {o.voided && (
-                              <Badge variant="light" color="gray">
-                                {t("dashboard.overrideVoided")}
-                              </Badge>
-                            )}
-                          </Table.Td>
-                        </Table.Tr>
-                      ))}
-                    </Table.Tbody>
-                  </Table>
+                  <TableScroll minWidth={720}>
+                    <Table withTableBorder>
+                      <Table.Tbody>
+                        {d.overrides.map((o) => (
+                          <Table.Tr key={`${o.order_id}-${o.created_at}`}>
+                            <Table.Td>
+                              <Anchor component={Link} to={`/orders/${o.order_id}`}>
+                                {o.order_number}
+                              </Anchor>
+                            </Table.Td>
+                            <Table.Td>{o.customer_name}</Table.Td>
+                            <Table.Td>{o.approved_by_name}</Table.Td>
+                            <Table.Td>{o.reason}</Table.Td>
+                            <Table.Td>{formatDateTime(o.created_at)}</Table.Td>
+                            <Table.Td>
+                              {o.used && (
+                                <Badge variant="light" color="gray">
+                                  {t("dashboard.overrideUsed")}
+                                </Badge>
+                              )}
+                              {o.expired && (
+                                <Badge variant="light" color="orange">
+                                  {t("dashboard.overrideExpired")}
+                                </Badge>
+                              )}
+                              {o.voided && (
+                                <Badge variant="light" color="gray">
+                                  {t("dashboard.overrideVoided")}
+                                </Badge>
+                              )}
+                            </Table.Td>
+                          </Table.Tr>
+                        ))}
+                      </Table.Tbody>
+                    </Table>
+                  </TableScroll>
                 </Stack>
               )}
             </>

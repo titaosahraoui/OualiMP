@@ -166,8 +166,11 @@ describe("WithdrawalsCard on a phone", () => {
       http.get("*/api/orders/o1/withdrawals", () => HttpResponse.json(WITHDRAWALS)),
     );
     renderApp("/orders/o1");
-    const card = await screen.findByRole("article");
-    expect(screen.queryByRole("columnheader", { name: "N° BL" })).toBeNull();
+    const section = (await screen.findByText("Bons de livraison")).closest("[class*=Card-root]") as HTMLElement;
+    expect(within(section).queryByRole("table")).toBeNull();
+    const cards = await within(section).findAllByRole("article");
+    expect(cards).toHaveLength(WITHDRAWALS.length);
+    const card = cards[0];
     expect(within(card).getByText("BL-P1-2026-000001")).toBeInTheDocument();
     expect(within(card).getByText("4,00 m³")).toBeInTheDocument();
     expect(within(card).getByText("12345-116-16")).toBeInTheDocument();

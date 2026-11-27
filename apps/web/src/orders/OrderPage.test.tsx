@@ -406,9 +406,13 @@ describe("an Order's payments on a phone", () => {
       ),
     );
     renderApp("/orders/o1");
-    const card = (await screen.findByRole("link", { name: "RC-2026-000009" })).closest("article")!;
+    const section = (await screen.findByText("Paiements reçus")).parentElement!;
+    expect(within(section).queryByRole("table")).toBeNull();
+    const cards = within(section).getAllByRole("article");
+    expect(cards).toHaveLength(1);
+    const card = cards[0];
+    expect(within(card).getByRole("link", { name: "RC-2026-000009" })).toBeInTheDocument();
     expect(within(card).getByText(/142\s612,58\sDA/)).toBeInTheDocument();
     expect(within(card).getByRole("button", { name: "Annuler le paiement" })).toBeInTheDocument();
-    expect(screen.queryAllByRole("table").some((t) => within(t).queryByText("RC-2026-000009"))).toBe(false);
   });
 });
