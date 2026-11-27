@@ -8,7 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from oualimp.clock import algiers_day, day_bounds_utc, now_utc
-from oualimp.modules.accounts import EntryKind, lock_account, post_entry
+from oualimp.modules.accounts import EntryKind, balance, lock_account, post_entry
 from oualimp.modules.audit import record_event
 from oualimp.modules.cashdesk.closings import is_closed, lock_cashier
 from oualimp.modules.cashdesk.confirmations import amount_paid
@@ -187,9 +187,34 @@ def decide_account_credit(db: Session, decision_id: uuid.UUID, *, actor: Current
     return d
 
 
+def cash_refund_allowed(db: Session, d: RefundDecision) -> bool:
+    """Cash may only leave the desk if the Customer is not left in Debt once every queued Refund is paid.
+
+    A reduction, early close or Adjustment credit pays out what it credits, so it nets to zero: refused
+    while the balance is below zero (the money must go against the Debt). A cancelled Order's payment is
+    already on the balance, so paying it out takes it off. Queued, unpaid cancellation Refunds count too."""
+    queued = db.scalar(
+        select(func.coalesce(func.sum(Refund.amount), 0))
+        .join(RefundDecision, RefundDecision.id == Refund.decision_id)
+        .where(
+            Refund.customer_id == d.customer_id,
+            Refund.paid_at.is_(None),
+            RefundDecision.source == RefundSource.CANCELLATION,
+        )
+    )
+    out = d.amount if d.source is RefundSource.CANCELLATION else Decimal("0.00")
+    return balance(db, d.customer_id) - Decimal(queued) - out >= 0
+
+
 def decide_cash_refund(db: Session, decision_id: uuid.UUID, *, actor: CurrentUser) -> RefundDecision:
-    """Admin chooses Rembourser en espèces: queues a cash Refund for the Cashier without moving cash yet."""
-    d = _decide(db, decision_id, RefundDecisionStatus.CASH_REFUND, actor=actor)
+    """Admin chooses Rembourser en espèces: queues a cash Refund for the Cashier without moving cash yet.
+    Refused while it would leave the Customer in Debt (`cash_refund_allowed`)."""
+    d = _lock_pending_decision(db, decision_id)
+    lock_account(db, d.customer_id)
+    if not cash_refund_allowed(db, d):
+        raise CashdeskError("refund_while_in_debt")
+    d.decide(RefundDecisionStatus.CASH_REFUND, by=actor.id, by_name=actor.full_name, at=now_utc())
+    db.flush()
     refund = Refund(
         decision_id=d.id,
         order_id=d.order_id,

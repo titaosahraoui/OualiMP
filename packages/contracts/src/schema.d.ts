@@ -3155,6 +3155,8 @@ export interface components {
         RefundDecisionOut: {
             /** Amount */
             amount: string;
+            /** Cash Refund Allowed */
+            cash_refund_allowed: boolean;
             /**
              * Created At
              * Format: date-time

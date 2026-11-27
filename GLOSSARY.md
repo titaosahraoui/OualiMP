@@ -53,7 +53,7 @@ _Avoid_: Paiement de commande (in code), payment (alone), encaissement
 What an Account Debit may take from a Customer Account: its balance minus what is already paid toward Orders (or quantity increases) not yet confirmed, and minus money held in a Refund Decision. Never below zero.
 
 **Refund Decision**:
-Money going back to a Customer (reduction, early close, cancellation of a paid Order or of a paid quantity increase, or an Adjustment credit) held until an Admin chooses credit to the Customer Account or a cash Refund. Held money is not usable.
+Money going back to a Customer (reduction, early close, cancellation of a paid Order or of a paid quantity increase, or an Adjustment credit) held until an Admin chooses credit to the Customer Account or a cash Refund. Held money is not usable. A cash Refund is refused while it would leave the Customer in Debt: the money must go against the Debt first.
 _Avoid_: Avoir, blocked balance
 
 **Refund**:
