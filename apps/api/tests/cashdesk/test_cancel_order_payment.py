@@ -294,3 +294,24 @@ def test_a_cancelled_increases_payment_cannot_be_cancelled(cashier_client, admin
     p = r.json()["payment"]
     assert agent_client.post(f"/api/order-increases/{inc['id']}/cancel").status_code == 200  # 5000.00 held
     assert cancel(admin_client, p).json() == {"detail": "charge_not_reopenable"}
+
+
+def test_only_the_last_applied_increase_can_be_undone(cashier_client, admin_client, agent_client, db, customer):
+    """Prices are rounded, so they are not exactly linear: taking an earlier increase back off would leave the
+    Order a cent away from what the ledger charged. The last one applied always comes back exactly."""
+    o, _, _, first_pay = paid_increase(cashier_client, agent_client, db, customer)
+    inc2 = agent_client.post(f"/api/orders/{o['id']}/increases", json={"quantity_m3": "1.00"}).json()
+    r = cashier_client.post(f"/api/order-increases/{inc2['id']}/payments", json={"method": "cash", "amount": INCREASE})
+    second_pay = r.json()["payment"]
+
+    r = cancel(admin_client, first_pay)
+    assert (r.status_code, r.json()) == (409, {"detail": "increase_not_last"})
+    assert agent_client.get(f"/api/orders/{o['id']}").json()["quantity_m3"] == "4.00"
+    assert account(cashier_client, customer)["balance"] == "0.00"
+
+    # The last one first: it waits for payment again, and is dropped before the earlier one is undone.
+    assert cancel(admin_client, second_pay).status_code == 200
+    assert agent_client.post(f"/api/order-increases/{inc2['id']}/cancel").status_code == 200
+    assert cancel(admin_client, first_pay).status_code == 200
+    got = agent_client.get(f"/api/orders/{o['id']}").json()
+    assert (got["quantity_m3"], got["total_ttc"]) == ("2.00", TOTAL)

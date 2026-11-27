@@ -250,7 +250,12 @@ def cancel_order_payment(db: Session, payment_id: uuid.UUID, *, reason: str, act
     try:
         charge = lock_paid_charge(db, actor, order_id=found.order_id, increase_id=found.increase_id)
     except ConcreteError as e:
-        if cashier and e.code in ("order_has_withdrawals", "charge_not_reopenable", "increase_pending"):
+        if cashier and e.code in (
+            "order_has_withdrawals",
+            "charge_not_reopenable",
+            "increase_pending",
+            "increase_not_last",
+        ):
             raise CashdeskError("cancel_not_allowed") from None  # a Cashier never reopens an Order
         raise
     payment = db.scalar(

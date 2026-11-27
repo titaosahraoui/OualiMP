@@ -210,6 +210,7 @@ def lock_paid_charge(
         if inc.status != IncreaseStatus.CONFIRMED:
             raise ConcreteError("charge_not_reopenable")  # cancelled: what was paid is held in a Refund Decision
         _check_reopenable(db, order)
+        _check_last_applied(db, inc)
         return PaidCharge(
             order=order,
             amount=_increase_amount(inc),
@@ -243,6 +244,25 @@ def _check_reopenable(db: Session, order: Order) -> None:
         raise ConcreteError("increase_pending")
     if order.status is not OrderStatus.OPEN:
         raise ConcreteError("charge_not_reopenable")
+
+
+def _check_last_applied(db: Session, inc: OrderIncrease) -> None:
+    """Only the last applied increase comes back off its Order (`increase_not_last`). Its charge was
+    quote(after) - quote(before), so taking it off returns the Order exactly to quote(before). Rounded prices
+    are not linear: taking an earlier one off would reprice the Order to a quantity it was never priced at,
+    a cent or so away from what the ledger charged, and that cent would go back with a later credit."""
+    later = db.scalar(
+        select(OrderIncrease.id)
+        .where(
+            OrderIncrease.order_id == inc.order_id,
+            OrderIncrease.status == IncreaseStatus.CONFIRMED,
+            OrderIncrease.id != inc.id,
+            OrderIncrease.decided_at > inc.decided_at,
+        )
+        .limit(1)
+    )
+    if later is not None:
+        raise ConcreteError("increase_not_last")
 
 
 def applied_increase_ids(db: Session, order_ids: list[uuid.UUID]) -> set[uuid.UUID]:
