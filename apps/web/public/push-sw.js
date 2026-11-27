@@ -2,7 +2,8 @@
 // Every push shows a notification: iOS revokes the subscription of a site that sends silent pushes.
 // Only the title and body are shown; the payload carries a reference, never an amount or a name.
 self.addEventListener("push", (e) => {
-  const d = e.data?.json() ?? {};
+  let d = {};
+  try { d = e.data?.json() ?? {}; } catch { /* a malformed payload still shows a notification */ }
   e.waitUntil(Promise.all([
     self.registration.showNotification(d.title ?? "OualiMP", { body: d.body, tag: d.tag, renotify: true,
       icon: "/pwa/pwa-192x192.png", badge: "/pwa/pwa-64x64.png", data: { url: d.url ?? "/" } }),
@@ -10,10 +11,21 @@ self.addEventListener("push", (e) => {
   ]));
 });
 
+// Prefer a window this worker controls. An uncontrolled one (the first session after install) can be focused,
+// but navigate() rejects for it, so any failure falls back to opening a new window: a tap never does nothing.
+async function open(url) {
+  let ws = await clients.matchAll({ type: "window" });
+  if (!ws.length) ws = await clients.matchAll({ type: "window", includeUncontrolled: true });
+  if (ws.length) {
+    try {
+      await ws[0].focus();
+      if (await ws[0].navigate(url)) return;
+    } catch { /* fall through */ }
+  }
+  await clients.openWindow(url);
+}
+
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
-  const url = e.notification.data?.url ?? "/";
-  e.waitUntil(clients.matchAll({ type: "window", includeUncontrolled: true }).then((ws) => {
-    const w = ws[0]; return w ? w.navigate(url).then((c) => c?.focus()) : clients.openWindow(url);
-  }));
+  e.waitUntil(open(e.notification.data?.url ?? "/"));
 });

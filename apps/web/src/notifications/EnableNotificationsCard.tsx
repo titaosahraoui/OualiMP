@@ -25,15 +25,20 @@ function remember() {
 /** Offers the Admin push notifications once, in the installed app, while they are still off. */
 export function EnableNotificationsCard() {
   const { t } = useTranslation();
-  const { state, enable } = usePush();
+  const { state, failed, pending, enable } = usePush();
   const [dismissed, setDismissed] = useState(wasDismissed);
   if (state !== "off" || dismissed) return null;
   return (
     <Card>
       <Stack gap="sm">
         <Text size="sm">{t("notifications.cardBody")}</Text>
+        {failed && (
+          <Text size="sm" c="red" role="alert">
+            {t("notifications.failed")}
+          </Text>
+        )}
         <Group gap="sm">
-          <Button size="xs" onClick={() => void enable()}>
+          <Button size="xs" loading={pending} disabled={pending} onClick={() => void enable()}>
             {t("notifications.enable")}
           </Button>
           <Button

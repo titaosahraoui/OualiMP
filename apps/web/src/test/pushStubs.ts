@@ -9,15 +9,17 @@ export function installPush(
   opts: { permission?: NotificationPermission; request?: NotificationPermission; existing?: boolean; standalone?: boolean } = {},
 ) {
   const calls: string[] = [];
+  let current: typeof subscription | null = null;
   const subscription = {
     endpoint: ENDPOINT,
     toJSON: () => ({ endpoint: ENDPOINT, keys: { p256dh: "P", auth: "A" } }),
     unsubscribe: vi.fn(async () => {
       calls.push("unsubscribe");
+      current = null;
       return true;
     }),
   };
-  let current: typeof subscription | null = opts.existing ? subscription : null;
+  current = opts.existing ? subscription : null;
   const pushManager = {
     getSubscription: vi.fn(async () => current),
     subscribe: vi.fn(async (_options: unknown) => {

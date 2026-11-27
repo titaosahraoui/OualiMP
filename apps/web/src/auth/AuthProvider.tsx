@@ -14,7 +14,7 @@ import type { components } from "@oualimp/contracts";
 
 import { api, SESSION_LOST_EVENT } from "../api/client";
 import { ApiError, errorCode } from "../api/errors";
-import { currentEndpoint, unsubscribePush } from "../notifications/push";
+import { currentSubscription, unsubscribePush } from "../notifications/push";
 import { wipeDeviceData } from "../offline/persist";
 
 export type Me = components["schemas"]["MeOut"];
@@ -92,8 +92,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // This device stops receiving this person's notifications. The endpoint also goes to logout, which drops it server-side if the DELETE failed.
     let endpoint: string | undefined;
     try {
-      endpoint = await currentEndpoint();
-      await unsubscribePush();
+      const sub = await currentSubscription();
+      endpoint = sub?.endpoint;
+      await unsubscribePush(sub);
     } catch (e) {
       console.error("Could not remove this device's push subscription", e);
     }

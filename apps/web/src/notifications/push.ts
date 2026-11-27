@@ -34,19 +34,29 @@ export async function fetchVapidKey(): Promise<string | null> {
   return data.key;
 }
 
-/** The endpoint of this device's subscription, if it has one. */
-export async function currentEndpoint(): Promise<string | undefined> {
-  if (!pushSupported()) return undefined;
+/** This device's subscription, if it has one. */
+export async function currentSubscription(): Promise<PushSubscription | null> {
+  if (!pushSupported()) return null;
   const reg = await registration();
-  return (await reg?.pushManager.getSubscription())?.endpoint;
+  return (await reg?.pushManager.getSubscription()) ?? null;
 }
 
-export async function pushState(): Promise<PushState> {
+/** True when the subscription was made for another VAPID key (the server rotated it), so it can never receive a push. */
+function staleKey(sub: PushSubscription, vapidKey: string): boolean {
+  const held = sub.options?.applicationServerKey;
+  if (!held) return false;
+  const a = new Uint8Array(held);
+  const b = keyBytes(vapidKey);
+  return a.length !== b.length || a.some((v, i) => v !== b[i]);
+}
+
+/** `vapidKey` lets a subscription made for an older key count as "off". */
+export async function pushState(vapidKey?: string): Promise<PushState> {
   if (!pushSupported()) return "unsupported";
   if (Notification.permission === "denied") return "denied";
-  const reg = await registration();
-  const sub = await reg?.pushManager.getSubscription();
-  return sub && Notification.permission === "granted" ? "on" : "off";
+  const sub = await currentSubscription();
+  if (!sub || Notification.permission !== "granted") return "off";
+  return vapidKey && staleKey(sub, vapidKey) ? "off" : "on";
 }
 
 /**
@@ -60,6 +70,9 @@ export async function enablePush(vapidKey: string): Promise<"granted" | "denied"
   if (permission !== "granted") return "denied";
   const reg = await registration();
   if (!reg) return "unsupported";
+  const old = await reg.pushManager.getSubscription();
+  // A subscription made for a rotated key is dead; replace it.
+  if (old && staleKey(old, vapidKey)) await old.unsubscribe();
   const sub = await reg.pushManager.subscribe({
     userVisibleOnly: true,
     applicationServerKey: keyBytes(vapidKey) as BufferSource,
@@ -76,11 +89,12 @@ export async function enablePush(vapidKey: string): Promise<"granted" | "denied"
   return "granted";
 }
 
-/** Tells the server to forget this device, then drops the subscription here. The local one goes even if the server call fails. */
-export async function unsubscribePush(): Promise<void> {
-  if (!pushSupported()) return;
-  const reg = await registration();
-  const sub = await reg?.pushManager.getSubscription();
+/**
+ * Tells the server to forget this device, then drops the subscription here. The local one goes even if the server call fails.
+ * Pass the subscription when the caller already has it (`null` means none), so the registration is not awaited twice.
+ */
+export async function unsubscribePush(known?: PushSubscription | null): Promise<void> {
+  const sub = known === undefined ? await currentSubscription() : known;
   if (!sub) return;
   try {
     const { response } = await api.DELETE("/api/notifications/subscription", { body: { endpoint: sub.endpoint } });

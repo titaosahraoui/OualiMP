@@ -137,3 +137,45 @@ it("no switch for a Cashier", async () => {
   await screen.findByRole("main");
   expect(screen.queryByRole("switch", { name: "Activer les notifications" })).toBeNull();
 });
+
+it("a failed Activer shows the failure on the card and logs the cause", async () => {
+  mockMe(ADMIN);
+  installPush();
+  vapid();
+  const err = vi.spyOn(console, "error").mockImplementation(() => {});
+  server.use(http.put("*/api/notifications/subscription", () => new HttpResponse(null, { status: 500 })));
+  const { user } = renderApp("/admin/dashboard");
+  await user.click(await screen.findByRole("button", { name: "Activer" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Impossible de modifier les notifications");
+  expect(err).toHaveBeenCalled();
+});
+
+it("a subscription made for an older VAPID key counts as off, and enabling replaces it", async () => {
+  mockMe(ADMIN);
+  const s = installPush({ existing: true, permission: "granted" });
+  (s.subscription as unknown as { options: unknown }).options = { applicationServerKey: new Uint8Array([9, 9, 9]).buffer };
+  vapid();
+  server.use(http.put("*/api/notifications/subscription", () => new HttpResponse(null, { status: 204 })));
+  const { user } = renderApp("/admin/dashboard");
+  await user.click(await screen.findByRole("button", { name: "Activer" }));
+  await waitFor(() => expect(s.calls).toContain("subscribe"));
+  expect(s.calls.indexOf("unsubscribe")).toBeLessThan(s.calls.indexOf("subscribe"));
+});
+
+it("the button is disabled while enabling, so two flows cannot start", async () => {
+  mockMe(ADMIN);
+  const s = installPush();
+  vapid();
+  let release!: () => void;
+  s.Notification.requestPermission.mockImplementation(
+    () => new Promise((r) => { release = () => { s.Notification.permission = "granted"; r("granted"); }; }),
+  );
+  server.use(http.put("*/api/notifications/subscription", () => new HttpResponse(null, { status: 204 })));
+  const { user } = renderApp("/admin/dashboard");
+  const button = await screen.findByRole("button", { name: "Activer" });
+  await user.click(button);
+  await waitFor(() => expect(screen.getByRole("button", { name: "Activer" })).toBeDisabled());
+  expect(s.Notification.requestPermission).toHaveBeenCalledTimes(1);
+  release();
+  await waitFor(() => expect(screen.queryByText(CARD)).toBeNull());
+});
