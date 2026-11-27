@@ -31,7 +31,7 @@ import { useAuth } from "../auth/AuthProvider";
 import { OfflineBanner } from "../offline/OfflineBanner";
 import { OfflineScreen } from "../offline/OfflineScreen";
 import { useNothingToShow } from "../offline/useNothingToShow";
-import { probeNow, useOfflineProbe } from "../offline/probe";
+import { retryNow, useOfflineProbe } from "../offline/probe";
 import { useOnline } from "../offline/useOnline";
 import { ApprovalsBadge } from "./ApprovalsBadge";
 import { MoreSheet } from "./MoreSheet";
@@ -287,12 +287,12 @@ export function AppShell() {
               onRetry={
                 offlineScreen
                   ? undefined // the screen below has its own Réessayer
-                  : () => void probeNow().then(() => queryClient.refetchQueries({ type: "active" }))
+                  : () => retryNow(queryClient)
               }
             />
           </Box>
         )}
-        {offlineScreen && <OfflineScreen onRetry={() => void probeNow().then(() => queryClient.refetchQueries({ type: "active" }))} />}
+        {offlineScreen && <OfflineScreen onRetry={() => retryNow(queryClient)} />}
         {/* Hidden, not unmounted: the page keeps its queries active, so Réessayer has something to refetch. */}
         <Box display={offlineScreen ? "none" : undefined}>
           {/* Keyed by path, so each screen fades in. */}

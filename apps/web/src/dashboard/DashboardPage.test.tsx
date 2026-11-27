@@ -209,3 +209,28 @@ describe("loading state", () => {
     expect(screen.queryAllByTestId("skeleton")).toHaveLength(0);
   });
 });
+
+describe("offline with no saved dashboard", () => {
+  it("shows the offline message and Réessayer, not a skeleton", async () => {
+    mockMe(ADMIN);
+    server.use(
+      http.get("*/api/dashboard", async () => {
+        await delay("infinite");
+        return HttpResponse.json(dashboardFixture());
+      }),
+    );
+    renderApp("/admin/dashboard");
+    expect((await screen.findAllByTestId("skeleton")).length).toBeGreaterThan(0);
+    // Offline before the figures arrive: the query stays pending.
+    Object.defineProperty(window.navigator, "onLine", { configurable: true, value: false });
+    act(() => {
+      window.dispatchEvent(new Event("offline"));
+    });
+    expect(screen.queryAllByTestId("skeleton")).toHaveLength(0);
+    expect(await screen.findByRole("button", { name: "Réessayer" })).toBeInTheDocument();
+    Object.defineProperty(window.navigator, "onLine", { configurable: true, value: true });
+    act(() => {
+      window.dispatchEvent(new Event("online"));
+    });
+  });
+});

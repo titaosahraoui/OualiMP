@@ -1,3 +1,4 @@
+import type { QueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
 import { api } from "../api/client";
@@ -32,4 +33,9 @@ export function useOfflineProbe(): void {
     }, PROBE_EVERY_MS);
     return () => clearInterval(id);
   }, [online]);
+}
+
+/** Réessayer: prove the network is back, then refetch what is on screen. */
+export function retryNow(queryClient: QueryClient): void {
+  void probeNow().then(() => queryClient.refetchQueries({ type: "active" }));
 }

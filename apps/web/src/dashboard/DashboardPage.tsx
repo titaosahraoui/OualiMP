@@ -1,11 +1,14 @@
 import { Alert, Anchor, Badge, Card, Group, SimpleGrid, Stack, Table, Text, Title } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import type { ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { ApiError, errorMessage } from "../api/errors";
 import { formatDateTime, formatDayMonthTime, formatDzd, formatM3 } from "../format";
+import { OfflineScreen } from "../offline/OfflineScreen";
+import { retryNow } from "../offline/probe";
 import { useOnline } from "../offline/useOnline";
 import { DashboardCharts } from "./DashboardCharts";
 import { periodFromSearch, type Period } from "./period";
@@ -148,6 +151,7 @@ export function DashboardPage() {
   const dashboard = useDashboard(period);
   const d = dashboard.data;
   const online = useOnline();
+  const queryClient = useQueryClient();
   // Read on the first render, so a phone never flashes the wide table before the cards.
   const phone = useMediaQuery("(max-width: 48em)", undefined, { getInitialValueInEffect: false });
 
@@ -166,7 +170,8 @@ export function DashboardPage() {
         </Alert>
       )}
 
-      {dashboard.isPending && (
+      {dashboard.isPending && !online && !d && <OfflineScreen onRetry={() => retryNow(queryClient)} />}
+      {dashboard.isPending && online && (
         <>
           <StatCardsSkeleton />
           <CardListSkeleton rows={2} height={phone ? 120 : 160} />

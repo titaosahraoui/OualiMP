@@ -121,9 +121,15 @@
   }
 }
 
-/* Older browsers without View Transitions: each screen fades in. Opacity and transform only, never layout. */
-.screen-enter {
-  animation: screen-in 0.2s ease-out;
+/* Phones on browsers without View Transitions: each screen fades in. Where View Transitions exist (iOS 18+),
+   they drive the tab switch and this rule stays out of their way. Opacity and transform only, never layout.
+   Desktop gets no animation. */
+@media (max-width: 48em) {
+  @supports not (view-transition-name: none) {
+    .screen-enter {
+      animation: screen-in 0.2s ease-out;
+    }
+  }
 }
 @keyframes screen-in {
   from {
