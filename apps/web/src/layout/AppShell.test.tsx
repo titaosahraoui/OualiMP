@@ -207,3 +207,32 @@ describe("collapsible menu sections", () => {
     expect(document.querySelector("[aria-expanded]")).toBeNull();
   });
 });
+
+it("a cashier is told of new charges at the desk until they open Caisse", async () => {
+  mockMe(CASHIER);
+  const item = (order_id: string) => ({
+    order_id,
+    increase_id: null,
+    number: `CMD-${order_id}`,
+    since: "2026-01-05T09:00:00Z",
+    plant_name: "Site 1",
+    customer_name: "Sarl Ouali",
+    total_ttc: "1000.00",
+    paid: "0.00",
+    left_to_pay: "1000.00",
+  });
+  let queue = [item("o1")];
+  server.use(http.get("*/api/cash-queue", () => HttpResponse.json(queue)));
+  const { user } = renderApp("/customers");
+  const caisse = await screen.findByRole("link", { name: /Caisse/ });
+  expect(await within(caisse).findByLabelText("1")).toBeInTheDocument();
+
+  await user.click(caisse);
+  await waitFor(() => expect(within(caisse).queryByLabelText("1")).toBeNull());
+
+  // Back elsewhere, a second Order reaches the desk: only it counts as new.
+  queue = [item("o1"), item("o2")];
+  await user.click(screen.getByRole("link", { name: "Clients" }));
+  await user.click(screen.getByRole("button", { name: "Actualiser" }));
+  expect(await within(caisse).findByLabelText("1")).toBeInTheDocument();
+});

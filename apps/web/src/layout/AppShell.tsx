@@ -30,6 +30,7 @@ import markDark from "../assets/ouali-mark-dark.png";
 import markLight from "../assets/ouali-mark-light.png";
 import { useAuth } from "../auth/AuthProvider";
 import { COLLAPSE_FROM, navSectionsFor, type NavItem } from "./nav";
+import { useNewInCashQueue } from "./useNewInCashQueue";
 import { useOpenSections } from "./useOpenSections";
 import "./shell.css";
 
@@ -64,6 +65,16 @@ function ApprovalsBadge() {
   ) : null;
 }
 
+/** How many charges reached the Cashier's desk since they last opened Caisse; nothing once seen. */
+function CashQueueBadge({ userId, viewing }: { userId: string; viewing: boolean }) {
+  const count = useNewInCashQueue(userId, viewing);
+  return count > 0 ? (
+    <Badge size="sm" circle color="red" aria-label={String(count)}>
+      {count}
+    </Badge>
+  ) : null;
+}
+
 export function AppShell() {
   const { t } = useTranslation();
   const { user, logout } = useAuth();
@@ -90,7 +101,13 @@ export function AppShell() {
           to={item.to}
           label={t(item.label)}
           leftSection={<item.icon size={18} stroke={1.6} />}
-          rightSection={item.badge === "approvals" ? <ApprovalsBadge /> : undefined}
+          rightSection={
+            item.badge === "approvals" ? (
+              <ApprovalsBadge />
+            ) : item.badge === "cashQueue" && user ? (
+              <CashQueueBadge userId={user.id} viewing={item.to === activeTo} />
+            ) : undefined
+          }
           active={item.to === activeTo}
           variant="light"
           fw={500}
