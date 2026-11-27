@@ -46,7 +46,7 @@ it("hidden outside the installed app", async () => {
   installPush({ standalone: false });
   vapid();
   renderApp("/admin/dashboard");
-  await screen.findByRole("heading", { name: "Tableau de bord" });
+  await screen.findByRole("heading", { name: "Dashboard" });
   expect(screen.queryByText(CARD)).toBeNull();
 });
 
@@ -55,7 +55,7 @@ it("hidden when the server has push switched off (no VAPID key)", async () => {
   installPush();
   vapid(null);
   renderApp("/admin/dashboard");
-  await screen.findByRole("heading", { name: "Tableau de bord" });
+  await screen.findByRole("heading", { name: "Dashboard" });
   await new Promise((r) => setTimeout(r, 50));
   expect(screen.queryByText(CARD)).toBeNull();
   expect(screen.queryByRole("switch", { name: "Activer les notifications" })).toBeNull();

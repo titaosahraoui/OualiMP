@@ -102,7 +102,7 @@ describe("session lost", () => {
     mockMe(ADMIN);
     await savedWith();
     renderApp("/");
-    await screen.findByRole("heading", { name: /Tableau de bord|Accueil/ }).catch(() => undefined);
+    await screen.findByRole("heading", { name: /Dashboard|Accueil/ }).catch(() => undefined);
     const spy = vi.spyOn(persister, "removeClient");
     window.dispatchEvent(new Event(SESSION_LOST_EVENT));
     await waitFor(() => expect(spy).toHaveBeenCalled());

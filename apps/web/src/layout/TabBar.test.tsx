@@ -13,13 +13,15 @@ describe("on a phone", () => {
     window.matchMedia = original;
   });
 
-  it("the Admin gets five tabs on a phone", async () => {
+  it("the Admin gets Dashboard, À valider, Commandes and Plus on a phone, without Accueil", async () => {
     mockMe(ADMIN);
     renderApp("/admin/dashboard");
     const tabs = await screen.findByRole("navigation", { name: "Onglets" });
-    for (const name of ["Accueil", "Tableau de bord", "À valider", "Commandes"]) {
-      expect(within(tabs).getByRole("link", { name })).toBeInTheDocument();
-    }
+    expect(within(tabs).getAllByRole("link").map((l) => l.textContent)).toEqual([
+      "Dashboard",
+      expect.stringMatching(/^À valider/),
+      "Commandes",
+    ]);
     expect(within(tabs).getByRole("button", { name: "Plus" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Menu")).toBeNull();
   });

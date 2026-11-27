@@ -22,7 +22,7 @@ export const pwaOptions: Partial<VitePWAOptions> = {
       { src: "/pwa/maskable-icon-512x512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
     shortcuts: [
-      { name: "Tableau de bord", url: "/admin/dashboard" },
+      { name: "Dashboard", url: "/admin/dashboard" },
       { name: "À valider", url: "/admin/approvals" },
     ],
   },
