@@ -19,6 +19,11 @@
     "body": "Cette page ne peut pas être chargée sans réseau. Rien n'a été modifié.",
     "retry": "Réessayer"
   },
+  "update": {
+    "title": "Nouvelle version disponible",
+    "apply": "Mettre à jour",
+    "later": "Plus tard"
+  },
   "shell": {
     "logout": "Se déconnecter",
     "refresh": "Actualiser",

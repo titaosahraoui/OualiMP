@@ -39,3 +39,12 @@ afterEach(() => {
   server.resetHandlers();
 });
 afterAll(() => server.close());
+
+// The service-worker virtual module only exists in a Vite PWA build; tests get a double that never reports an update.
+vi.mock("virtual:pwa-register/react", () => ({
+  useRegisterSW: vi.fn(() => ({
+    needRefresh: [false, vi.fn()],
+    offlineReady: [false, vi.fn()],
+    updateServiceWorker: vi.fn(),
+  })),
+}));

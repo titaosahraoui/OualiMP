@@ -79,3 +79,20 @@ label {
     animation-duration: 0s !important;
   }
 }
+/* Update prompt: floats bottom-right on desktop, above the tab bar on phones. */
+.update-prompt {
+  position: fixed;
+  z-index: 400;
+  right: 16px;
+  bottom: 16px;
+  width: min(360px, calc(100vw - 32px));
+  box-shadow: var(--mantine-shadow-md);
+}
+@media (max-width: 48em) {
+  .update-prompt {
+    left: 16px;
+    right: 16px;
+    width: auto;
+    bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 8px);
+  }
+}

@@ -39,6 +39,7 @@ import { GatePage } from "./gate/GatePage";
 import { DashboardPage } from "./dashboard/DashboardPage";
 import { HomePage } from "./home/HomePage";
 import { AppShell } from "./layout/AppShell";
+import { UpdatePrompt } from "./offline/UpdatePrompt";
 import { theme } from "./theme";
 import { OrderForm } from "./orders/OrderForm";
 import { OrderPage } from "./orders/OrderPage";
@@ -174,6 +175,7 @@ export function App() {
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </AuthProvider>
+            <UpdatePrompt />
           </BrowserRouter>
         </QueryClientProvider>
       </DatesProvider>
