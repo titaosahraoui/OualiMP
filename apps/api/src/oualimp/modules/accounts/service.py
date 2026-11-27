@@ -95,11 +95,12 @@ def post_entry(
     return entry
 
 
-def balance(db: Session, customer_id: uuid.UUID) -> Decimal:
-    total = db.scalar(
-        select(func.coalesce(func.sum(AccountEntry.amount), 0)).where(AccountEntry.customer_id == customer_id)
-    )
-    return Decimal(total)
+def balance(db: Session, customer_id: uuid.UUID, *, before: int | None = None) -> Decimal:
+    """Sum of the Customer's entries; with `before` (a seq), the balance just before that entry."""
+    stmt = select(func.coalesce(func.sum(AccountEntry.amount), 0)).where(AccountEntry.customer_id == customer_id)
+    if before is not None:
+        stmt = stmt.where(AccountEntry.seq < before)
+    return Decimal(db.scalar(stmt))
 
 
 def statement(

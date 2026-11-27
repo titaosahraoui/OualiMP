@@ -69,11 +69,15 @@ def available_balance(db: Session, customer_id: uuid.UUID) -> Decimal:
     return max(ZERO, balance(db, customer_id) - committed - held_on_balance(db, customer_id))
 
 
-def would_unback_pending_debits(db: Session, customer_id: uuid.UUID, amount: Decimal) -> bool:
-    """Whether taking `amount` off the balance would leave pending Account Debits or held cancelled
-    Order Payments without the money behind them."""
+def pending_account_debits(db: Session, customer_id: uuid.UUID) -> Decimal:
+    """Account Debits toward charges not yet confirmed: they posted nothing, so only the balance backs them."""
     pending = _pending_payments(db, customer_id)
-    held = held_on_balance(db, customer_id)
-    if not any(m is OrderPaymentMethod.ACCOUNT_DEBIT for m, _ in pending) and held <= 0:
-        return False
-    return balance(db, customer_id) - amount < sum((a for _, a in pending), ZERO) + held
+    return sum((a for m, a in pending if m is OrderPaymentMethod.ACCOUNT_DEBIT), ZERO)
+
+
+def is_free(db: Session, customer_id: uuid.UUID, amount: Decimal) -> bool:
+    """Whether `amount` can come off the balance without being already spent: once taken off, the balance
+    still covers the payments toward unconfirmed charges and the held money, and is not in Debt. Money
+    that paid a confirmed charge, or went against a Debt, is no longer free."""
+    committed = sum((a for _, a in _pending_payments(db, customer_id)), ZERO)
+    return balance(db, customer_id) - amount >= committed + held_on_balance(db, customer_id)
