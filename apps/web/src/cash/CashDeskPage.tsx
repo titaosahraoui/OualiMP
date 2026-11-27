@@ -279,6 +279,8 @@ export function CashDeskPage() {
         leftSection={<IconSearch size={16} />}
         placeholder={t("cashDesk.search")}
         aria-label={t("cashDesk.search")}
+        type="search"
+        enterKeyHint="search"
         value={search}
         onChange={(e) => setSearch(e.currentTarget.value)}
       />

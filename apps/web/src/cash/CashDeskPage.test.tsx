@@ -326,3 +326,12 @@ it("a refused cancellation says why", async () => {
   await user.click(within(dialog).getByRole("button", { name: "Confirmer l'annulation" }));
   expect(await within(dialog).findByText("Vous ne pouvez pas annuler cet encaissement")).toBeInTheDocument();
 });
+
+it("the search field is a search input with a search key", async () => {
+  mockMe(cashier);
+  server.use(http.get("*/api/cash-queue", () => HttpResponse.json(QUEUE)));
+  renderApp("/cash");
+  const search = await screen.findByLabelText("Client ou n° de commande");
+  expect(search).toHaveAttribute("type", "search");
+  expect(search).toHaveAttribute("enterkeyhint", "search");
+});
