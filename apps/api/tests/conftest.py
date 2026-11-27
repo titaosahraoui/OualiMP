@@ -6,12 +6,13 @@ from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine, make_url, select, text
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 
 from oualimp.config import Settings, get_settings
 from oualimp.db import get_db
 from oualimp.main import create_app
 from oualimp.modules.identity import Plant, Role, User, hash_password
+from oualimp.modules.notifications import install as install_notifications
 
 API_ROOT = pathlib.Path(__file__).parents[1]
 
@@ -43,11 +44,15 @@ def engine() -> Iterator[Engine]:
 def db(engine: Engine) -> Iterator[Session]:
     """Session inside an outer transaction that is rolled back after each test.
 
-    Code under test may call commit(); it only releases a savepoint.
+    Code under test may call commit(); it only releases a savepoint. The session still fires the
+    production commit hooks (the Web Push ones, installed on its factory as main.py does), and the
+    sender's own sessions come from the same factory, so they see the test's rows.
     """
     with engine.connect() as conn:
         outer = conn.begin()
-        session = Session(bind=conn, join_transaction_mode="create_savepoint", expire_on_commit=False)
+        factory = sessionmaker(bind=conn, join_transaction_mode="create_savepoint", expire_on_commit=False)
+        install_notifications(factory)
+        session = factory()
         try:
             yield session
         finally:

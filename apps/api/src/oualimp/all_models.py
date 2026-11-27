@@ -7,5 +7,6 @@ import oualimp.modules.concrete  # noqa: F401
 import oualimp.modules.customers  # noqa: F401
 import oualimp.modules.fleet  # noqa: F401
 import oualimp.modules.identity  # noqa: F401
+import oualimp.modules.notifications  # noqa: F401
 import oualimp.modules.numbering  # noqa: F401
 import oualimp.modules.pricing  # noqa: F401

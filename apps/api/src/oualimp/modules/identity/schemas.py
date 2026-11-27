@@ -23,6 +23,10 @@ class LoginIn(BaseModel):
     password: str = Field(min_length=1, max_length=MAX_PASSWORD_LENGTH)
 
 
+class LogoutIn(BaseModel):
+    endpoint: str | None = None  # this device's push subscription, if any
+
+
 class PlantOut(BaseModel):
     id: uuid.UUID
     code: str

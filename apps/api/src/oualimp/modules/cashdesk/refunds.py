@@ -17,6 +17,7 @@ from oualimp.modules.cashdesk.errors import CashdeskError
 from oualimp.modules.cashdesk.models import Refund, RefundDecision, RefundDecisionStatus, RefundSource
 from oualimp.modules.concrete import Order, OrderIncrease, OrderKind, PendingReturn
 from oualimp.modules.identity import CurrentUser
+from oualimp.modules.notifications import notify_admins
 from oualimp.modules.numbering import next_number
 from oualimp.money import to_str
 
@@ -57,6 +58,8 @@ def record_refund_decision(db: Session, ret: PendingReturn, actor: CurrentUser) 
             "reason": ret.reason,
         },
     )
+    # Every Refund Decision is created here, pending: the one place that tells the Admins.
+    notify_admins(db, kind="refund_decision_pending", reference=ret.order.number, plant_code=ret.order.plant.code)
 
 
 def hold_cancelled_order_payments(db: Session, order: Order, reason: str, actor: CurrentUser) -> None:

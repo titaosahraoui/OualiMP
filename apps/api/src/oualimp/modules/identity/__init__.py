@@ -1,6 +1,7 @@
 """Identity: users, roles, Plants and sessions. Public interface of the module."""
 
 from oualimp.modules.identity.api_admin import router as admin_router
+from oualimp.modules.identity.api_auth import register_logout_hook
 from oualimp.modules.identity.api_auth import router as auth_router
 from oualimp.modules.identity.ceilings import get_role_ceiling
 from oualimp.modules.identity.deps import CurrentUser, ensure_plant_access, get_current_user, require_roles
@@ -36,6 +37,7 @@ __all__ = [
     "get_current_user",
     "hash_password",
     "normalize_username",
+    "register_logout_hook",
     "revoke_user_sessions",
     "verify_password",
 ]
