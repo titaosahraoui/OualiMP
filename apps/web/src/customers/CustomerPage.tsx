@@ -1,4 +1,5 @@
 import { Alert, Anchor, Badge, Button, Group, Paper, SimpleGrid, Stack, Table, Text, Title } from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -9,7 +10,9 @@ import { ApiError, errorCode, errorMessage } from "../api/errors";
 import { useAuth } from "../auth/AuthProvider";
 import { toCents } from "../cash/cents";
 import { formatDateTime, formatDzd } from "../format";
+import { TableScroll } from "../ui/TableScroll";
 import { CustomerForm } from "./CustomerForm";
+import { LedgerCards } from "./LedgerCards";
 import { OccasionalBadge } from "./OccasionalBadge";
 import { CUSTOMERS_KEY, errorText } from "./queries";
 
@@ -31,6 +34,8 @@ export function CustomerPage() {
   const { user } = useAuth();
   const { id = "" } = useParams();
   const [editing, setEditing] = useState(false);
+  // Read on the first render, so a phone never flashes the wide table before the cards.
+  const phone = useMediaQuery("(max-width: 48em)", undefined, { getInitialValueInEffect: false });
   // Receipts live in the cash desk, which the Commercial Agent cannot open.
   const canOpenReceipts = user?.role === "cashier" || user?.role === "manager" || user?.role === "admin";
   const documentLink = (e: { label: string | null; ref_type: string | null; ref_id: string | null }) => {
@@ -159,8 +164,10 @@ export function CustomerPage() {
           <Title order={3}>{t("account.statement")}</Title>
           {entries.length === 0 ? (
             <Text c="dimmed">{t("account.empty")}</Text>
+          ) : phone ? (
+            <LedgerCards entries={entries} document={documentLink} />
           ) : (
-            <Table.ScrollContainer minWidth={640}>
+            <TableScroll minWidth={640}>
               <Table striped>
                 <Table.Thead>
                   <Table.Tr>
@@ -192,7 +199,7 @@ export function CustomerPage() {
                   ))}
                 </Table.Tbody>
               </Table>
-            </Table.ScrollContainer>
+            </TableScroll>
           )}
           {account.hasNextPage && (
             <Button variant="light" onClick={() => account.fetchNextPage()} loading={account.isFetchingNextPage}>

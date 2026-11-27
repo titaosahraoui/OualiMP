@@ -7,6 +7,7 @@ import type { components } from "@oualimp/contracts";
 
 import { api } from "../api/client";
 import { ApiError, errorCode, errorMessage } from "../api/errors";
+import { TableScroll } from "../ui/TableScroll";
 
 type Product = components["schemas"]["ProductOut"];
 type Admixture = components["schemas"]["AdmixtureOut"];
@@ -194,7 +195,7 @@ function ProductsTab() {
       )}
       {products.data?.length === 0 && <Text c="dimmed">{t("catalogue.emptyProducts")}</Text>}
       {products.data && products.data.length > 0 && (
-        <Table.ScrollContainer minWidth={420}>
+        <TableScroll minWidth={420}>
           <Table striped>
             <Table.Thead>
               <Table.Tr>
@@ -222,7 +223,7 @@ function ProductsTab() {
               ))}
             </Table.Tbody>
           </Table>
-        </Table.ScrollContainer>
+        </TableScroll>
       )}
       {creating && <ProductForm onClose={() => setCreating(false)} />}
     </Stack>
@@ -252,7 +253,7 @@ function AdmixturesTab() {
       )}
       {admixtures.data?.length === 0 && <Text c="dimmed">{t("catalogue.emptyAdmixtures")}</Text>}
       {admixtures.data && admixtures.data.length > 0 && (
-        <Table.ScrollContainer minWidth={420}>
+        <TableScroll minWidth={420}>
           <Table striped>
             <Table.Thead>
               <Table.Tr>
@@ -278,7 +279,7 @@ function AdmixturesTab() {
               ))}
             </Table.Tbody>
           </Table>
-        </Table.ScrollContainer>
+        </TableScroll>
       )}
       {creating && <AdmixtureForm onClose={() => setCreating(false)} />}
     </Stack>

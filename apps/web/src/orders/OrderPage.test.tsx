@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { fleetLists, OOS_TRUCK, PUMP } from "../test/fleetFixtures";
 import { money } from "../test/money";
+import { useFakePhone } from "../test/phone";
 import { renderApp } from "../test/render";
 import { ADMIN, AGENT, CASHIER, MANAGER, mockMe, server } from "../test/server";
 
@@ -384,4 +385,30 @@ it("a manager sees an Order's payments but cannot cancel them", async () => {
   renderApp("/orders/o1");
   expect(await screen.findByRole("link", { name: "RC-2026-000009" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Annuler le paiement" })).toBeNull();
+});
+
+describe("an Order's payments on a phone", () => {
+  useFakePhone();
+
+  it("shows the payments as cards with the cancel action", async () => {
+    mockMe({ ...ADMIN, plants: [P1] });
+    mockOrder({ ...BASE, status: "open", confirmed_at: "2026-01-05T10:00:00Z", confirmed_by_name: "Cashier" });
+    server.use(
+      http.get("*/api/orders/o1/payments", () =>
+        HttpResponse.json([
+          {
+            id: "op1", number: "RC-2026-000009", at: "2026-01-05T09:30:00Z", order_id: "o1", increase_id: null,
+            order_number: "CMD-P1-2026-000001", customer_id: "c1", customer_name: "Sarl Batir", method: "cheque",
+            amount: "142612.58", charge_ttc: "142612.58", left_after: "0.00", reference: "CH-9", bank: "BNA",
+            cashier_name: "Cashier", cancelled_at: null, cancel_reason: null,
+          },
+        ]),
+      ),
+    );
+    renderApp("/orders/o1");
+    const card = (await screen.findByRole("link", { name: "RC-2026-000009" })).closest("article")!;
+    expect(within(card).getByText(/142\s612,58\sDA/)).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: "Annuler le paiement" })).toBeInTheDocument();
+    expect(screen.queryAllByRole("table").some((t) => within(t).queryByText("RC-2026-000009"))).toBe(false);
+  });
 });

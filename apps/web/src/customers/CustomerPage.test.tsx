@@ -3,6 +3,7 @@ import { http, HttpResponse } from "msw";
 
 import type { components } from "@oualimp/contracts";
 
+import { useFakePhone } from "../test/phone";
 import { renderApp } from "../test/render";
 import { AGENT, CASHIER, MANAGER, mockMe, server, type Me } from "../test/server";
 
@@ -170,4 +171,21 @@ it("shows held money waiting for Admin decision when held > 0", async () => {
   );
   renderApp(`/customers/${CUSTOMER.id}`);
   expect(await screen.findByText(/Bloqué en attente de décision : 10\s000,00\sDA/)).toBeInTheDocument();
+});
+
+describe("on a phone", () => {
+  useFakePhone();
+
+  it("shows the account history as cards instead of a table", async () => {
+    setup(AGENT);
+    renderApp(`/customers/${CUSTOMER.id}`);
+    const cards = await screen.findAllByRole("article");
+    expect(cards).toHaveLength(2);
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(within(cards[0]).getByText("Commande")).toBeInTheDocument();
+    expect(within(cards[0]).getByRole("link", { name: "BC-1" })).toHaveAttribute("href", "/orders/o4");
+    expect(within(cards[0]).getAllByText(/75,00\sDA/)).toHaveLength(2);
+    expect(within(cards[1]).getByText("Alimentation de compte")).toBeInTheDocument();
+    expect(within(cards[1]).getAllByText(/100,00\sDA/)).toHaveLength(2);
+  });
 });

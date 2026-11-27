@@ -8,6 +8,7 @@ import { errorMessage } from "../api/errors";
 import { CustomerForm } from "./CustomerForm";
 import { OccasionalBadge } from "./OccasionalBadge";
 import { errorText, useCustomerSearch } from "./queries";
+import { TableScroll } from "../ui/TableScroll";
 
 export function CustomersPage() {
   const { t } = useTranslation();
@@ -49,7 +50,7 @@ export function CustomersPage() {
       )}
       {customers.isSuccess && customers.data.length === 0 && <Text c="dimmed">{t("customers.empty")}</Text>}
       {customers.data && customers.data.length > 0 && (
-        <Table.ScrollContainer minWidth={640}>
+        <TableScroll minWidth={640}>
           <Table striped>
             <Table.Thead>
               <Table.Tr>
@@ -87,7 +88,7 @@ export function CustomersPage() {
               ))}
             </Table.Tbody>
           </Table>
-        </Table.ScrollContainer>
+        </TableScroll>
       )}
       {creating && (
         <CustomerForm onClose={() => setCreating(false)} onSaved={(c) => navigate(`/customers/${c.id}`)} />

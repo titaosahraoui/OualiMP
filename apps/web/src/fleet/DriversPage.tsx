@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { ApiError, errorMessage } from "../api/errors";
 import { DriverForm } from "./DriverForm";
 import { useCanManage, useDrivers, useUpdateDriver, type Driver } from "./queries";
+import { TableScroll } from "../ui/TableScroll";
 
 function DriverRow({ driver, onEdit, onError }: { driver: Driver; onEdit: () => void; onError: (message: string | null) => void }) {
   const { t } = useTranslation();
@@ -73,7 +74,7 @@ export function DriversPage() {
 
       {drivers.data?.length === 0 && <Text c="dimmed">{t("fleet.drivers.empty")}</Text>}
       {drivers.data && drivers.data.length > 0 && (
-        <Table.ScrollContainer minWidth={640}>
+        <TableScroll minWidth={640}>
           <Table striped highlightOnHover>
             <Table.Thead>
               <Table.Tr>
@@ -91,7 +92,7 @@ export function DriversPage() {
               ))}
             </Table.Tbody>
           </Table>
-        </Table.ScrollContainer>
+        </TableScroll>
       )}
 
       <DriverForm

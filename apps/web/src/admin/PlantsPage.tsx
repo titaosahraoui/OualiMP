@@ -7,6 +7,7 @@ import type { components } from "@oualimp/contracts";
 
 import { api } from "../api/client";
 import { ApiError, errorCode, errorMessage } from "../api/errors";
+import { TableScroll } from "../ui/TableScroll";
 
 type Plant = components["schemas"]["PlantAdminOut"];
 const PLANTS_KEY = ["admin", "plants"];
@@ -146,7 +147,7 @@ export function PlantsPage() {
 
       {plants.data?.length === 0 && <Text c="dimmed">{t("plants.empty")}</Text>}
       {plants.data && plants.data.length > 0 && (
-        <Table.ScrollContainer minWidth={480}>
+        <TableScroll minWidth={480}>
           <Table striped highlightOnHover>
             <Table.Thead>
               <Table.Tr>
@@ -189,7 +190,7 @@ export function PlantsPage() {
               ))}
             </Table.Tbody>
           </Table>
-        </Table.ScrollContainer>
+        </TableScroll>
       )}
 
       {editing && <PlantForm plant={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}

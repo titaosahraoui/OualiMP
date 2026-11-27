@@ -14,6 +14,7 @@ import {
   Textarea,
   Title,
 } from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
@@ -21,9 +22,11 @@ import { Link, useNavigate } from "react-router-dom";
 import { ApiError, errorMessage } from "../api/errors";
 import { useAuth } from "../auth/AuthProvider";
 import { formatDateTime, formatDzd, formatM3 } from "../format";
+import { TableScroll } from "../ui/TableScroll";
 import { AdjustmentModal } from "./AdjustmentModal";
 import { PaperWithdrawalModal } from "./PaperWithdrawalModal";
 import type { Order } from "./queries";
+import { WithdrawalCards } from "./WithdrawalCards";
 import { WithdrawalForm } from "./WithdrawalForm";
 import {
   useCancelWithdrawal,
@@ -170,9 +173,45 @@ export function WithdrawalsCard({ order }: { order: Order }) {
   const role = user?.role;
   const isManager = role === "manager" || role === "admin";
   const canAct = role === "commercial_agent" || isManager;
+  // Read on the first render, so a phone never flashes the wide table before the cards.
+  const phone = useMediaQuery("(max-width: 48em)", undefined, { getInitialValueInEffect: false });
   const isOpenOrInProgress = order.status === "open" || order.status === "in_progress";
   const hasRemaining = Number(order.remaining_m3) > 0;
   const canCreate = canAct && isOpenOrInProgress && hasRemaining;
+
+  const actions = (w: Withdrawal) => (
+    <>
+      {!w.paper && (
+        <Button
+          component={Link}
+          to={`/withdrawals/${w.id}/note`}
+          size="xs"
+          variant="subtle"
+        >
+          {t("withdrawals.note")}
+        </Button>
+      )}
+      {canAct && w.status === "created" && (
+        <Button
+          size="xs"
+          variant="subtle"
+          color="red"
+          onClick={() => setCancellingWithdrawal(w)}
+        >
+          {t("withdrawals.cancel")}
+        </Button>
+      )}
+      {isManager && w.status === "exited" && (
+        <Button
+          size="xs"
+          variant="subtle"
+          onClick={() => setAdjustingWithdrawal(w)}
+        >
+          {t("adjustments.button")}
+        </Button>
+      )}
+    </>
+  );
 
   return (
     <Card withBorder>
@@ -197,105 +236,81 @@ export function WithdrawalsCard({ order }: { order: Order }) {
           <Text size="sm" c="dimmed">
             {t("withdrawals.empty")}
           </Text>
+        ) : phone ? (
+          <WithdrawalCards withdrawals={items} statusColor={statusColor} actions={actions} />
         ) : (
-          <Table striped highlightOnHover withTableBorder>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>{t("withdrawals.number")}</Table.Th>
-                <Table.Th>{t("withdrawals.date")}</Table.Th>
-                <Table.Th>{t("withdrawals.quantity")}</Table.Th>
-                <Table.Th>{t("withdrawals.truck")}</Table.Th>
-                <Table.Th>{t("withdrawals.driver")}</Table.Th>
-                <Table.Th>{t("withdrawals.status")}</Table.Th>
-                <Table.Th>{t("withdrawals.actions")}</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {items.map((w) => (
-                <Table.Tr key={w.id}>
-                  <Table.Td fw={500}>
-                    <Group gap="xs" wrap="nowrap">
-                      {w.number}
-                      {w.paper && (
-                        <Badge color="orange" variant="light">
-                          {t("withdrawals.paper")}
-                        </Badge>
-                      )}
-                    </Group>
-                  </Table.Td>
-                  <Table.Td>{formatDateTime(w.created_at)}</Table.Td>
-                  <Table.Td>{formatM3(w.quantity_m3)}</Table.Td>
-                  <Table.Td>{w.truck}</Table.Td>
-                  <Table.Td>{w.driver}</Table.Td>
-                  <Table.Td>
-                    <Badge color={statusColor(w.status)} variant="light">
-                      {t(`withdrawalStatus.${w.status}`)}
-                    </Badge>
-                  </Table.Td>
-                  <Table.Td>
-                    <Group gap="xs">
-                      {!w.paper && (
-                        <Button
-                          component={Link}
-                          to={`/withdrawals/${w.id}/note`}
-                          size="xs"
-                          variant="subtle"
-                        >
-                          {t("withdrawals.note")}
-                        </Button>
-                      )}
-                      {canAct && w.status === "created" && (
-                        <Button
-                          size="xs"
-                          variant="subtle"
-                          color="red"
-                          onClick={() => setCancellingWithdrawal(w)}
-                        >
-                          {t("withdrawals.cancel")}
-                        </Button>
-                      )}
-                      {isManager && w.status === "exited" && (
-                        <Button
-                          size="xs"
-                          variant="subtle"
-                          onClick={() => setAdjustingWithdrawal(w)}
-                        >
-                          {t("adjustments.button")}
-                        </Button>
-                      )}
-                    </Group>
-                  </Table.Td>
+          <TableScroll minWidth={720}>
+            <Table striped highlightOnHover withTableBorder>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>{t("withdrawals.number")}</Table.Th>
+                  <Table.Th>{t("withdrawals.date")}</Table.Th>
+                  <Table.Th>{t("withdrawals.quantity")}</Table.Th>
+                  <Table.Th>{t("withdrawals.truck")}</Table.Th>
+                  <Table.Th>{t("withdrawals.driver")}</Table.Th>
+                  <Table.Th>{t("withdrawals.status")}</Table.Th>
+                  <Table.Th>{t("withdrawals.actions")}</Table.Th>
                 </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
+              </Table.Thead>
+              <Table.Tbody>
+                {items.map((w) => (
+                  <Table.Tr key={w.id}>
+                    <Table.Td fw={500}>
+                      <Group gap="xs" wrap="nowrap">
+                        {w.number}
+                        {w.paper && (
+                          <Badge color="orange" variant="light">
+                            {t("withdrawals.paper")}
+                          </Badge>
+                        )}
+                      </Group>
+                    </Table.Td>
+                    <Table.Td>{formatDateTime(w.created_at)}</Table.Td>
+                    <Table.Td>{formatM3(w.quantity_m3)}</Table.Td>
+                    <Table.Td>{w.truck}</Table.Td>
+                    <Table.Td>{w.driver}</Table.Td>
+                    <Table.Td>
+                      <Badge color={statusColor(w.status)} variant="light">
+                        {t(`withdrawalStatus.${w.status}`)}
+                      </Badge>
+                    </Table.Td>
+                    <Table.Td>
+                      <Group gap="xs">{actions(w)}</Group>
+                    </Table.Td>
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </Table>
+          </TableScroll>
         )}
 
         {adjustments.length > 0 && (
           <Stack gap="xs" mt="sm">
             <Title order={5}>{t("adjustments.listTitle")}</Title>
-            <Table striped highlightOnHover withTableBorder>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>{t("adjustments.date")}</Table.Th>
-                  <Table.Th>{t("adjustments.quantityReturned")}</Table.Th>
-                  <Table.Th>{t("adjustments.credit")}</Table.Th>
-                  <Table.Th>{t("adjustments.reason")}</Table.Th>
-                  <Table.Th>{t("adjustments.manager")}</Table.Th>
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {adjustments.map((a) => (
-                  <Table.Tr key={a.id}>
-                    <Table.Td>{formatDateTime(a.created_at)}</Table.Td>
-                    <Table.Td>{a.quantity_returned_m3 ? formatM3(a.quantity_returned_m3) : "-"}</Table.Td>
-                    <Table.Td>{a.credit_amount ? formatDzd(a.credit_amount) : "-"}</Table.Td>
-                    <Table.Td>{a.reason}</Table.Td>
-                    <Table.Td>{a.manager_name}</Table.Td>
+            <TableScroll minWidth={560}>
+              <Table striped highlightOnHover withTableBorder>
+                <Table.Thead>
+                  <Table.Tr>
+                    <Table.Th>{t("adjustments.date")}</Table.Th>
+                    <Table.Th>{t("adjustments.quantityReturned")}</Table.Th>
+                    <Table.Th>{t("adjustments.credit")}</Table.Th>
+                    <Table.Th>{t("adjustments.reason")}</Table.Th>
+                    <Table.Th>{t("adjustments.manager")}</Table.Th>
                   </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
+                </Table.Thead>
+                <Table.Tbody>
+                  {adjustments.map((a) => (
+                    <Table.Tr key={a.id}>
+                      <Table.Td>{formatDateTime(a.created_at)}</Table.Td>
+                      <Table.Td>{a.quantity_returned_m3 ? formatM3(a.quantity_returned_m3) : "-"}</Table.Td>
+                      <Table.Td>{a.credit_amount ? formatDzd(a.credit_amount) : "-"}</Table.Td>
+                      <Table.Td>{a.reason}</Table.Td>
+                      <Table.Td>{a.manager_name}</Table.Td>
+                    </Table.Tr>
+                  ))}
+                </Table.Tbody>
+              </Table>
+            </TableScroll>
           </Stack>
         )}
 

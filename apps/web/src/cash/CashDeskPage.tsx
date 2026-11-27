@@ -26,6 +26,7 @@ import {
   type Refund,
 } from "./orderPayments";
 import { PaymentPanel } from "./PaymentPanel";
+import { TableScroll } from "../ui/TableScroll";
 
 function messageOf(error: unknown): string {
   return errorMessage(error instanceof ApiError ? error.code : "network");
@@ -133,7 +134,7 @@ function TodayMovements({ canCancel, isAdmin }: { canCancel: boolean; isAdmin: b
         <Text c="dimmed">{t("cashDesk.todayEmpty")}</Text>
       )}
       {rows.length > 0 && (
-        <Table.ScrollContainer minWidth={640}>
+        <TableScroll minWidth={640}>
           <Table striped>
             <Table.Thead>
               <Table.Tr>
@@ -179,7 +180,7 @@ function TodayMovements({ canCancel, isAdmin }: { canCancel: boolean; isAdmin: b
               ))}
             </Table.Tbody>
           </Table>
-        </Table.ScrollContainer>
+        </TableScroll>
       )}
       {cancelling && <CancelOrderPaymentModal payment={cancelling} onClose={() => setCancelling(null)} />}
     </Stack>
@@ -292,7 +293,7 @@ export function CashDeskPage() {
       )}
       {queue.isSuccess && shown.length === 0 && <Text c="dimmed">{t("cashDesk.queueEmpty")}</Text>}
       {shown.length > 0 && (
-        <Table.ScrollContainer minWidth={720}>
+        <TableScroll minWidth={720}>
           <Table striped highlightOnHover>
             <Table.Thead>
               <Table.Tr>
@@ -330,7 +331,7 @@ export function CashDeskPage() {
               ))}
             </Table.Tbody>
           </Table>
-        </Table.ScrollContainer>
+        </TableScroll>
       )}
       <TodayMovements canCancel={canPay} isAdmin={user?.role === "admin"} />
       {paidRefund && (
@@ -344,7 +345,7 @@ export function CashDeskPage() {
       {pendingRefunds.length > 0 && (
         <Stack gap="xs">
           <Title order={3}>{t("cashDesk.refundsQueueTitle")}</Title>
-          <Table.ScrollContainer minWidth={640}>
+          <TableScroll minWidth={640}>
             <Table striped>
               <Table.Thead>
                 <Table.Tr>
@@ -383,7 +384,7 @@ export function CashDeskPage() {
                 ))}
               </Table.Tbody>
             </Table>
-          </Table.ScrollContainer>
+          </TableScroll>
         </Stack>
       )}
       {selected && <ChargeModal item={selected} onClose={() => setSelected(null)} />}

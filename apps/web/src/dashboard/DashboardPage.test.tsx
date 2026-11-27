@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 
 import { dashboardFixture, EMPTY_DASHBOARD } from "../test/dashboardFixture";
+import { useFakePhone } from "../test/phone";
 import { pickDay, renderApp } from "../test/render";
 import { ADMIN, MANAGER, mockMe, server } from "../test/server";
 import { algiersToday, presetPeriod } from "./period";
@@ -156,5 +157,21 @@ describe("DashboardPage", () => {
     const first = links.find((l) => l.getAttribute("href")?.startsWith("/") && l.textContent);
     expect(first).toHaveTextContent("Tableau de bord");
     expect(first).toHaveAttribute("href", "/admin/dashboard");
+  });
+});
+
+describe("DashboardPage on a phone", () => {
+  useFakePhone();
+
+  it("shows the figures of each Plant as cards instead of a table", async () => {
+    mockMe(ADMIN);
+    serve(() => HttpResponse.json(dashboardFixture()));
+    renderApp("/admin/dashboard");
+    const card = await screen.findByRole("article");
+    expect(within(card).getByText("Centrale 1")).toBeInTheDocument();
+    expect(within(card).getByText("12,50 m³")).toBeInTheDocument();
+    expect(within(card).getByText("3")).toBeInTheDocument();
+    expect(within(card).getByText(/^145\s790,00\sDA$/)).toBeInTheDocument();
+    expect(screen.queryByRole("row", { name: /Centrale 1/ })).toBeNull();
   });
 });

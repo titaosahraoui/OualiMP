@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
+import { useFakePhone } from "../test/phone";
 import { renderApp } from "../test/render";
 import { AGENT, CASHIER, mockMe, server } from "../test/server";
 
@@ -152,5 +153,26 @@ describe("WithdrawalsCard", () => {
     renderApp("/orders/o1");
     expect(await screen.findByText("BL-P1-2026-000001")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Saisir un BL papier" })).not.toBeInTheDocument();
+  });
+});
+
+describe("WithdrawalsCard on a phone", () => {
+  useFakePhone();
+
+  it("shows the withdrawals as cards instead of a table", async () => {
+    mockMe({ ...AGENT, plants: [P1] });
+    server.use(
+      http.get("*/api/orders/o1", () => HttpResponse.json(ORDER)),
+      http.get("*/api/orders/o1/withdrawals", () => HttpResponse.json(WITHDRAWALS)),
+    );
+    renderApp("/orders/o1");
+    const card = await screen.findByRole("article");
+    expect(screen.queryByRole("columnheader", { name: "N° BL" })).toBeNull();
+    expect(within(card).getByText("BL-P1-2026-000001")).toBeInTheDocument();
+    expect(within(card).getByText("4,00 m³")).toBeInTheDocument();
+    expect(within(card).getByText("12345-116-16")).toBeInTheDocument();
+    expect(within(card).getByText("Mourad")).toBeInTheDocument();
+    expect(within(card).getByText("Créé")).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: "Annuler le bon" })).toBeInTheDocument();
   });
 });

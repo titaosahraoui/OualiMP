@@ -8,6 +8,7 @@ import { ApiError, errorCode, errorMessage } from "../api/errors";
 import { formatDateTime, formatDzd, todayAlgiers } from "../format";
 import { DayInput } from "../ui/DayInput";
 import { toCents } from "./cents";
+import { TableScroll } from "../ui/TableScroll";
 
 export function ClosingsPage() {
   const { t } = useTranslation();
@@ -34,7 +35,7 @@ export function ClosingsPage() {
       )}
       {closings.isSuccess && rows.length === 0 && <Text c="dimmed">{t("closing.empty")}</Text>}
       {rows.length > 0 && (
-        <Table.ScrollContainer minWidth={960}>
+        <TableScroll minWidth={960}>
           <Table striped>
             <Table.Thead>
               <Table.Tr>
@@ -69,7 +70,7 @@ export function ClosingsPage() {
               ))}
             </Table.Tbody>
           </Table>
-        </Table.ScrollContainer>
+        </TableScroll>
       )}
     </Stack>
   );

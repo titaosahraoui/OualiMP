@@ -1,4 +1,5 @@
 import { Alert, Anchor, Badge, Button, Group, Modal, Stack, Table, Text, Title, Tooltip } from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
@@ -6,6 +7,8 @@ import { Link } from "react-router-dom";
 import { ApiError, errorMessage } from "../api/errors";
 import { formatDateTime, formatDzd } from "../format";
 import { ReasonModal } from "../orders/OrderPage";
+import { TableScroll } from "../ui/TableScroll";
+import { OverrideCards, RefundCards } from "./ApprovalCards";
 import {
   useDecideOverrideRequest,
   useDecideRefund,
@@ -95,6 +98,8 @@ export function ApprovalsPage() {
   const items = inbox.data ?? [];
   const refundItems = refunds.data ?? [];
   const loaded = !!inbox.data && !!refunds.data;
+  // Read on the first render, so a phone never flashes the wide table before the cards.
+  const phone = useMediaQuery("(max-width: 48em)", undefined, { getInitialValueInEffect: false });
 
   return (
     <Stack>
@@ -112,126 +117,134 @@ export function ApprovalsPage() {
       {refundItems.length > 0 && (
         <Stack gap="xs">
           <Title order={3}>{t("approvals.refundDecisionsTitle")}</Title>
-          <Table.ScrollContainer minWidth={880}>
-            <Table striped>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>{t("approvals.order")}</Table.Th>
-                  <Table.Th>{t("approvals.customer")}</Table.Th>
-                  <Table.Th>{t("approvals.refundReason")}</Table.Th>
-                  <Table.Th ta="right">{t("approvals.refundAmount")}</Table.Th>
-                  <Table.Th />
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {refundItems.map((d) => (
-                  <Table.Tr key={d.id}>
-                    <Table.Td>
-                      <Group gap="xs">
-                        <Anchor component={Link} to={`/orders/${d.order_id}`}>
-                          {d.order_number}
-                        </Anchor>
-                        <Badge size="xs" variant="light">
-                          {t(`approvals.refundSource.${d.source}`)}
-                        </Badge>
-                      </Group>
-                      <Text size="xs" c="dimmed">
-                        {t("approvals.refundCreatedBy", { name: d.created_by_name, at: formatDateTime(d.created_at) })}
-                      </Text>
-                    </Table.Td>
-                    <Table.Td>
-                      <Anchor component={Link} to={`/customers/${d.customer_id}`}>
-                        {d.customer_name}
-                      </Anchor>
-                    </Table.Td>
-                    <Table.Td>{d.reason}</Table.Td>
-                    <Table.Td ta="right" fw={600}>
-                      {formatDzd(d.amount)}
-                    </Table.Td>
-                    <Table.Td>
-                      <Group gap="xs" justify="flex-end" wrap="nowrap">
-                        <Button size="xs" onClick={() => setRefundAction({ item: d, kind: "credit" })}>
-                          {t("approvals.creditAccount")}
-                        </Button>
-                        <Tooltip label={t("approvals.cashRefundInDebt")} disabled={d.cash_refund_allowed} multiline w={260}>
-                          <Button
-                            size="xs"
-                            color="orange"
-                            variant="light"
-                            disabled={!d.cash_refund_allowed}
-                            onClick={() => setRefundAction({ item: d, kind: "cash" })}
-                          >
-                            {t("approvals.cashRefund")}
-                          </Button>
-                        </Tooltip>
-                      </Group>
-                    </Table.Td>
+          {phone ? (
+            <RefundCards items={refundItems} onDecide={(item, kind) => setRefundAction({ item, kind })} />
+          ) : (
+            <TableScroll minWidth={880}>
+              <Table striped>
+                <Table.Thead>
+                  <Table.Tr>
+                    <Table.Th>{t("approvals.order")}</Table.Th>
+                    <Table.Th>{t("approvals.customer")}</Table.Th>
+                    <Table.Th>{t("approvals.refundReason")}</Table.Th>
+                    <Table.Th ta="right">{t("approvals.refundAmount")}</Table.Th>
+                    <Table.Th />
                   </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
+                </Table.Thead>
+                <Table.Tbody>
+                  {refundItems.map((d) => (
+                    <Table.Tr key={d.id}>
+                      <Table.Td>
+                        <Group gap="xs">
+                          <Anchor component={Link} to={`/orders/${d.order_id}`}>
+                            {d.order_number}
+                          </Anchor>
+                          <Badge size="xs" variant="light">
+                            {t(`approvals.refundSource.${d.source}`)}
+                          </Badge>
+                        </Group>
+                        <Text size="xs" c="dimmed">
+                          {t("approvals.refundCreatedBy", { name: d.created_by_name, at: formatDateTime(d.created_at) })}
+                        </Text>
+                      </Table.Td>
+                      <Table.Td>
+                        <Anchor component={Link} to={`/customers/${d.customer_id}`}>
+                          {d.customer_name}
+                        </Anchor>
+                      </Table.Td>
+                      <Table.Td>{d.reason}</Table.Td>
+                      <Table.Td ta="right" fw={600}>
+                        {formatDzd(d.amount)}
+                      </Table.Td>
+                      <Table.Td>
+                        <Group gap="xs" justify="flex-end" wrap="nowrap">
+                          <Button size="xs" onClick={() => setRefundAction({ item: d, kind: "credit" })}>
+                            {t("approvals.creditAccount")}
+                          </Button>
+                          <Tooltip label={t("approvals.cashRefundInDebt")} disabled={d.cash_refund_allowed} multiline w={260}>
+                            <Button
+                              size="xs"
+                              color="orange"
+                              variant="light"
+                              disabled={!d.cash_refund_allowed}
+                              onClick={() => setRefundAction({ item: d, kind: "cash" })}
+                            >
+                              {t("approvals.cashRefund")}
+                            </Button>
+                          </Tooltip>
+                        </Group>
+                      </Table.Td>
+                    </Table.Tr>
+                  ))}
+                </Table.Tbody>
+              </Table>
+            </TableScroll>
+          )}
         </Stack>
       )}
 
       {items.length > 0 && (
         <Stack gap="xs">
           <Title order={3}>{t("approvals.overridesTitle")}</Title>
-          <Table.ScrollContainer minWidth={960}>
-            <Table striped>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>{t("approvals.order")}</Table.Th>
-                  <Table.Th>{t("approvals.customer")}</Table.Th>
-                  <Table.Th ta="right">{t("approvals.total")}</Table.Th>
-                  <Table.Th ta="right">{t("approvals.paid")}</Table.Th>
-                  <Table.Th ta="right">{t("approvals.remainder")}</Table.Th>
-                  <Table.Th ta="right">{t("approvals.balance")}</Table.Th>
-                  <Table.Th ta="right">{t("approvals.debt")}</Table.Th>
-                  <Table.Th />
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {items.map((i) => (
-                  <Table.Tr key={i.id}>
-                    <Table.Td>
-                      <Anchor component={Link} to={`/orders/${i.order_id}`}>
-                        {i.order_number}
-                      </Anchor>
-                      <Text size="xs" c="dimmed">
-                        {i.increase_id ? t("approvals.increase") : null}
-                        {t("approvals.requestedBy", { name: i.requested_by_name, at: formatDateTime(i.requested_at) })}
-                      </Text>
-                    </Table.Td>
-                    <Table.Td>
-                      <Anchor component={Link} to={`/customers/${i.customer_id}`}>
-                        {i.customer_name}
-                      </Anchor>
-                    </Table.Td>
-                    <Table.Td ta="right">{formatDzd(i.total_ttc)}</Table.Td>
-                    <Table.Td ta="right">{formatDzd(i.paid)}</Table.Td>
-                    <Table.Td ta="right" fw={600}>
-                      {formatDzd(i.remainder)}
-                    </Table.Td>
-                    <Table.Td ta="right" c={Number(i.balance) < 0 ? "red" : undefined}>
-                      {formatDzd(i.balance)}
-                    </Table.Td>
-                    <Table.Td ta="right">{formatDzd(i.debt)}</Table.Td>
-                    <Table.Td>
-                      <Group gap="xs" justify="flex-end" wrap="nowrap">
-                        <Button size="xs" onClick={() => setOverrideAction({ item: i, kind: "approve" })}>
-                          {t("approvals.approve")}
-                        </Button>
-                        <Button size="xs" color="red" variant="light" onClick={() => setOverrideAction({ item: i, kind: "refuse" })}>
-                          {t("approvals.refuse")}
-                        </Button>
-                      </Group>
-                    </Table.Td>
+          {phone ? (
+            <OverrideCards items={items} onDecide={(item, kind) => setOverrideAction({ item, kind })} />
+          ) : (
+            <TableScroll minWidth={960}>
+              <Table striped>
+                <Table.Thead>
+                  <Table.Tr>
+                    <Table.Th>{t("approvals.order")}</Table.Th>
+                    <Table.Th>{t("approvals.customer")}</Table.Th>
+                    <Table.Th ta="right">{t("approvals.total")}</Table.Th>
+                    <Table.Th ta="right">{t("approvals.paid")}</Table.Th>
+                    <Table.Th ta="right">{t("approvals.remainder")}</Table.Th>
+                    <Table.Th ta="right">{t("approvals.balance")}</Table.Th>
+                    <Table.Th ta="right">{t("approvals.debt")}</Table.Th>
+                    <Table.Th />
                   </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
+                </Table.Thead>
+                <Table.Tbody>
+                  {items.map((i) => (
+                    <Table.Tr key={i.id}>
+                      <Table.Td>
+                        <Anchor component={Link} to={`/orders/${i.order_id}`}>
+                          {i.order_number}
+                        </Anchor>
+                        <Text size="xs" c="dimmed">
+                          {i.increase_id ? t("approvals.increase") : null}
+                          {t("approvals.requestedBy", { name: i.requested_by_name, at: formatDateTime(i.requested_at) })}
+                        </Text>
+                      </Table.Td>
+                      <Table.Td>
+                        <Anchor component={Link} to={`/customers/${i.customer_id}`}>
+                          {i.customer_name}
+                        </Anchor>
+                      </Table.Td>
+                      <Table.Td ta="right">{formatDzd(i.total_ttc)}</Table.Td>
+                      <Table.Td ta="right">{formatDzd(i.paid)}</Table.Td>
+                      <Table.Td ta="right" fw={600}>
+                        {formatDzd(i.remainder)}
+                      </Table.Td>
+                      <Table.Td ta="right" c={Number(i.balance) < 0 ? "red" : undefined}>
+                        {formatDzd(i.balance)}
+                      </Table.Td>
+                      <Table.Td ta="right">{formatDzd(i.debt)}</Table.Td>
+                      <Table.Td>
+                        <Group gap="xs" justify="flex-end" wrap="nowrap">
+                          <Button size="xs" onClick={() => setOverrideAction({ item: i, kind: "approve" })}>
+                            {t("approvals.approve")}
+                          </Button>
+                          <Button size="xs" color="red" variant="light" onClick={() => setOverrideAction({ item: i, kind: "refuse" })}>
+                            {t("approvals.refuse")}
+                          </Button>
+                        </Group>
+                      </Table.Td>
+                    </Table.Tr>
+                  ))}
+                </Table.Tbody>
+              </Table>
+            </TableScroll>
+          )}
         </Stack>
       )}
       {overrideAction && <OverrideDecisionModal decision={overrideAction} onClose={() => setOverrideAction(null)} />}
