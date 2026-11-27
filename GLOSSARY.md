@@ -80,6 +80,10 @@ _Avoid_: Report, solde initial
 The Cashier's end-of-day count of cash on hand, compared with that day's cash Account Top-ups and cash Order Payments minus cash Refunds paid. Cheques are listed apart.
 _Avoid_: Clôture de caisse, Z report
 
+**Notification**:
+A Web Push message to an Admin's installed app about something waiting in _À valider_ (an Override request or a Refund Decision). It only carries a reference: the type, the reference, the Plant and how many items wait, never an amount or a Customer name.
+_Avoid_: Alert, SMS, email
+
 ## Concrete sales
 
 **Product**:

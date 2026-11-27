@@ -14,6 +14,7 @@ OualiMP is the ERP of a public-works company that produces and sells constructio
 - Withdrawals and Delivery Notes; gate exit scan
 - Manager Adjustments
 - Admin dashboard
+- Installable web app (Add to Home Screen) with Notifications for the Admin ([ADR 0005](../adr/0005-web-push-notifications.md))
 - Import of Customers + Opening Balances
 
 **Out of MVP:** asphalt/gravel modules (the cash desk still takes their Account Top-ups), legal invoicing, industrial gateway, Arabic UI, mobile apps. The fleet is registered and reported on, not run: a dispatch board, the return-to-Plant scan, fuel and odometer tracking, maintenance and rental prices stay out.
@@ -32,8 +33,10 @@ A **modular monolith** on **one VPS** ([ADR 0001](../adr/0001-modular-monolith.m
         ┌────────▼──┐ ┌──▼──────────────┐      ┌────────────┐
         │  web      │ │  api (FastAPI)  │─────▶│ PostgreSQL │
         │ React SPA │ │  modular monolith│      └─────┬──────┘
-        └───────────┘ └─────────────────┘            │ nightly dump
-                                               off-VPS backup (30 days)
+        └───────────┘ └───┬─────────────┘            │ nightly dump
+                          │ Web Push (HTTPS, outbound)  off-VPS backup (30 days)
+                          ▼
+                 push services (Apple, FCM, Mozilla)
 ```
 
 | Concern | Choice |
@@ -43,6 +46,7 @@ A **modular monolith** on **one VPS** ([ADR 0001](../adr/0001-modular-monolith.m
 | Contracts | OpenAPI exported by FastAPI → `packages/contracts` (openapi-typescript + openapi-fetch) |
 | Database | PostgreSQL 16 |
 | Runtime | Docker Compose: `db`, `migrate` (one-shot, as the schema owner), `api`, `caddy` |
+| Push | Web Push (VAPID) from the API through `pywebpush`, to `*.push.apple.com` and the FCM and Mozilla endpoints ([ADR 0005](../adr/0005-web-push-notifications.md)) |
 | Auth | Personal accounts, server-side sessions in Postgres, HttpOnly cookie, 30 min idle timeout |
 
 ## 3. Repository layout
@@ -85,6 +89,7 @@ Each module lives in `apps/api/src/oualimp/modules/<name>/`. **Rule:** a module 
 | `gate` | Exit scan API; the Gate Exit transition itself (`record_gate_exit`) lives in `concrete` | — |
 | `dashboard` | Read-only aggregates for the Admin dashboard (`GET /api/dashboard`) and the fleet figures (`GET /api/dashboard/fleet`, Manager + Admin) | — |
 | `fleet` | Lessors, Vehicles, Drivers, Out of Service | concrete, dashboard |
+| `notifications` | Push subscriptions; Web Push sent after commit to Admins ([ADR 0005](../adr/0005-web-push-notifications.md)) | cashdesk |
 
 Roles: `commercial_agent`, `cashier`, `gate_guard`, `manager`, `admin`. One role per user; non-admins are limited to their assigned Plants.
 
