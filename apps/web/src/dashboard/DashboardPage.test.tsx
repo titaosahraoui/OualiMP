@@ -24,7 +24,7 @@ describe("DashboardPage", () => {
     mockMe(ADMIN);
     const urls = serve(() => HttpResponse.json(dashboardFixture()));
     renderApp("/admin/dashboard");
-    expect(await screen.findByRole("heading", { name: "Tableau de bord" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Dashboard" })).toBeInTheDocument();
     expect((await screen.findAllByText("12,50 m³")).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/^145\s790,00\sDA$/).length).toBeGreaterThan(0);
     expect(screen.getByText(/^230\s400,00\sDA$/)).toBeInTheDocument();
@@ -139,7 +139,7 @@ describe("DashboardPage", () => {
     mockMe(ADMIN);
     serve(() => HttpResponse.json(dashboardFixture()));
     renderApp("/");
-    expect(await screen.findByRole("heading", { name: "Tableau de bord" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Dashboard" })).toBeInTheDocument();
   });
 
   it("a manager cannot open the dashboard", async () => {
@@ -155,7 +155,7 @@ describe("DashboardPage", () => {
     renderApp("/admin/dashboard");
     const links = await screen.findAllByRole("link");
     const first = links.find((l) => l.getAttribute("href")?.startsWith("/") && l.textContent);
-    expect(first).toHaveTextContent("Tableau de bord");
+    expect(first).toHaveTextContent("Dashboard");
     expect(first).toHaveAttribute("href", "/admin/dashboard");
   });
 });

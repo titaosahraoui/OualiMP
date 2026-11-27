@@ -53,7 +53,7 @@
   },
   "nav": {
     "home": "Accueil",
-    "dashboard": "Tableau de bord",
+    "dashboard": "Dashboard",
     "approvals": "À valider",
     "customers": "Clients",
     "orders": "Commandes",
@@ -331,7 +331,7 @@
     "reversal": "Annulation"
   },
   "dashboard": {
-    "title": "Tableau de bord",
+    "title": "Dashboard",
     "asOf": "Données du {{when}}",
     "preset": {
       "today": "Aujourd'hui",

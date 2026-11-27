@@ -140,7 +140,6 @@ export function AppShell() {
     .filter((to) => location.pathname === to || location.pathname.startsWith(`${to}/`))
     .sort((a, b) => b.length - a.length)[0];
   const tabActive = location.pathname === "/" ? "/" : activeTo;
-  const activeItem = items.find((i) => i.to === activeTo);
   const sectionState = useOpenSections(user?.id ?? "", sections, activeTo);
   const collapsible = sections.filter((s) => s.label).length >= COLLAPSE_FROM;
 
@@ -172,7 +171,8 @@ export function AppShell() {
 
   return (
     <MantineShell
-      header={{ height: tabbed ? "calc(60px + var(--safe-top))" : 60 }}
+      // On a phone each page carries its own large title, so the header is a compact iOS-height bar with the brand.
+      header={{ height: tabbed ? "calc(44px + var(--safe-top))" : 60 }}
       navbar={hasMenu ? { width: 250, breakpoint: "sm", collapsed: { mobile: !opened } } : undefined}
       padding="lg"
     >
@@ -185,7 +185,7 @@ export function AppShell() {
             <Image src={markLight} alt="" w={34} h={34} radius="md" darkHidden />
             <Image src={markDark} alt="" w={34} h={34} radius="md" lightHidden />
             <Title order={3} fz="lg" fw={700}>
-              {tabbed && activeItem ? t(activeItem.label) : t("app.name")}
+              {t("app.name")}
             </Title>
           </Group>
           {!tabbed && (

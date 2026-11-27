@@ -171,7 +171,7 @@ describe("collapsible menu sections", () => {
     for (const name of ["Ventes", "Trésorerie", "Usine", "Flotte", "Administration"]) {
       expect(await screen.findByRole("button", { name })).toHaveAttribute("aria-expanded", "false");
     }
-    expect(screen.getByRole("link", { name: "Tableau de bord" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Dashboard" })).toBeVisible();
     expect(screen.queryByRole("link", { name: "Utilisateurs" })).toBeNull();
   });
 
@@ -265,7 +265,7 @@ describe("phone shell", () => {
     renderApp("/admin/dashboard");
     expect(await screen.findByRole("button", { name: "Actualiser" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Se déconnecter" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Tableau de bord" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Dashboard" })).toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: "Onglets" })).toBeNull();
   });
 });
