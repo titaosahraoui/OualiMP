@@ -181,16 +181,42 @@ describe("DashboardPage on a phone", () => {
     renderApp("/admin/dashboard");
     expect((await screen.findAllByText("12,50 m³")).length).toBeGreaterThan(0);
     expect(screen.queryByText(/^Données du /)).not.toBeInTheDocument();
-    Object.defineProperty(window.navigator, "onLine", { configurable: true, value: false });
-    act(() => {
-      window.dispatchEvent(new Event("offline"));
-    });
-    expect(await screen.findByText(/^Données du \d{2}\/\d{2} à \d{2}:\d{2}$/)).toBeInTheDocument();
-    expect(screen.getAllByText("12,50 m³").length).toBeGreaterThan(0);
-    Object.defineProperty(window.navigator, "onLine", { configurable: true, value: true });
-    act(() => {
-      window.dispatchEvent(new Event("online"));
-    });
+    try {
+      Object.defineProperty(window.navigator, "onLine", { configurable: true, value: false });
+      act(() => {
+        window.dispatchEvent(new Event("offline"));
+      });
+      expect(await screen.findByText(/^Données du \d{2}\/\d{2} à \d{2}:\d{2}$/)).toBeInTheDocument();
+      expect(screen.getAllByText("12,50 m³").length).toBeGreaterThan(0);
+    } finally {
+      Object.defineProperty(window.navigator, "onLine", { configurable: true, value: true });
+      act(() => {
+        window.dispatchEvent(new Event("online"));
+      });
+    }
+  });
+});
+
+describe("install guide on the Admin dashboard", () => {
+  const IPHONE_SAFARI =
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 16_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.4 Mobile/15E148 Safari/604.1";
+  afterEach(() => {
+    for (const key of ["userAgent", "platform", "maxTouchPoints", "standalone"]) {
+      delete (navigator as unknown as Record<string, unknown>)[key];
+    }
+    localStorage.clear();
+  });
+
+  it("shows in iOS Safari outside the Home Screen app", async () => {
+    mockMe(ADMIN);
+    serve(() => HttpResponse.json(dashboardFixture()));
+    const stub = (k: string, v: unknown) => Object.defineProperty(navigator, k, { value: v, configurable: true, writable: true });
+    stub("userAgent", IPHONE_SAFARI);
+    stub("platform", "iPhone");
+    stub("maxTouchPoints", 5);
+    stub("standalone", false);
+    renderApp("/admin/dashboard");
+    expect(await screen.findByText("Installer OualiMP sur l'écran d'accueil")).toBeInTheDocument();
   });
 });
 
@@ -211,7 +237,7 @@ describe("loading state", () => {
 });
 
 describe("offline with no saved dashboard", () => {
-  it("shows the offline message and Réessayer, not a skeleton", async () => {
+  it("shows the offline message and one Réessayer, not a skeleton", async () => {
     mockMe(ADMIN);
     server.use(
       http.get("*/api/dashboard", async () => {
@@ -222,14 +248,48 @@ describe("offline with no saved dashboard", () => {
     renderApp("/admin/dashboard");
     expect((await screen.findAllByTestId("skeleton")).length).toBeGreaterThan(0);
     // Offline before the figures arrive: the query stays pending.
-    Object.defineProperty(window.navigator, "onLine", { configurable: true, value: false });
-    act(() => {
-      window.dispatchEvent(new Event("offline"));
-    });
-    expect(screen.queryAllByTestId("skeleton")).toHaveLength(0);
+    try {
+      Object.defineProperty(window.navigator, "onLine", { configurable: true, value: false });
+      act(() => {
+        window.dispatchEvent(new Event("offline"));
+      });
+      expect(screen.queryAllByTestId("skeleton")).toHaveLength(0);
+      expect(await screen.findByRole("heading", { name: "Pas de connexion" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Réessayer" })).toBeInTheDocument();
+    } finally {
+      Object.defineProperty(window.navigator, "onLine", { configurable: true, value: true });
+      act(() => {
+        window.dispatchEvent(new Event("online"));
+      });
+    }
+  });
+
+  it("a read that fails at the network shows the offline screen, never the write message", async () => {
+    mockMe(ADMIN);
+    server.use(http.get("*/api/dashboard", () => HttpResponse.error()));
+    renderApp("/admin/dashboard");
     expect(await screen.findByRole("heading", { name: "Pas de connexion" })).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: "Réessayer" }).length).toBeGreaterThan(0);
-    Object.defineProperty(window.navigator, "onLine", { configurable: true, value: true });
+    expect(screen.getByRole("button", { name: "Réessayer" })).toBeInTheDocument();
+    expect(screen.queryByText(/Rien n'a été enregistré/)).not.toBeInTheDocument();
+    act(() => {
+      window.dispatchEvent(new Event("online"));
+    });
+  });
+});
+
+describe("saved dashboard, network gone", () => {
+  it("keeps the figures with their date when a refetch fails at the network", async () => {
+    mockMe(ADMIN);
+    serve(() => HttpResponse.json(dashboardFixture()));
+    renderApp("/admin/dashboard");
+    expect((await screen.findAllByText("12,50 m³")).length).toBeGreaterThan(0);
+    server.use(http.get("*/api/dashboard", () => HttpResponse.error()));
+    act(() => {
+      window.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(await screen.findByText(/^Données du /)).toBeInTheDocument();
+    expect(screen.getAllByText("12,50 m³").length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Rien n'a été enregistré/)).not.toBeInTheDocument();
     act(() => {
       window.dispatchEvent(new Event("online"));
     });

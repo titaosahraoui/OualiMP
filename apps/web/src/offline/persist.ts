@@ -18,6 +18,8 @@ export const persistOptions: Omit<PersistQueryClientOptions, "queryClient"> = {
   buster: import.meta.env.VITE_BUILD_ID ?? "dev",
   dehydrateOptions: {
     shouldDehydrateQuery: (q) => q.queryKey[0] === "dashboard" && q.state.status === "success",
+    // A payment or Gate Exit in flight is never written to the device.
+    shouldDehydrateMutation: () => false,
   },
 };
 

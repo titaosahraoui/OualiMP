@@ -5,8 +5,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router-dom";
 
+import { isOffline } from "../api/queryClient";
 import { ApiError, errorMessage } from "../api/errors";
 import { formatDateTime, formatDayMonthTime, formatDzd, formatM3 } from "../format";
+import { InstallGuide } from "../install/InstallGuide";
 import { EnableNotificationsCard } from "../notifications/EnableNotificationsCard";
 import { OfflineScreen } from "../offline/OfflineScreen";
 import { retryNow } from "../offline/probe";
@@ -152,6 +154,8 @@ export function DashboardPage() {
   const dashboard = useDashboard(period);
   const d = dashboard.data;
   const online = useOnline();
+  // A read that failed for lack of network is not an error to show: keep the saved figures, or say we are offline.
+  const offlineError = isOffline(dashboard.error);
   const queryClient = useQueryClient();
   // Read on the first render, so a phone never flashes the wide table before the cards.
   const phone = useMediaQuery("(max-width: 48em)", undefined, { getInitialValueInEffect: false });
@@ -166,24 +170,25 @@ export function DashboardPage() {
       </Group>
 
       <EnableNotificationsCard />
+      <InstallGuide />
 
-      {dashboard.error && (
+      {dashboard.error && !offlineError && (
         <Alert color="red" role="alert">
           {errorMessage(dashboard.error instanceof ApiError ? dashboard.error.code : "network")}
         </Alert>
       )}
 
-      {dashboard.isPending && !online && !d && <OfflineScreen onRetry={() => retryNow(queryClient)} />}
-      {dashboard.isPending && online && (
+      {!d && (!online || offlineError) && <OfflineScreen onRetry={() => retryNow(queryClient)} />}
+      {dashboard.isPending && online && !offlineError && (
         <>
           <StatCardsSkeleton />
           <CardListSkeleton rows={2} height={phone ? 120 : 160} />
         </>
       )}
 
-      {d && !dashboard.error && (
+      {d && (!dashboard.error || offlineError) && (
         <>
-          {!online && (
+          {(!online || offlineError) && (
             <Text size="sm" c="dimmed">
               {t("dashboard.asOf", { when: formatDayMonthTime(dashboard.dataUpdatedAt) })}
             </Text>

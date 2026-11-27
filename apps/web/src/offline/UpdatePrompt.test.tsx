@@ -54,6 +54,25 @@ describe("UpdatePrompt", () => {
     expect(updateServiceWorker).not.toHaveBeenCalled();
   });
 
+  it("an update check that rejects offline is swallowed", async () => {
+    mockSW(false);
+    const update = vi.fn().mockRejectedValue(new TypeError("offline"));
+    const unhandled = vi.fn();
+    process.on("unhandledRejection", unhandled);
+    try {
+      renderPrompt();
+      const options = vi.mocked(useRegisterSW).mock.calls.at(-1)![0]!;
+      act(() => options.onRegisteredSW!("/sw.js", { update } as unknown as ServiceWorkerRegistration));
+      Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
+      document.dispatchEvent(new Event("visibilitychange"));
+      expect(update).toHaveBeenCalledTimes(1);
+      await new Promise((r) => setTimeout(r, 20));
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      process.off("unhandledRejection", unhandled);
+    }
+  });
+
   it("checks for updates hourly and when the app becomes visible, and cleans up", () => {
     vi.useFakeTimers();
     try {

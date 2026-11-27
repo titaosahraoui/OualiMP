@@ -9,5 +9,5 @@ export function isIosSafari(): boolean {
   const ua = navigator.userAgent;
   // iPadOS 13+ reports itself as a Mac, but a Mac has no touch screen.
   const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  return ios && !/CriOS|FxiOS|EdgiOS/.test(ua);
+  return ios && !/CriOS|FxiOS|EdgiOS|GSA|FBAN|FBAV|Instagram|OPiOS|Line\/|DuckDuckGo/.test(ua);
 }

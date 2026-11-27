@@ -19,3 +19,12 @@ export function useNothingToShow(): boolean {
     },
   );
 }
+
+/** True when some query under `key` (e.g. "dashboard") holds data: that page shows it rather than an offline screen. */
+export function useHasDataFor(key: string): boolean {
+  const cache = useQueryClient().getQueryCache();
+  return useSyncExternalStore(
+    (listener) => cache.subscribe(() => queueMicrotask(listener)),
+    () => cache.findAll({ queryKey: [key], type: "active" }).some((q) => q.state.data !== undefined),
+  );
+}

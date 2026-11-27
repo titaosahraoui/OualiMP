@@ -62,8 +62,6 @@
     -webkit-backdrop-filter: saturate(180%) blur(20px);
     backdrop-filter: saturate(180%) blur(20px);
     border-top: 0.5px solid var(--mantine-color-default-border);
-  }
-  .tabbar {
     transition: transform 0.2s ease;
   }
   .tabbar[data-hidden="true"] {

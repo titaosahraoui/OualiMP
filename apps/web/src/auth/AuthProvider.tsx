@@ -16,7 +16,7 @@ import { api, SESSION_LOST_EVENT } from "../api/client";
 import { ApiError, errorCode } from "../api/errors";
 import { applyAppBadge } from "../notifications/useAppBadge";
 import { currentSubscription, unsubscribePush } from "../notifications/push";
-import { wipeDeviceData } from "../offline/persist";
+import { persister, wipeDeviceData } from "../offline/persist";
 
 export type Me = components["schemas"]["MeOut"];
 export type Role = Me["role"];
@@ -67,6 +67,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const onSessionLost = () => {
       if (signedIn.current) setExpired(true);
       dropSession(queryClient);
+      // The saved dashboard belongs to the session that ended; best effort, the next login also starts clean.
+      void Promise.resolve(persister.removeClient()).catch((e: unknown) =>
+        console.error("Could not wipe the data saved on this device", e),
+      );
     };
     window.addEventListener(SESSION_LOST_EVENT, onSessionLost);
     return () => window.removeEventListener(SESSION_LOST_EVENT, onSessionLost);

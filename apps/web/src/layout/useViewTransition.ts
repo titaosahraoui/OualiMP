@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, type MouseEvent } from "react";
 import { flushSync } from "react-dom";
 import { useNavigate } from "react-router-dom";
 
@@ -22,5 +22,14 @@ export function useViewTransition() {
     },
     [navigate],
   );
-  return { go };
+  /** A link's onClick: a plain left click goes through `go`; a modified click (new tab, etc.) is left to the browser. */
+  const onLinkClick = useCallback(
+    (to: string) => (e: MouseEvent<HTMLElement>) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      go(to);
+    },
+    [go],
+  );
+  return { go, onLinkClick };
 }

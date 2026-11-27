@@ -3,6 +3,7 @@ import { screen, waitFor } from "@testing-library/react";
 import { get } from "idb-keyval";
 import { http, HttpResponse } from "msw";
 
+import { SESSION_LOST_EVENT } from "../api/client";
 import { createQueryClient } from "../api/queryClient";
 import { dashboardFixture } from "../test/dashboardFixture";
 import { renderApp } from "../test/render";
@@ -58,6 +59,16 @@ describe("persisted dashboard", () => {
     expect(await get(KEY)).toBeUndefined();
   });
 
+  it("never saves a mutation in flight", async () => {
+    const qc = createQueryClient();
+    qc.setQueryData(["dashboard", "a", "b"], dashboardFixture());
+    void qc.getMutationCache().build(qc, { mutationKey: ["pay"], mutationFn: () => new Promise(() => {}) }).execute({ amount: 123456 });
+    await persistQueryClientSave({ queryClient: qc, ...persistOptions });
+    const raw = await get<string>(KEY);
+    expect(raw).not.toContain("123456");
+    expect(raw).not.toContain("mutations\":[{");
+  });
+
   it("the same build restores it", async () => {
     await savedWith();
     const fresh = createQueryClient();
@@ -83,5 +94,18 @@ describe("logout in the app", () => {
     await user.click(await screen.findByRole("button", { name: "Se déconnecter" }));
     await waitFor(() => expect(loggedOut).toBe(true));
     expect(err).toHaveBeenCalled();
+  });
+});
+
+describe("session lost", () => {
+  it("wipes the saved dashboard from the device", async () => {
+    mockMe(ADMIN);
+    await savedWith();
+    renderApp("/");
+    await screen.findByRole("heading", { name: /Tableau de bord|Accueil/ }).catch(() => undefined);
+    const spy = vi.spyOn(persister, "removeClient");
+    window.dispatchEvent(new Event(SESSION_LOST_EVENT));
+    await waitFor(() => expect(spy).toHaveBeenCalled());
+    await waitFor(async () => expect(await get(KEY)).toBeUndefined());
   });
 });

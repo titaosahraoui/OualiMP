@@ -33,7 +33,7 @@ import { NotificationsSwitch } from "../notifications/NotificationsSwitch";
 import { useAppBadge } from "../notifications/useAppBadge";
 import { OfflineBanner } from "../offline/OfflineBanner";
 import { OfflineScreen } from "../offline/OfflineScreen";
-import { useNothingToShow } from "../offline/useNothingToShow";
+import { useHasDataFor, useNothingToShow } from "../offline/useNothingToShow";
 import { retryNow, useOfflineProbe } from "../offline/probe";
 import { useOnline } from "../offline/useOnline";
 import { ApprovalsBadge } from "./ApprovalsBadge";
@@ -121,8 +121,10 @@ export function AppShell() {
   // Only the Admin has an À valider inbox; the Home Screen badge mirrors the nav badge.
   useAppBadge(useApprovalsCount(user?.role === "admin"));
   const nothingToShow = useNothingToShow();
+  const dashboardHasData = useHasDataFor("dashboard");
   // The dashboard keeps its own saved-data view offline; every other page without data gets the retry screen.
-  const offlineScreen = !online && location.pathname !== "/admin/dashboard" && nothingToShow;
+  const onDashboard = location.pathname === "/admin/dashboard";
+  const offlineScreen = !online && !onDashboard && nothingToShow;
   const [opened, { toggle, close }] = useDisclosure();
   const [moreOpened, more] = useDisclosure();
   const phone = useMediaQuery("(max-width: 48em)");
@@ -295,8 +297,8 @@ export function AppShell() {
           <Box mb="md" style={{ position: "sticky", top: "var(--app-shell-header-offset, 0px)", zIndex: 10 }}>
             <OfflineBanner
               onRetry={
-                offlineScreen
-                  ? undefined // the screen below has its own Réessayer
+                offlineScreen || (onDashboard && !dashboardHasData)
+                  ? undefined // the screen below (or the dashboard's own) has its Réessayer
                   : () => retryNow(queryClient)
               }
             />

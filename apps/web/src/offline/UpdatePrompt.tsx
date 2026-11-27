@@ -9,6 +9,14 @@ const HOUR_MS = 60 * 60_000;
 export function UpdatePrompt() {
   const { t } = useTranslation();
   const registration = useRef<ServiceWorkerRegistration | undefined>(undefined);
+  // Offline, update() rejects: nobody is waiting on it, so the failure is swallowed.
+  const check = useRef(async () => {
+    try {
+      await registration.current?.update();
+    } catch {
+      // still offline; the next check tries again
+    }
+  });
   const timer = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
   const {
     needRefresh: [needRefresh, setNeedRefresh],
@@ -17,13 +25,13 @@ export function UpdatePrompt() {
     onRegisteredSW(_url, r) {
       registration.current = r;
       clearInterval(timer.current);
-      timer.current = setInterval(() => void r?.update(), HOUR_MS);
+      timer.current = setInterval(() => void check.current(), HOUR_MS);
     },
   });
 
   useEffect(() => {
     const onVisible = () => {
-      if (document.visibilityState === "visible") void registration.current?.update();
+      if (document.visibilityState === "visible") void check.current();
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => {
