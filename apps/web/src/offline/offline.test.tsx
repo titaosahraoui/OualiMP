@@ -192,3 +192,39 @@ it("a page that never loaded gets the retry screen even though the Admin's badge
   expect(await screen.findByText("Pas de connexion")).toBeInTheDocument(); // the retry screen
   expect(screen.getByRole("button", { name: "Réessayer" })).toBeInTheDocument();
 });
+
+it("on the Approvals page, whose own query never loaded, the badge sharing it does not hide the retry screen", async () => {
+  server.use(http.get("*/api/*", () => HttpResponse.error()));
+  mockMe(ADMIN);
+  renderApp("/admin/approvals");
+  expect(await screen.findByText("Pas de connexion")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Réessayer" })).toBeInTheDocument();
+});
+
+it("on the Cash desk, data the shell badge shares stays on screen when the network drops", async () => {
+  let down = false;
+  const QUEUE_ITEM = {
+    order_id: "o1",
+    increase_id: null,
+    number: "CMD-P1-2026-000001",
+    plant_name: "Centrale 1",
+    customer_id: "c1",
+    customer_name: "Sarl Batir",
+    since: "2026-01-05T09:00:00Z",
+    total_ttc: "119952.00",
+    paid: "0.00",
+    left_to_pay: "119952.00",
+  };
+  server.use(
+    http.get("*/api/cash-queue", () => HttpResponse.json([QUEUE_ITEM])),
+    http.get("*/api/*", () => (down ? HttpResponse.error() : undefined)),
+  );
+  mockMe(cashier);
+  const { user } = renderApp("/cash");
+  expect(await screen.findByText("CMD-P1-2026-000001")).toBeInTheDocument();
+  down = true;
+  await user.click(screen.getByRole("button", { name: "Actualiser" }));
+  expect(await screen.findByText("Hors ligne")).toBeInTheDocument();
+  expect(screen.getByText("CMD-P1-2026-000001")).toBeVisible();
+  expect(screen.queryByText("Pas de connexion")).toBeNull();
+});
