@@ -58,6 +58,7 @@ export function WalkInFields({
         label={t("orders.walkIn.phone")}
         description={t("orders.walkIn.phoneHint")}
         inputMode="tel"
+        autoComplete="tel"
         value={value.phone}
         onChange={(e) => onChange({ ...value, phone: e.currentTarget.value })}
       />

@@ -178,6 +178,7 @@ function PriceListForm({
       key={opts.key ?? label}
       label={label}
       inputMode="decimal"
+      enterKeyHint="done"
       value={value}
       error={fieldError(value)}
       onChange={(e) => set(e.currentTarget.value)}

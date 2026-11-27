@@ -63,6 +63,12 @@
     backdrop-filter: saturate(180%) blur(20px);
     border-top: 0.5px solid var(--mantine-color-default-border);
   }
+  .tabbar {
+    transition: transform 0.2s ease;
+  }
+  .tabbar[data-hidden="true"] {
+    transform: translateY(100%);
+  }
   .tabbar-tab {
     flex: 1;
     min-width: 0;

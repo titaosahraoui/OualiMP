@@ -169,6 +169,7 @@ function DiscountModal({ order, onClose }: { order: Order; onClose: () => void }
           <TextInput
             label={t("orders.discount")}
             inputMode="decimal"
+            enterKeyHint="done"
             value={value}
             error={value.trim() && parsed === null ? t("orders.discountInvalid") : undefined}
             onChange={(e) => setValue(e.currentTarget.value)}

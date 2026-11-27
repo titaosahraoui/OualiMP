@@ -96,6 +96,7 @@ export function AdjustmentModal({
           <TextInput
             label={t("adjustments.creditAmount")}
             inputMode="decimal"
+            enterKeyHint="done"
             value={credit}
             error={creditError}
             onChange={(e) => setCredit(e.currentTarget.value)}

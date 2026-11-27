@@ -31,6 +31,8 @@ export function CustomersPage() {
       <TextInput
         label={t("customers.search")}
         description={t("customers.searchHelp")}
+        type="search"
+        enterKeyHint="search"
         value={text}
         onChange={(e) => setText(e.currentTarget.value)}
         data-autofocus

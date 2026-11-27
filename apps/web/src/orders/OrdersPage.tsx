@@ -60,7 +60,7 @@ export function OrdersPage() {
           data={plants.map((p) => ({ value: p.id, label: `${p.code} — ${p.name}` }))}
           onChange={setPlantId}
         />
-        <TextInput label={t("orders.searchNumber")} value={text} onChange={(e) => setText(e.currentTarget.value)} />
+        <TextInput label={t("orders.searchNumber")} type="search" enterKeyHint="search" value={text} onChange={(e) => setText(e.currentTarget.value)} />
       </SimpleGrid>
       {orders.isError && (
         <Alert color="red" role="alert">

@@ -105,3 +105,17 @@ it("the login button is disabled until both fields are filled", async () => {
   await user.type(screen.getByLabelText("Mot de passe"), "x");
   expect(button).toBeEnabled();
 });
+
+it("fields carry autofill hints", async () => {
+  renderApp("/login");
+  const username = await screen.findByLabelText("Nom d'utilisateur");
+  expect(username).toHaveAttribute("autocomplete", "username");
+  expect(username).toHaveAttribute("autocapitalize", "none");
+  expect(username).toHaveAttribute("autocorrect", "off");
+  expect(username).toHaveAttribute("spellcheck", "false");
+  expect(username).toHaveAttribute("enterkeyhint", "next");
+  const password = screen.getByLabelText("Mot de passe");
+  expect(password).toHaveAttribute("autocomplete", "current-password");
+  expect(password).toHaveAttribute("enterkeyhint", "go");
+  expect(username.closest("form")).not.toBeNull();
+});

@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 
 import { renderApp } from "../test/render";
 import { ADMIN, mockMe } from "../test/server";
@@ -40,5 +40,28 @@ describe("on a phone", () => {
     const tabs = await screen.findByRole("navigation", { name: "Onglets" });
     expect(within(tabs).getByRole("link", { name: /À valider/ })).toHaveAttribute("aria-current", "page");
     expect(within(tabs).getByRole("link", { name: "Commandes" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("hides while the keyboard is open", async () => {
+    const vv = Object.assign(new EventTarget(), { height: 800 });
+    Object.defineProperty(window, "visualViewport", { value: vv, configurable: true });
+    try {
+      mockMe(ADMIN);
+      renderApp("/admin/dashboard");
+      const tabs = await screen.findByRole("navigation", { name: "Onglets" });
+      expect(tabs).not.toHaveAttribute("data-hidden");
+      act(() => {
+        vv.height = 300;
+        vv.dispatchEvent(new Event("resize"));
+      });
+      expect(tabs).toHaveAttribute("data-hidden", "true");
+      act(() => {
+        vv.height = window.innerHeight;
+        vv.dispatchEvent(new Event("resize"));
+      });
+      expect(tabs).not.toHaveAttribute("data-hidden");
+    } finally {
+      Reflect.deleteProperty(window, "visualViewport");
+    }
   });
 });

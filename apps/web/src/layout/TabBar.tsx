@@ -5,14 +5,16 @@ import { Link } from "react-router-dom";
 import { IconDots } from "../icons";
 import { ApprovalsBadge } from "./ApprovalsBadge";
 import type { Tab } from "./nav";
+import { useKeyboardOpen } from "./useKeyboardOpen";
 
 type Props = { tabs: Tab[]; activeTo: string | undefined; onMore: () => void };
 
 /** The phone's bottom tab bar, iOS style: an icon over a small label, the open page in the primary colour. */
 export function TabBar({ tabs, activeTo, onMore }: Props) {
   const { t } = useTranslation();
+  const keyboardOpen = useKeyboardOpen();
   return (
-    <nav className="tabbar" aria-label={t("shell.tabs")}>
+    <nav className="tabbar" data-hidden={keyboardOpen ? "true" : undefined} aria-label={t("shell.tabs")}>
       {tabs.map((tab) => {
         if (tab === "more") {
           return (

@@ -54,6 +54,10 @@ export function LoginPage() {
             <TextInput
               label={t("login.username")}
               autoComplete="username"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              enterKeyHint="next"
               autoFocus
               value={username}
               onChange={(e) => setUsername(e.currentTarget.value)}
@@ -61,6 +65,7 @@ export function LoginPage() {
             <PasswordInput
               label={t("login.password")}
               autoComplete="current-password"
+              enterKeyHint="go"
               value={password}
               onChange={(e) => setPassword(e.currentTarget.value)}
             />

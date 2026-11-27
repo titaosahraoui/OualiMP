@@ -117,6 +117,7 @@ export function DepositPage() {
                   description={t("cash.amountHelp")}
                   size="lg"
                   inputMode="decimal"
+                  enterKeyHint="done"
                   value={amount}
                   error={amountError}
                   onChange={(e) => setAmount(e.currentTarget.value)}

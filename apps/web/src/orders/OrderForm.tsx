@@ -277,6 +277,7 @@ export function OrderForm() {
                   <TextInput
                     label={t("orders.discount")}
                     inputMode="decimal"
+                    enterKeyHint="done"
                     value={discount}
                     description={ceiling?.discount_max_pct ? t("orders.discountCeiling", { max: formatPct(ceiling.discount_max_pct) }) : undefined}
                     error={discountError}

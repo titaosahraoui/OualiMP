@@ -108,6 +108,7 @@ export function CustomerForm({
           <TextInput
             label={t("customers.phone")}
             inputMode="tel"
+            autoComplete="tel"
             value={phone}
             onChange={(e) => setPhone(e.currentTarget.value)}
           />

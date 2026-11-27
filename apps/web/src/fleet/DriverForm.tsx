@@ -78,7 +78,7 @@ function DriverFormBody({ onClose, onSaved, initial }: Omit<Props, "opened">) {
           </Alert>
         )}
         <TextInput label={t("fleet.drivers.fullName")} value={fullName} maxLength={80} onChange={(e) => setFullName(e.currentTarget.value)} data-autofocus />
-        <TextInput label={t("fleet.phone")} value={phone} maxLength={20} onChange={(e) => setPhone(e.currentTarget.value)} />
+        <TextInput label={t("fleet.phone")} inputMode="tel" autoComplete="tel" value={phone} maxLength={20} onChange={(e) => setPhone(e.currentTarget.value)} />
         <Select
           label={t("fleet.drivers.employer")}
           allowDeselect={false}

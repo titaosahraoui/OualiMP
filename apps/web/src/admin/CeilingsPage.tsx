@@ -67,6 +67,7 @@ function CeilingForm({ ceiling, onClose }: { ceiling: Ceiling; onClose: () => vo
             label={t("ceilings.discountLabel")}
             description={t("ceilings.discountHelp")}
             inputMode="decimal"
+            enterKeyHint="done"
             value={discount}
             error={fieldError(discount, discountValue)}
             onChange={(e) => setDiscount(e.currentTarget.value)}
