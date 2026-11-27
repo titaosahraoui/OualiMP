@@ -6,6 +6,7 @@ To shorten the commands, set this once per shell:
 
 ```sh
 cd /opt/oualimp
+export GIT_SHA=$(git rev-parse --short HEAD)   # the deployed commit; compose.prod.yml refuses to run without it
 DC="docker compose -f infrastructure/docker/compose.prod.yml --env-file infrastructure/docker/.env"
 ```
 
@@ -65,7 +66,7 @@ Do these in order, the week before the first real day:
 ## 4. Updating to a new version
 
 1. `sh infrastructure/ops/backup.sh`. Don't continue unless it prints `backup written`.
-2. `git pull`
+2. `git pull`, then set the build id again: `export GIT_SHA=$(git rev-parse --short HEAD)`. It is baked into the web build, so devices drop the dashboard they saved under the old version; a stale value would keep it.
 3. `$DC up -d --build --wait`. The `migrate` service runs the new migrations before the API starts; if it fails, the API is not started and `$DC logs migrate` says why. If the API stays unhealthy, read `$DC logs api`: `/api/health` answers 503 `database_unavailable` (logged with its cause) while the API cannot reach the database, whereas `/api/health/live` only checks that the process answers.
 4. `sh infrastructure/docker/smoke.sh https://<domain>`
 5. If the new version is broken, `git checkout <previous tag or commit>` and repeat step 3. If a migration already ran and the old version refuses the database, restore the backup from step 1 (section 6).
@@ -164,7 +165,7 @@ $DC exec api oualimp gen-vapid-keys
 
 It prints two lines, `OUALIMP_VAPID_PUBLIC_KEY=…` and `OUALIMP_VAPID_PRIVATE_KEY=…`. Paste them into `infrastructure/docker/.env` with the other secrets, and add a contact so the push services can reach you: `OUALIMP_VAPID_SUBJECT=mailto:it@example.dz`. Keep the private key like a password (also in the password manager that holds the other secrets). Then `$DC up -d` to restart the `api` with the new values. Admins turn notifications on from the app itself (on iOS the app must first be added to the Home Screen).
 
-**Rotating the keys removes every subscription.** A subscription is tied to the public key it was made with: with a new pair, every existing one is refused by the push service, and the API deletes it on the first 404/410. Plan for it: after a rotation each Admin must turn notifications on again in the app. To clear them at once instead of waiting for the refusals:
+**Rotating the keys invalidates every subscription.** A subscription is tied to the public key it was made with: with a new pair, the push services refuse every existing one with 401 or 403, not 404/410, so the API does not delete them by itself and they stay as dead rows (`push_failed` in the logs). After a rotation you **must** clear them, and each Admin must then turn notifications on again in the app:
 
 ```sh
 $DC exec db psql -U oualimp -d oualimp -c "delete from push_subscription"

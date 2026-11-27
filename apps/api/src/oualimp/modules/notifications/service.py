@@ -28,7 +28,7 @@ from oualimp.modules.notifications.sender import Target
 logger = logging.getLogger("oualimp.notifications")
 
 Kind = Literal["override_requested", "refund_decision_pending"]
-TITLES: dict[str, str] = {
+TITLES: dict[Kind, str] = {
     "override_requested": "Dérogation demandée",
     "refund_decision_pending": "Remboursement à décider",
 }

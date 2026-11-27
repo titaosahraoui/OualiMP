@@ -42,7 +42,8 @@ The stack is PostgreSQL + API + Caddy (TLS, serves the web build, proxies `/api`
 
 ```bash
 cp infrastructure/docker/.env.example infrastructure/docker/.env   # set OUALIMP_DOMAIN, POSTGRES_PASSWORD and APP_DB_PASSWORD
-GIT_SHA=$(git rev-parse --short HEAD) docker compose -f infrastructure/docker/compose.prod.yml --env-file infrastructure/docker/.env up -d --build --wait
+export GIT_SHA=$(git rev-parse --short HEAD)   # required: the web build id
+docker compose -f infrastructure/docker/compose.prod.yml --env-file infrastructure/docker/.env up -d --build --wait
 sh infrastructure/docker/smoke.sh https://<your-domain>   # checks the API (process and database) and the web app over HTTPS
 ```
 

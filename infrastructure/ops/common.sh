@@ -17,6 +17,10 @@ BACKUP_REMOTE="${BACKUP_REMOTE-$(env_value BACKUP_REMOTE)}"
 RETENTION_DAYS=30
 DB_NAME="${DB_NAME:-oualimp}"  # the database backed up (the Compose stack's; override only for testing)
 
+# Compose reads the whole file on every command, and compose.prod.yml requires GIT_SHA (the web build id).
+# Only a build uses its value; for backups and checks any non-empty value will do.
+export GIT_SHA="${GIT_SHA:-$(git rev-parse --short HEAD 2>/dev/null || echo unknown)}"
+
 dc() {
   if [ -f "$ENV_FILE" ]; then
     docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" "$@"

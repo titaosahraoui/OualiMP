@@ -58,3 +58,9 @@ def test_api_gets_the_vapid_settings_and_only_the_api():
         assert key in env, key
         assert "${" + key in str(env[key])  # from .env, never written into the compose file
     assert not any("VAPID" in k for name in ("db", "migrate", "caddy") for k in services[name].get("environment", {}))
+
+
+def test_the_web_build_id_is_required_not_defaulted():
+    """An unset GIT_SHA must fail the build, or every deploy would share one id and old saved dashboards would be kept."""
+    build_id = compose()["services"]["caddy"]["build"]["args"]["VITE_BUILD_ID"]
+    assert build_id == "${GIT_SHA:?set GIT_SHA to the deployed commit}"
