@@ -22,6 +22,10 @@ class SuggestedTruckOut(BaseModel):
     rented: bool
 
 
+class PlannedTruckOut(SuggestedTruckOut):
+    trips: int
+
+
 class SuggestedPumpOut(BaseModel):
     id: uuid.UUID
     label: str
@@ -32,8 +36,9 @@ class SuggestedPumpOut(BaseModel):
 class DeliverySuggestionOut(BaseModel):
     trucks: list[SuggestedTruckOut]
     busy_trucks: int
-    load_m3: Quantity | None
+    plan: list[PlannedTruckOut]
     rotations: int | None
+    capacity_m3: Quantity | None
     pumps: list[SuggestedPumpOut]
     busy_pumps: int
 
@@ -55,13 +60,14 @@ def delivery_suggestion(
     db: Session = Depends(get_db),
     me: CurrentUser = TAKERS,
 ) -> DeliverySuggestionOut:
-    """Free trucks (with rotations for `quantity_m3`) and free Pumps of the Plant, for the order form."""
+    """Free trucks, a plan of which to send for `quantity_m3`, and free Pumps of the Plant, for the order form."""
     s = suggest_delivery(db, plant_id, quantity_m3, me)
     return DeliverySuggestionOut(
         trucks=[_truck(t) for t in s.trucks],
         busy_trucks=s.busy_trucks,
-        load_m3=s.load_m3,
+        plan=[PlannedTruckOut(**_truck(p.truck).model_dump(), trips=p.trips) for p in s.plan],
         rotations=s.rotations,
+        capacity_m3=s.capacity_m3,
         pumps=[_pump(p) for p in s.pumps],
         busy_pumps=s.busy_pumps,
     )

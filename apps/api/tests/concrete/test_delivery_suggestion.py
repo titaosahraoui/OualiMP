@@ -1,9 +1,11 @@
+import uuid
 from datetime import UTC, datetime
 from decimal import Decimal
 
 from conftest import client_as
 from sqlalchemy import select
 
+from fleet.helpers import lessor
 from concrete.helpers import confirmed_order, fleet_pair, make_order, priced_plant
 from oualimp.modules.fleet import Ownership, Vehicle, VehicleKind, plate_key
 from oualimp.modules.identity import Plant, Role
@@ -12,7 +14,7 @@ from oualimp.modules.identity import Plant, Role
 def vehicle(db, plant, kind=VehicleKind.MIXER_TRUCK, plate="11111-120-16", capacity="8.00", **kw) -> Vehicle:
     v = Vehicle(
         kind=kind,
-        ownership=Ownership.OWNED,
+        ownership=kw.pop("ownership", Ownership.OWNED),
         plate=plate,
         plate_key=plate_key(plate),
         label=kw.pop("label", "Toupie"),
@@ -31,20 +33,66 @@ def suggest(client, plant, quantity="30.00"):
     return r.json()
 
 
-def test_available_trucks_and_rotations_with_the_largest_load(agent_client, db):
+def plan_of(s):
+    return {(t["id"], t["trips"]) for t in s["plan"]}
+
+
+def test_available_trucks_and_a_plan_that_wastes_least_capacity(agent_client, db):
     plant, _, _ = priced_plant(db)
     small = vehicle(db, plant, plate="11111-120-16", capacity="8.00", label="Toupie A")
     big = vehicle(db, plant, plate="22222-120-16", capacity="12.00", label="Toupie B")
-    s = suggest(agent_client, plant, "30.00")
+    s = suggest(agent_client, plant, "6.00")
     assert [t["id"] for t in s["trucks"]] == [str(small.id), str(big.id)]
-    assert (s["load_m3"], s["rotations"], s["busy_trucks"]) == ("12.00", 3, 0)
-    assert s["trucks"][1] == {
-        "id": str(big.id),
-        "label": "Toupie B",
-        "plate": "22222-120-16",
-        "capacity_m3": "12.00",
+    assert (s["rotations"], s["capacity_m3"], s["busy_trucks"]) == (1, "8.00", 0)
+    assert plan_of(s) == {(str(small.id), 1)}
+    assert s["plan"][0] == {
+        "id": str(small.id),
+        "label": "Toupie A",
+        "plate": "11111-120-16",
+        "capacity_m3": "8.00",
         "rented": False,
+        "trips": 1,
     }
+
+
+def test_two_trucks_of_8_beat_two_of_12_for_16(agent_client, db):
+    plant, _, _ = priced_plant(db)
+    a = vehicle(db, plant, plate="11111-120-16", capacity="12.00")
+    b = vehicle(db, plant, plate="22222-120-16", capacity="12.00")
+    c = vehicle(db, plant, plate="33333-120-16", capacity="8.00")
+    d = vehicle(db, plant, plate="44444-120-16", capacity="8.00")
+    s = suggest(agent_client, plant, "16.00")
+    assert (s["rotations"], s["capacity_m3"]) == (2, "16.00")
+    assert plan_of(s) == {(str(c.id), 1), (str(d.id), 1)}
+    assert {a.id, b.id}.isdisjoint({t["id"] for t in s["plan"]})
+
+
+def test_fewer_rotations_come_first(agent_client, db):
+    plant, _, _ = priced_plant(db)
+    vehicle(db, plant, plate="11111-120-16", capacity="6.00")
+    vehicle(db, plant, plate="22222-120-16", capacity="6.00")
+    big = vehicle(db, plant, plate="33333-120-16", capacity="12.00")
+    s = suggest(agent_client, plant, "11.00")  # 2 x 6 wastes 1 m3, like 1 x 12 - one rotation wins
+    assert (plan_of(s), s["rotations"]) == ({(str(big.id), 1)}, 1)
+
+
+def test_more_than_the_fleet_carries_takes_several_rounds(agent_client, db):
+    plant, _, _ = priced_plant(db)
+    a = vehicle(db, plant, plate="11111-120-16", capacity="8.00")
+    b = vehicle(db, plant, plate="22222-120-16", capacity="12.00")
+    s = suggest(agent_client, plant, "30.00")  # 20 m3 per round: 2 rounds, 8+8+12 = 28 < 30 -> 8+12+12
+    assert (s["rotations"], s["capacity_m3"]) == (3, "32.00")
+    assert plan_of(s) == {(str(a.id), 1), (str(b.id), 2)}
+
+
+def test_owned_trucks_are_sent_before_rented_ones(agent_client, admin_client, db):
+    plant, _, _ = priced_plant(db)
+    lz = lessor(admin_client)
+    rented = vehicle(db, plant, plate="11111-120-16", ownership=Ownership.RENTED, lessor_id=uuid.UUID(lz["id"]))
+    owned = vehicle(db, plant, plate="22222-120-16")
+    s = suggest(agent_client, plant, "7.00")
+    assert plan_of(s) == {(str(owned.id), 1)}
+    assert str(rented.id) not in {t["id"] for t in s["plan"]}
 
 
 def test_unavailable_trucks_are_left_out(agent_client, db):
@@ -56,7 +104,7 @@ def test_unavailable_trucks_are_left_out(agent_client, db):
     vehicle(db, plant, plate="22222-120-16", out_of_service_since=datetime(2026, 1, 1, tzinfo=UTC))
     vehicle(db, other, plate="33333-120-16")
     s = suggest(agent_client, plant)
-    assert (s["trucks"], s["rotations"], s["load_m3"]) == ([], None, None)
+    assert (s["trucks"], s["plan"], s["rotations"], s["capacity_m3"]) == ([], [], None, None)
 
 
 def test_a_truck_being_loaded_is_busy(agent_client, cashier_client, db, customer):

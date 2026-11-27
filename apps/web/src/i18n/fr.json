@@ -380,8 +380,8 @@
   "orders": {
     "suggestion": {
       "title": "Suggestion de livraison",
-      "rotations_one": "{{count}} rotation de {{load}}",
-      "rotations_other": "{{count}} rotations de {{load}}",
+      "rotations_one": "{{count}} rotation · {{capacity}} de capacité",
+      "rotations_other": "{{count}} rotations · {{capacity}} de capacité",
       "noTruck": "Aucune toupie libre à cette centrale",
       "trucks_one": "{{count}} toupie libre",
       "trucks_other": "{{count}} toupies libres",
