@@ -48,6 +48,10 @@ services:
       OUALIMP_COOKIE_SECURE: "true"
       OUALIMP_COMPANY_NAME: ${OUALIMP_COMPANY_NAME:-OualiMP}
       OUALIMP_LOG_LEVEL: ${OUALIMP_LOG_LEVEL:-INFO}
+      # Web Push (ADR 0005): both keys empty = push off. `oualimp gen-vapid-keys` makes the pair.
+      OUALIMP_VAPID_PUBLIC_KEY: ${OUALIMP_VAPID_PUBLIC_KEY:-}
+      OUALIMP_VAPID_PRIVATE_KEY: ${OUALIMP_VAPID_PRIVATE_KEY:-}
+      OUALIMP_VAPID_SUBJECT: ${OUALIMP_VAPID_SUBJECT:-mailto:admin@localhost}
     # Healthy = ready to serve: /api/health also checks the database as oualimp_app
     # (/api/health/live only checks that the process answers).
     healthcheck:

@@ -49,3 +49,12 @@ def test_caddy_serves_sw_uncached():
     assert "/assets/*" in caddy
     assert 'Cache-Control "public, max-age=31536000, immutable"' in caddy
     assert 'X-Frame-Options "DENY"' in caddy
+
+
+def test_api_gets_the_vapid_settings_and_only_the_api():
+    services = compose()["services"]
+    env = services["api"]["environment"]
+    for key in ("OUALIMP_VAPID_PUBLIC_KEY", "OUALIMP_VAPID_PRIVATE_KEY", "OUALIMP_VAPID_SUBJECT"):
+        assert key in env, key
+        assert "${" + key in str(env[key])  # from .env, never written into the compose file
+    assert not any("VAPID" in k for name in ("db", "migrate", "caddy") for k in services[name].get("environment", {}))

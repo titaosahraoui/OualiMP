@@ -159,3 +159,36 @@ def test_import_dry_run_writes_no_audit_event(db, tmp_path, capsys, monkeypatch)
     _importer(db)
     assert run(db, "import-customers", _csv(tmp_path), "--by", "importer") == 0
     assert "3 to create" in capsys.readouterr().out
+
+
+def test_gen_vapid_keys_prints_two_base64url_keys_that_match(db, capsys):
+    import base64
+    import re
+
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from py_vapid import Vapid02
+
+    assert run(db, "gen-vapid-keys") == 0
+    out = capsys.readouterr().out
+    public = re.search(r"^OUALIMP_VAPID_PUBLIC_KEY=([A-Za-z0-9_-]+)$", out, re.M).group(1)
+    private = re.search(r"^OUALIMP_VAPID_PRIVATE_KEY=([A-Za-z0-9_-]+)$", out, re.M).group(1)
+
+    def unb64(s: str) -> bytes:
+        return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
+
+    assert len(unb64(public)) == 65 and unb64(public)[0] == 4  # uncompressed P-256 point
+    # the form webpush(vapid_private_key=...) takes: it loads and gives back the printed public key
+    loaded = Vapid02.from_string(private)
+    point = loaded.private_key.public_key().public_bytes(
+        serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint
+    )
+    assert point == unb64(public)
+    assert isinstance(loaded.private_key, ec.EllipticCurvePrivateKey)
+
+
+def test_gen_vapid_keys_makes_a_new_pair_each_time(db, capsys):
+    run(db, "gen-vapid-keys")
+    first = capsys.readouterr().out
+    run(db, "gen-vapid-keys")
+    assert capsys.readouterr().out != first
