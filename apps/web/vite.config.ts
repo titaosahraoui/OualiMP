@@ -16,6 +16,8 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
     globals: true,
+    // jsdom only reads custom properties from the native layer; other CSS stays stubbed.
+    css: { include: /native\.css/ },
     // Run as the business does (UTC+1), so a day converted through a UTC instant fails here, not only in production.
     env: { TZ: "Africa/Algiers" },
     // Form tests type character by character; under parallel jsdom load they can pass 5 s.

@@ -8,3 +8,6 @@ createRoot(document.getElementById("root")!).render(
     <App />
   </StrictMode>,
 );
+
+// A passive touchstart listener makes :active press states work on iOS Safari.
+document.addEventListener("touchstart", () => {}, { passive: true });

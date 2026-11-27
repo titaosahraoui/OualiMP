@@ -23,3 +23,17 @@
     display: none !important;
   }
 }
+
+/* Standalone on a phone: .shell-main is the scroller, clear of the notch and the tab bar. */
+@media (display-mode: standalone) and (max-width: 48em) {
+  .shell-main {
+    height: 100vh;
+    height: -webkit-fill-available;
+    height: 100dvh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+    padding-top: calc(var(--app-shell-header-offset, 0px) + var(--safe-top));
+    padding-bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 16px);
+  }
+}
