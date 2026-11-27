@@ -1,3 +1,4 @@
+import json
 import uuid
 from collections.abc import Callable
 
@@ -8,7 +9,7 @@ from oualimp.db import get_db
 from oualimp.modules.identity.ceilings import get_role_ceiling
 from oualimp.modules.identity.deps import CurrentUser, get_current_user, get_settings_from_app
 from oualimp.modules.identity.models import User
-from oualimp.modules.identity.schemas import LoginIn, LogoutIn, MeOut, MyCeilingOut, PlantOut
+from oualimp.modules.identity.schemas import LoginIn, MeOut, MyCeilingOut, PlantOut
 from oualimp.modules.identity.service import authenticate
 from oualimp.modules.identity.sessions import (
     ABSOLUTE_LIFETIME,
@@ -59,11 +60,34 @@ def login(body: LoginIn, request: Request, response: Response, db: Session = Dep
     return me_out(user)
 
 
-@router.post("/logout", status_code=204)
+async def push_endpoint_in_body(request: Request) -> str | None:
+    """`{"endpoint": "..."}` from the logout body, read leniently: a missing, malformed or non-JSON body
+    (e.g. a `text/plain` sendBeacon) gives None and never a 422, so logout always goes through."""
+    try:
+        data = json.loads(await request.body() or b"null")
+    except Exception:
+        return None
+    endpoint = data.get("endpoint") if isinstance(data, dict) else None
+    return endpoint if isinstance(endpoint, str) else None
+
+
+LOGOUT_BODY = {
+    "requestBody": {
+        "required": False,
+        "content": {
+            "application/json": {
+                "schema": {"type": "object", "properties": {"endpoint": {"type": "string"}}},
+            }
+        },
+    }
+}
+
+
+@router.post("/logout", status_code=204, openapi_extra=LOGOUT_BODY)
 def logout(
     request: Request,
     response: Response,
-    body: LogoutIn | None = None,
+    body_endpoint: str | None = Depends(push_endpoint_in_body),
     x_push_endpoint: str | None = Header(default=None),
     db: Session = Depends(get_db),
 ) -> None:
@@ -71,7 +95,7 @@ def logout(
     too (the client deletes it first; this covers that call failing)."""
     token = request.cookies.get(COOKIE_NAME)
     if token:
-        endpoint = (body.endpoint if body else None) or x_push_endpoint
+        endpoint = body_endpoint or x_push_endpoint
         # Too long to be a push endpoint: ignored rather than refused, so logout still goes through.
         session = find_session(db, token) if endpoint and len(endpoint) <= MAX_ENDPOINT_LENGTH else None
         if session is not None:

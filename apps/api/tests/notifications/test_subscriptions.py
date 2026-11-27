@@ -1,5 +1,6 @@
 """Push subscriptions: each device's Web Push endpoint, tied to the user logged in on it (ADR 0005)."""
 
+import pytest
 from conftest import client_as, make_test_client
 from sqlalchemy import select
 
@@ -113,3 +114,25 @@ def test_logout_without_a_body_still_succeeds(db):
     assert admin.post("/api/auth/logout").status_code == 204
     assert admin.get("/api/auth/me").status_code == 401
     assert [s[:2] for s in subscriptions(db)] == [("admin", ENDPOINT)]
+
+
+@pytest.mark.parametrize(
+    "content,content_type",
+    [
+        (b"{not json", "application/json"),
+        (b'{"endpoint": 123}', "application/json"),
+        (b'["https://web.push.apple.com/x"]', "application/json"),
+        (b'{"endpoint": "' + ENDPOINT.encode() + b'"}', "text/plain;charset=UTF-8"),  # a sendBeacon
+        (b"", None),
+    ],
+    ids=["invalid-json", "wrong-type", "not-an-object", "text-plain", "no-body"],
+)
+def test_logout_always_succeeds_whatever_the_body(db, content, content_type):
+    admin = client_as(db, Role.ADMIN)
+    assert admin.put("/api/notifications/subscription", json=body()).status_code == 204
+    headers = {"Content-Type": content_type} if content_type else {}
+    r = admin.post("/api/auth/logout", content=content, headers=headers)
+    assert r.status_code == 204, r.text
+    assert admin.get("/api/auth/me").status_code == 401
+    expected = [] if content_type and content_type.startswith("text/plain") else [("admin", ENDPOINT)]
+    assert [s[:2] for s in subscriptions(db)] == expected

@@ -34,13 +34,17 @@ class Target:
 
 
 def host(endpoint: str) -> str:
-    return urlsplit(endpoint).hostname or "unknown"
+    """The push service's host, for logs; never raises (a malformed URL gives "?")."""
+    try:
+        return urlsplit(endpoint).hostname or "?"
+    except ValueError:
+        return "?"
 
 
 def dispatch(sub: Target, payload: dict[str, Any], session_factory: Callable[[], Session]) -> None:
     """Push `payload` to one device; a 404/410 deletes its subscription in a session of its own."""
-    settings = get_settings()
     try:
+        settings = get_settings()
         webpush(
             subscription_info={"endpoint": sub.endpoint, "keys": {"p256dh": sub.p256dh, "auth": sub.auth}},
             data=json.dumps(payload, ensure_ascii=False),

@@ -4,16 +4,16 @@ from sqlalchemy.orm import Session
 from oualimp.db import get_db
 from oualimp.modules.identity import CurrentUser, get_current_user
 from oualimp.modules.notifications.schemas import EndpointIn, SubscriptionIn, VapidKeyOut
+from oualimp.modules.notifications import service
 from oualimp.modules.notifications.service import forget_subscription, subscribe
 
 router = APIRouter(prefix="/notifications", tags=["notifications"])
 
 
 @router.get("/vapid-public-key", responses={401: {}})
-def vapid_public_key(request: Request, _: CurrentUser = Depends(get_current_user)) -> VapidKeyOut:
+def vapid_public_key(_: CurrentUser = Depends(get_current_user)) -> VapidKeyOut:
     """The key the browser subscribes with; null while push is off (no VAPID keys configured)."""
-    s = request.app.state.settings
-    return VapidKeyOut(key=s.vapid_public_key if s.vapid_public_key and s.vapid_private_key else None)
+    return VapidKeyOut(key=service.vapid_public_key())
 
 
 @router.put("/subscription", status_code=204, responses={401: {}})

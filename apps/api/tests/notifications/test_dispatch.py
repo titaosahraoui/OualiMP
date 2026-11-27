@@ -8,12 +8,14 @@ from types import SimpleNamespace
 
 from concrete.helpers import confirmed_order, make_order
 from conftest import make_user
+import pytest
 from pywebpush import WebPushException
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from oualimp.modules.cashdesk import request_override
-from oualimp.modules.identity import CurrentUser, User
-from oualimp.modules.notifications import PushSubscription, notify_admins, sender
+from oualimp.modules.identity import CurrentUser, Plant, User
+from oualimp.modules.notifications import PushSubscription, notify_admins, sender, service
 
 
 def subscribe(db, user: User, endpoint: str) -> PushSubscription:
@@ -195,13 +197,51 @@ def test_dispatch_sends_high_urgency_with_a_one_hour_ttl(db, push_on, inline_poo
 
 
 def test_no_keys_configured_means_no_calls_and_no_error(
-    db, sent, caplog, admin_client, cashier_client, agent_client, customer
+    db, sent, caplog, monkeypatch, admin_client, cashier_client, agent_client, customer
 ):
+    monkeypatch.setattr(service, "_off_logged", False)  # as in a fresh process
     subscribe(db, user(db, "admin"), "https://web.push.apple.com/admin-1")
     o = make_order(agent_client, db, customer)
     with caplog.at_level(logging.INFO, logger="oualimp.notifications"):
         assert cashier_client.post(f"/api/orders/{o['id']}/override-requests").status_code == 201
+        notify_admins(db, kind="override_requested", reference="C-0001", plant_code="P9")
+        db.commit()
     assert sent == []
+    assert [r.getMessage() for r in caplog.records if r.name == "oualimp.notifications"] == ["push_off"]
+
+
+def test_a_business_flush_error_reaches_the_caller_unchanged(db, push_on, sent, caplog, admin_client):
+    subscribe(db, user(db, "admin"), "https://web.push.apple.com/admin-1")
+    db.commit()
+    notify_admins(db, kind="override_requested", reference="C-0001", plant_code="P9")
+    db.add(Plant(code="DUP", name="A"))
+    db.add(Plant(code="DUP", name="B"))  # unique code: fails at the commit's flush
+    with caplog.at_level(logging.INFO, logger="oualimp.notifications"):
+        with pytest.raises(IntegrityError):
+            db.commit()
+    db.rollback()
+    assert sent == []
+    assert "push_prepare_failed" not in [r.getMessage() for r in caplog.records]
+
+
+def test_a_dispatch_that_raises_is_logged_and_does_not_propagate(db, push_on, monkeypatch, caplog, admin_client):
+    def boom(sub, payload, session_factory):
+        raise RuntimeError("secret detail https://web.push.apple.com/admin-1")
+
+    monkeypatch.setattr(sender, "dispatch", boom)
+    subscribe(db, user(db, "admin"), "https://web.push.apple.com/admin-1")
+    notify_admins(db, kind="override_requested", reference="C-0001", plant_code="P9")
+    with caplog.at_level(logging.WARNING, logger="oualimp.notifications"):
+        db.commit()  # does not raise
+    (record,) = [r for r in caplog.records if r.getMessage() == "push_dispatch_failed"]
+    assert (record.host, record.error) == ("web.push.apple.com", "RuntimeError")
+    assert "secret detail" not in str(vars(record))
+
+
+def test_the_log_host_never_raises():
+    assert sender.host("https://[x") == "?"
+    assert sender.host("not a url") == "?"
+    assert sender.host("https://fcm.googleapis.com/fcm/send/abc") == "fcm.googleapis.com"
 
 
 def test_a_rolled_back_savepoint_drops_only_what_it_queued(db, push_on, sent, admin_client):

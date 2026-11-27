@@ -2350,11 +2350,6 @@ export interface components {
             /** Username */
             username: string;
         };
-        /** LogoutIn */
-        LogoutIn: {
-            /** Endpoint */
-            endpoint?: string | null;
-        };
         /** MeOut */
         MeOut: {
             /** Full Name */
@@ -4161,7 +4156,9 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": components["schemas"]["LogoutIn"] | null;
+                "application/json": {
+                    endpoint?: string;
+                };
             };
         };
         responses: {

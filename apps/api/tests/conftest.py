@@ -40,6 +40,14 @@ def engine() -> Iterator[Engine]:
     eng.dispose()
 
 
+@pytest.fixture(autouse=True)
+def push_off(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Web Push is off in tests whatever a developer's .env says; tests/notifications opts in (`push_on`)."""
+    settings = get_settings()
+    monkeypatch.setattr(settings, "vapid_public_key", None)
+    monkeypatch.setattr(settings, "vapid_private_key", None)
+
+
 @pytest.fixture
 def db(engine: Engine) -> Iterator[Session]:
     """Session inside an outer transaction that is rolled back after each test.

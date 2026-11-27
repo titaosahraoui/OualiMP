@@ -93,7 +93,14 @@ def notify_admins(db: Session, *, kind: Kind, reference: str, plant_code: str) -
     )
 
 
+def vapid_public_key() -> str | None:
+    """The key browsers subscribe with; None while push is off."""
+    return get_settings().vapid_public_key if push_enabled() else None
+
+
 def push_enabled() -> bool:
+    # The process settings, as for the database connection (db.get_engine): the commit hooks run outside
+    # any request, so this module never reads app.state.settings.
     s = get_settings()
     return bool(s.vapid_public_key and s.vapid_private_key)
 
@@ -141,6 +148,14 @@ def _prepare(db: Session, message: dict[str, str]) -> tuple[list[Target], dict[s
     return targets, payload
 
 
+def _dispatch_logged(target: Target, payload: dict[str, Any], session_factory: sessionmaker[Session]) -> None:
+    """Runs on a pool thread, where nobody reads the future: an error is logged here or never seen."""
+    try:
+        sender.dispatch(target, payload, session_factory)
+    except Exception as e:
+        logger.warning("push_dispatch_failed", extra={"host": sender.host(target.endpoint), "error": type(e).__name__})
+
+
 def _within(tx: SessionTransaction | None, ended: SessionTransaction) -> bool:
     """Whether a message queued in savepoint `tx` (None: outside any) is undone when `ended` rolls back."""
     while tx is not None:
@@ -166,12 +181,14 @@ def install(session_factory: sessionmaker[Session]) -> None:
         if not push_enabled():
             _log_off_once()
             return
+        # The business changes flush here, outside the guard: their errors reach the caller unchanged.
+        db.flush()
         try:
             with db.begin_nested():
                 # Several in one transaction share the tag, so only the last would show anyway.
                 db.info[READY] = _prepare(db, queued[-1][1])
-        except Exception:
-            logger.exception("push_prepare_failed")
+        except Exception as e:  # the type only: a SQL error's text carries its parameters
+            logger.warning("push_prepare_failed", extra={"error": type(e).__name__})
 
     def after_commit(db: Session) -> None:
         if db.in_nested_transaction():
@@ -183,7 +200,7 @@ def install(session_factory: sessionmaker[Session]) -> None:
         try:
             pool = _pool()
             for target in targets:
-                pool.submit(sender.dispatch, target, payload, session_factory)
+                pool.submit(_dispatch_logged, target, payload, session_factory)
         except RuntimeError:  # the pool is shut down (interpreter exit): lost, like any failed push
             logger.warning("push_not_sent", extra={"reason": "pool_shut_down"})
 

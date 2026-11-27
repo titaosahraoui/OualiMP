@@ -2604,23 +2604,6 @@
         "title": "LoginIn",
         "type": "object"
       },
-      "LogoutIn": {
-        "properties": {
-          "endpoint": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Endpoint"
-          }
-        },
-        "title": "LogoutIn",
-        "type": "object"
-      },
       "MeOut": {
         "properties": {
           "full_name": {
@@ -7100,18 +7083,16 @@
           "content": {
             "application/json": {
               "schema": {
-                "anyOf": [
-                  {
-                    "$ref": "#/components/schemas/LogoutIn"
-                  },
-                  {
-                    "type": "null"
+                "properties": {
+                  "endpoint": {
+                    "type": "string"
                   }
-                ],
-                "title": "Body"
+                },
+                "type": "object"
               }
             }
-          }
+          },
+          "required": false
         },
         "responses": {
           "204": {
