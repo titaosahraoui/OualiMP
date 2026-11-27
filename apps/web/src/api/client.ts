@@ -1,5 +1,8 @@
 import { createApiClient } from "@oualimp/contracts";
 
+import { setOnline, isOnlineNow } from "../offline/useOnline";
+import { ApiError } from "./errors";
+
 /** Fired when the API says the session is gone (expired, revoked, or cookie dropped by the browser). */
 export const SESSION_LOST_EVENT = "oualimp:session-lost";
 
@@ -15,5 +18,25 @@ api.use({
       window.dispatchEvent(new Event(SESSION_LOST_EVENT));
     }
     return response;
+  },
+});
+
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+// Offline, a write fails here, before anything is sent: nothing that records money is ever queued or replayed.
+// A fetch that dies at the network flips the app offline; the next response flips it back.
+api.use({
+  onRequest({ request }) {
+    if (!isOnlineNow() && !SAFE_METHODS.has(request.method.toUpperCase())) throw new ApiError("offline");
+  },
+  onResponse({ response }) {
+    setOnline(true);
+    return response;
+  },
+  onError({ error }) {
+    if (error instanceof TypeError) {
+      setOnline(false);
+      return new ApiError("offline");
+    }
   },
 });

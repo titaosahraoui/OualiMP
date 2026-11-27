@@ -13,6 +13,12 @@
     "password": "Mot de passe",
     "submit": "Se connecter"
   },
+  "offline": {
+    "banner": "Hors ligne",
+    "title": "Pas de connexion",
+    "body": "Cette page ne peut pas être chargée sans réseau. Rien n'a été modifié.",
+    "retry": "Réessayer"
+  },
   "shell": {
     "logout": "Se déconnecter",
     "refresh": "Actualiser",
@@ -71,6 +77,7 @@
     "invalid_request": "Requête invalide, vérifiez les champs",
     "forbidden_role": "Vous n'avez pas accès à cette page",
     "network": "Serveur injoignable, vérifiez la connexion",
+    "offline": "Pas de connexion. Rien n'a été enregistré.",
     "unknown": "Une erreur inattendue s'est produite",
     "plant_code_taken": "Ce code de site existe déjà",
     "plant_code_invalid": "Code invalide : 1 à 6 lettres majuscules ou chiffres",

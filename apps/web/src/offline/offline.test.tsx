@@ -1,0 +1,111 @@
+import { act, screen, waitFor } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
+
+import { renderApp } from "../test/render";
+import { ADMIN, CASHIER, mockMe, server } from "../test/server";
+
+function setOnline(value: boolean) {
+  Object.defineProperty(window.navigator, "onLine", { configurable: true, value });
+  act(() => {
+    window.dispatchEvent(new Event(value ? "online" : "offline"));
+  });
+}
+
+afterEach(() => setOnline(true));
+
+const P1 = { id: "pl1", code: "P1", name: "Centrale 1" };
+const cashier = { ...CASHIER, plants: [P1] };
+const ORDER = {
+  id: "o1",
+  number: "CMD-P1-2026-000001",
+  kind: "sale",
+  status: "awaiting_payment",
+  plant: P1,
+  customer_id: "c1",
+  customer_name: "Sarl Batir",
+  internal_recipient: null,
+  destination: "Chantier Nord",
+  km: 20,
+  collected: false,
+  with_pump: false,
+  quantity_m3: "10.50",
+  product: { id: "p1", code: "B25", name: "Béton B25" },
+  admixture: null,
+  discount_pct: "0.00",
+  prices: { product_m3: "9000.00", transport_km: "30.00", pump_m3: "500.00", pump_km: "60.00", admixture_m3: null },
+  unit_price_ht: "9600.00",
+  pump_travel_ht: "0.00",
+  total_ht: "100800.00",
+  vat: "19152.00",
+  vat_rate: "19.00",
+  total_ttc: "119952.00",
+  created_at: "2026-01-05T09:00:00Z",
+  created_by_name: "Karim Commercial",
+  confirmed_at: null,
+  confirmed_by_name: null,
+  cancel_reason: null,
+};
+const PREVIEW = {
+  order_id: "o1",
+  number: ORDER.number,
+  customer_id: "c1",
+  customer_name: "Sarl Batir",
+  total_ttc: "119952.00",
+  paid: "0.00",
+  left_to_pay: "119952.00",
+  balance: "200000.00",
+  available_balance: "0.00",
+  balance_after: "80048.00",
+  covered: false,
+  override: null,
+  override_request: null,
+};
+
+it("a payment attempted offline fails and is not sent on reconnect", async () => {
+  mockMe(cashier);
+  let posts = 0;
+  server.use(
+    http.get("*/api/orders/o1/payment", () => HttpResponse.json(PREVIEW)),
+    http.get("*/api/orders/o1", () => HttpResponse.json(ORDER)),
+    http.post("*/api/orders/o1/payments", () => {
+      posts += 1;
+      return HttpResponse.json({ detail: "unknown" }, { status: 500 });
+    }),
+  );
+  const { user } = renderApp("/orders/o1");
+  expect(await screen.findByText("Reste à payer")).toBeInTheDocument();
+
+  setOnline(false);
+  await user.click(screen.getByRole("button", { name: "Encaisser" }));
+  expect(await screen.findByText("Pas de connexion. Rien n'a été enregistré.")).toBeInTheDocument();
+
+  setOnline(true);
+  await new Promise((r) => setTimeout(r, 300));
+  expect(posts).toBe(0);
+  expect(screen.queryByRole("status")).toBeNull();
+});
+
+it("another page offline shows the retry screen, and Réessayer loads it once the network is back", async () => {
+  let down = true;
+  // The whole network is down, the shell's own badges included; a late success elsewhere would flip the app back online.
+  server.use(http.get("*/api/*", () => (down ? HttpResponse.error() : HttpResponse.json([]))));
+  mockMe(ADMIN);
+  const { user } = renderApp("/customers");
+  expect(await screen.findByText("Hors ligne")).toBeInTheDocument();
+  const retry = await screen.findByRole("button", { name: "Réessayer" });
+  down = false;
+  await user.click(retry);
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Réessayer" })).toBeNull());
+  await waitFor(() => expect(screen.queryByText("Hors ligne")).toBeNull());
+});
+
+it("the banner appears and goes away", async () => {
+  mockMe(ADMIN);
+  renderApp("/");
+  await screen.findByRole("main");
+  expect(screen.queryByText("Hors ligne")).toBeNull();
+  setOnline(false);
+  expect(await screen.findByText("Hors ligne")).toBeInTheDocument();
+  setOnline(true);
+  await waitFor(() => expect(screen.queryByText("Hors ligne")).toBeNull());
+});

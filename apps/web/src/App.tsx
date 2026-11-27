@@ -7,11 +7,12 @@ import "./i18n";
 
 import { MantineProvider, Text } from "@mantine/core";
 import { DatesProvider } from "@mantine/dates";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from "react-router-dom";
 
+import { createQueryClient } from "./api/queryClient";
 import { AuditPage } from "./admin/AuditPage";
 import { CataloguePage } from "./admin/CataloguePage";
 import { CeilingsPage } from "./admin/CeilingsPage";
@@ -50,7 +51,7 @@ function ComingSoon() {
 }
 
 export function App() {
-  const [queryClient] = useState(() => new QueryClient());
+  const [queryClient] = useState(() => createQueryClient());
   return (
     <MantineProvider theme={theme} defaultColorScheme="auto">
       <DatesProvider settings={{ locale: "fr" }}>

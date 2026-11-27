@@ -30,7 +30,7 @@ interface AuthState {
 }
 
 const AuthContext = createContext<AuthState | null>(null);
-const ME_KEY = ["auth", "me"];
+export const ME_KEY = ["auth", "me"];
 
 /** Ends the local session: no user, and no cached data left for the next person on this PC. */
 function dropSession(queryClient: QueryClient) {

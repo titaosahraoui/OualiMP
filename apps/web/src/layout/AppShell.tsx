@@ -28,6 +28,10 @@ import { Link, Outlet, useLocation } from "react-router-dom";
 import markDark from "../assets/ouali-mark-dark.png";
 import markLight from "../assets/ouali-mark-light.png";
 import { useAuth } from "../auth/AuthProvider";
+import { OfflineBanner } from "../offline/OfflineBanner";
+import { OfflineScreen } from "../offline/OfflineScreen";
+import { useNothingToShow } from "../offline/useNothingToShow";
+import { useOnline } from "../offline/useOnline";
 import { ApprovalsBadge } from "./ApprovalsBadge";
 import { MoreSheet } from "./MoreSheet";
 import { COLLAPSE_FROM, navSectionsFor, tabsFor, type NavItem } from "./nav";
@@ -108,6 +112,10 @@ export function AppShell() {
   const { user, logout } = useAuth();
   const queryClient = useQueryClient();
   const location = useLocation();
+  const online = useOnline();
+  const nothingToShow = useNothingToShow();
+  // The dashboard keeps its own saved-data view offline; every other page without data gets the retry screen.
+  const offlineScreen = !online && location.pathname !== "/admin/dashboard" && nothingToShow;
   const [opened, { toggle, close }] = useDisclosure();
   const [moreOpened, more] = useDisclosure();
   const phone = useMediaQuery("(max-width: 48em)");
@@ -271,7 +279,16 @@ export function AppShell() {
         </MantineShell.Navbar>
       )}
       <MantineShell.Main className="shell-main">
-        <Outlet />
+        {!online && (
+          <Box mb="md">
+            <OfflineBanner />
+          </Box>
+        )}
+        {offlineScreen && <OfflineScreen onRetry={() => void queryClient.refetchQueries({ type: "active" })} />}
+        {/* Hidden, not unmounted: the page keeps its queries active, so Réessayer has something to refetch. */}
+        <Box display={offlineScreen ? "none" : undefined}>
+          <Outlet />
+        </Box>
       </MantineShell.Main>
       {tabbed && (
         <>
