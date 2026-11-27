@@ -7,6 +7,7 @@ import { Link } from "react-router-dom";
 import { ApiError, errorMessage } from "../api/errors";
 import { formatDateTime, formatDzd } from "../format";
 import { ReasonModal } from "../orders/OrderPage";
+import { CardListSkeleton } from "../ui/Skeletons";
 import { TableScroll } from "../ui/TableScroll";
 import { OverrideCards, RefundCards } from "./ApprovalCards";
 import {
@@ -111,6 +112,9 @@ export function ApprovalsPage() {
         <Alert color="red" role="alert">
           {messageOf(inbox.error ?? refunds.error)}
         </Alert>
+      )}
+      {(inbox.isPending || refunds.isPending) && !inbox.isError && !refunds.isError && (
+        <CardListSkeleton rows={3} height={phone ? 150 : 52} />
       )}
       {loaded && items.length === 0 && refundItems.length === 0 && <Text c="dimmed">{t("approvals.empty")}</Text>}
 

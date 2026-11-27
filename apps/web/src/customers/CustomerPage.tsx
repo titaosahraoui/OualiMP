@@ -10,6 +10,7 @@ import { ApiError, errorCode, errorMessage } from "../api/errors";
 import { useAuth } from "../auth/AuthProvider";
 import { toCents } from "../cash/cents";
 import { formatDateTime, formatDzd } from "../format";
+import { DetailSkeleton } from "../ui/Skeletons";
 import { TableScroll } from "../ui/TableScroll";
 import { CustomerForm } from "./CustomerForm";
 import { LedgerCards } from "./LedgerCards";
@@ -103,6 +104,7 @@ export function CustomerPage() {
           {errorText(customer.error ?? account.error ?? promote.error, errorMessage)}
         </Alert>
       )}
+      {customer.isPending && <DetailSkeleton />}
       {c && (
         <>
           <Group justify="space-between" align="flex-start">

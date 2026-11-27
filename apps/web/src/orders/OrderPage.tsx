@@ -25,6 +25,7 @@ import {
 import { QuoteCard } from "./QuoteCard";
 import { BackLink } from "../layout/BackLink";
 import { OccasionalBadge } from "../customers/OccasionalBadge";
+import { DetailSkeleton } from "../ui/Skeletons";
 import { displayStatus, StatusBadge } from "./StatusBadge";
 import { WithdrawalsCard } from "./WithdrawalsCard";
 import { QuantityActions } from "./QuantityActions";
@@ -246,7 +247,7 @@ export function OrderPage() {
     );
   }
   const order = orderQuery.data;
-  if (!order) return null;
+  if (!order) return orderQuery.isPending ? <DetailSkeleton /> : null;
 
   const role = user?.role;
   const isManager = role === "manager" || role === "admin";

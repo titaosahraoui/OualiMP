@@ -1,5 +1,5 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 
 import { dashboardFixture, EMPTY_DASHBOARD } from "../test/dashboardFixture";
 import { useFakePhone } from "../test/phone";
@@ -191,5 +191,21 @@ describe("DashboardPage on a phone", () => {
     act(() => {
       window.dispatchEvent(new Event("online"));
     });
+  });
+});
+
+describe("loading state", () => {
+  it("shows a skeleton, not a blank page, while loading", async () => {
+    mockMe(ADMIN);
+    server.use(
+      http.get("*/api/dashboard", async () => {
+        await delay(150);
+        return HttpResponse.json(dashboardFixture());
+      }),
+    );
+    renderApp("/admin/dashboard");
+    expect((await screen.findAllByTestId("skeleton")).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText("12,50 m³")).length).toBeGreaterThan(0);
+    expect(screen.queryAllByTestId("skeleton")).toHaveLength(0);
   });
 });

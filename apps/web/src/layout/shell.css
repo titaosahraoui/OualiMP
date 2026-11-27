@@ -120,3 +120,19 @@
     padding-top: var(--app-shell-header-offset, 0px);
   }
 }
+
+/* Older browsers without View Transitions: each screen fades in. Opacity and transform only, never layout. */
+.screen-enter {
+  animation: screen-in 0.2s ease-out;
+}
+@keyframes screen-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .screen-enter {
+    animation: none;
+  }
+}

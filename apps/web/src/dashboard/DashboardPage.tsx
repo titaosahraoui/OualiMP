@@ -11,6 +11,7 @@ import { DashboardCharts } from "./DashboardCharts";
 import { periodFromSearch, type Period } from "./period";
 import { PeriodPicker } from "./PeriodPicker";
 import { useDashboard, type Dashboard } from "./queries";
+import { CardListSkeleton, StatCardsSkeleton } from "../ui/Skeletons";
 import { TableScroll } from "../ui/TableScroll";
 import { PlantCards } from "./PlantCards";
 
@@ -163,6 +164,13 @@ export function DashboardPage() {
         <Alert color="red" role="alert">
           {errorMessage(dashboard.error instanceof ApiError ? dashboard.error.code : "network")}
         </Alert>
+      )}
+
+      {dashboard.isPending && (
+        <>
+          <StatCardsSkeleton />
+          <CardListSkeleton rows={2} height={phone ? 120 : 160} />
+        </>
       )}
 
       {d && !dashboard.error && (

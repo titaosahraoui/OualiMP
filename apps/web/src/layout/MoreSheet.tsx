@@ -1,9 +1,10 @@
 import { Box, Drawer, NavLink, Stack, Text, type DrawerProps } from "@mantine/core";
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
 import type { NavSection } from "./nav";
+import { useViewTransition } from "./useViewTransition";
 
 type Props = {
   opened: boolean;
@@ -18,6 +19,7 @@ type Props = {
 /** The phone's full menu: a bottom sheet with the sidebar's sections and links. Tapping a link closes it. */
 export function MoreSheet({ opened, onClose, sections, children, activeTo, badge }: Props) {
   const { t } = useTranslation();
+  const { go } = useViewTransition();
   const styles: DrawerProps["styles"] = {
     content: { borderTopLeftRadius: "var(--mantine-radius-lg)", borderTopRightRadius: "var(--mantine-radius-lg)", maxHeight: "85dvh" },
     body: { paddingBottom: "calc(var(--safe-bottom) + var(--mantine-spacing-md))" },
@@ -54,7 +56,12 @@ export function MoreSheet({ opened, onClose, sections, children, activeTo, badge
                   variant="light"
                   fw={500}
                   py={10}
-                  onClick={onClose}
+                  onClick={(e: MouseEvent<HTMLElement>) => {
+                    onClose();
+                    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                    e.preventDefault();
+                    go(item.to);
+                  }}
                 />
               ))}
             </Stack>

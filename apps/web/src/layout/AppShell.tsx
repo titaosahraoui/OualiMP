@@ -295,7 +295,10 @@ export function AppShell() {
         {offlineScreen && <OfflineScreen onRetry={() => void probeNow().then(() => queryClient.refetchQueries({ type: "active" }))} />}
         {/* Hidden, not unmounted: the page keeps its queries active, so Réessayer has something to refetch. */}
         <Box display={offlineScreen ? "none" : undefined}>
-          <Outlet />
+          {/* Keyed by path, so each screen fades in. */}
+          <div key={location.pathname} className="screen-enter">
+            <Outlet />
+          </div>
         </Box>
       </MantineShell.Main>
       {tabbed && (

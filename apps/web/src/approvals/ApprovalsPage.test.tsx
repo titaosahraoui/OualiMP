@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from "@testing-library/react";
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 
 import type { components } from "@oualimp/contracts";
 
@@ -203,4 +203,19 @@ describe("on a phone", () => {
     await user.click(await screen.findByRole("button", { name: "Approuver" }));
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });
+});
+
+it("shows a skeleton, not a blank page, while loading", async () => {
+  mockMe(ADMIN);
+  server.use(
+    http.get("*/api/override-requests", async () => {
+      await delay(150);
+      return HttpResponse.json([REQUEST]);
+    }),
+    http.get("*/api/refund-decisions", () => HttpResponse.json([])),
+  );
+  renderApp("/admin/approvals");
+  expect((await screen.findAllByTestId("skeleton")).length).toBeGreaterThan(0);
+  expect(await screen.findByRole("link", { name: "CMD-P1-2026-000001" })).toBeInTheDocument();
+  expect(screen.queryAllByTestId("skeleton")).toHaveLength(0);
 });
