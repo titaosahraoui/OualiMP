@@ -40,3 +40,12 @@ def test_migrate_runs_once_before_the_api():
     assert "alembic upgrade head" in migrate and "oualimp set-app-db-password" in migrate
     entrypoint = (DOCKER / "api-entrypoint.sh").read_text(encoding="utf-8")
     assert "alembic" not in entrypoint and "set-app-db-password" not in entrypoint
+
+
+def test_caddy_serves_sw_uncached():
+    caddy = (DOCKER / "Caddyfile").read_text(encoding="utf-8")
+    assert "@pwa path /sw.js /manifest.webmanifest /registerSW.js" in caddy
+    assert 'Cache-Control "no-cache"' in caddy
+    assert "/assets/*" in caddy
+    assert 'Cache-Control "public, max-age=31536000, immutable"' in caddy
+    assert 'X-Frame-Options "DENY"' in caddy
