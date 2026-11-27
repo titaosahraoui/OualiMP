@@ -5,6 +5,7 @@ dist/
 __pycache__/
 *.pyc
 .pytest_cache/
+.hypothesis/
 
 # local env
 .env

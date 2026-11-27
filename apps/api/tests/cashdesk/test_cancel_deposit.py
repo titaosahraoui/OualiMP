@@ -1,4 +1,5 @@
 from conftest import client_as
+from concrete.helpers import make_order
 from helpers import cancel, deposit
 
 from oualimp.config import get_settings
@@ -79,3 +80,80 @@ def test_cashier_cannot_cancel_yesterdays_deposit_manager_can(db, customer, free
     freezer.move_to("2026-11-18T23:30:00Z")  # 00:30 on the 19th in Algiers
     assert cancel(cashier_client, d, "erreur").json() == {"detail": "cancel_not_allowed"}
     assert cancel(manager_client, d, "erreur").status_code == 200
+
+
+def balance_of(c, customer) -> str:
+    return c.get(f"/api/customers/{customer.id}/account").json()["balance"]
+
+
+def debit_order_in_full(agent_client, cashier_client, db, customer) -> dict:
+    """An Order of 23 324.00 paid entirely by Account Debit, so it is confirmed and charged."""
+    o = make_order(agent_client, db, customer)
+    r = cashier_client.post(f"/api/orders/{o['id']}/payments", json={"method": "account_debit", "amount": "23324.00"})
+    assert r.status_code == 201, r.json()
+    return o
+
+
+def test_a_top_up_spent_on_a_confirmed_order_cannot_be_cancelled(agent_client, cashier_client, db, customer):
+    """Otherwise the Order keeps its concrete, the cash leaves with the top-up and the Customer is in Debt
+    without an Override (ADR 0004)."""
+    d = deposit(cashier_client, customer, amount="23324.00").json()
+    debit_order_in_full(agent_client, cashier_client, db, customer)
+
+    r = cancel(cashier_client, d, "Erreur de saisie")
+    assert (r.status_code, r.json()) == (409, {"detail": "top_up_in_use"})
+    assert balance_of(cashier_client, customer) == "0.00"
+
+
+def in_debt(agent_client, cashier_client, admin_client, db, customer) -> None:
+    """The Customer owes 23 324.00: an Order confirmed unpaid under an Admin Override."""
+    o = make_order(agent_client, db, customer)
+    assert admin_client.post(f"/api/orders/{o['id']}/override", json={"reason": "Accord"}).status_code == 201
+    assert cashier_client.post(f"/api/orders/{o['id']}/confirm-payment").status_code == 200
+    assert balance_of(cashier_client, customer) == "-23324.00"
+
+
+def test_an_admin_may_cancel_a_top_up_that_went_against_a_debt(
+    agent_client, cashier_client, admin_client, db, customer
+):
+    """Back to the Debt the Customer had before the top-up: no new Debt is created."""
+    in_debt(agent_client, cashier_client, admin_client, db, customer)
+    d = deposit(cashier_client, customer, amount="5000.00").json()
+
+    assert cancel(admin_client, d, "Erreur de saisie").status_code == 200
+    assert balance_of(cashier_client, customer) == "-23324.00"
+
+
+def test_an_admin_cannot_cancel_a_top_up_spent_on_a_confirmed_order(
+    agent_client, cashier_client, admin_client, db, customer
+):
+    d = deposit(cashier_client, customer, amount="23324.00").json()
+    debit_order_in_full(agent_client, cashier_client, db, customer)
+
+    assert cancel(admin_client, d, "Erreur de saisie").json() == {"detail": "top_up_in_use"}
+    assert balance_of(cashier_client, customer) == "0.00"
+
+
+def test_an_admin_cannot_cancel_a_top_up_backing_a_pending_account_debit(
+    agent_client, cashier_client, admin_client, db, customer
+):
+    """Not below the balance before the top-up, yet the Order would count 2 500.00 paid with 2 000.00 behind it."""
+    deposit(cashier_client, customer, amount="2000.00")
+    d = deposit(cashier_client, customer, amount="500.00").json()
+    o = make_order(agent_client, db, customer)
+    r = cashier_client.post(f"/api/orders/{o['id']}/payments", json={"method": "account_debit", "amount": "2500.00"})
+    assert r.status_code == 201, r.json()
+
+    assert cancel(admin_client, d, "Erreur de saisie").json() == {"detail": "top_up_in_use"}
+    assert balance_of(cashier_client, customer) == "2500.00"
+
+
+def test_only_an_admin_may_cancel_a_top_up_that_went_against_a_debt(
+    agent_client, cashier_client, manager_client, admin_client, db, customer
+):
+    in_debt(agent_client, cashier_client, admin_client, db, customer)
+    d = deposit(cashier_client, customer, amount="5000.00").json()
+
+    assert cancel(cashier_client, d, "Erreur de saisie").json() == {"detail": "top_up_in_use"}
+    assert cancel(manager_client, d, "Erreur de saisie").json() == {"detail": "top_up_in_use"}
+    assert balance_of(cashier_client, customer) == "-18324.00"

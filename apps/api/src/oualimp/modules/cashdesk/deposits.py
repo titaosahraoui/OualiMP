@@ -8,9 +8,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from oualimp.clock import algiers_day, day_bounds_utc, now_utc
-from oualimp.modules.accounts import EntryKind, lock_account, post_entry
+from oualimp.modules.accounts import AccountEntry, EntryKind, balance, lock_account, post_entry
 from oualimp.modules.audit import record_event
-from oualimp.modules.cashdesk.available import would_unback_pending_debits
+from oualimp.modules.cashdesk.available import is_free, pending_account_debits
 from oualimp.modules.cashdesk.closings import is_closed, lock_cashier
 from oualimp.modules.cashdesk.errors import CashdeskError
 from oualimp.modules.cashdesk.models import Deposit, DepositMethod
@@ -87,6 +87,28 @@ def record_deposit(
     return deposit
 
 
+def _can_take_back(db: Session, deposit: Deposit, actor: CurrentUser) -> bool:
+    """A top-up is cancelled only while its money is still free (`is_free`). An Admin may also cancel one
+    whose money went against a Debt, as long as the balance does not end below what it was just before
+    the top-up (the Customer is back to the Debt they had, and no new Debt is created) and still covers
+    the pending Account Debits."""
+    if is_free(db, deposit.customer_id, deposit.amount):
+        return True
+    if actor.role is not Role.ADMIN:
+        return False
+    entry_seq = db.scalar(
+        select(AccountEntry.seq).where(
+            AccountEntry.kind == EntryKind.DEPOSIT,
+            AccountEntry.ref_type == "deposit",
+            AccountEntry.ref_id == deposit.id,
+        )
+    )
+    after = balance(db, deposit.customer_id) - deposit.amount
+    prior = balance(db, deposit.customer_id, before=entry_seq)
+    debits = pending_account_debits(db, deposit.customer_id)
+    return after >= prior and (debits == 0 or after >= debits)
+
+
 def get_deposit(db: Session, deposit_id: uuid.UUID, actor: CurrentUser) -> Deposit:
     """A Cashier only sees their own Deposits; another's is reported as not found."""
     deposit = db.get(Deposit, deposit_id)
@@ -121,7 +143,7 @@ def cancel_deposit(db: Session, deposit_id: uuid.UUID, *, reason: str, actor: Cu
             raise CashdeskError("cancel_not_allowed")
     if deposit.cancelled_at is not None:
         raise CashdeskError("already_cancelled")
-    if would_unback_pending_debits(db, deposit.customer_id, deposit.amount):  # under the account lock above
+    if not _can_take_back(db, deposit, actor):  # under the account lock above
         raise CashdeskError("top_up_in_use")
 
     deposit.cancelled_at = now_utc()
