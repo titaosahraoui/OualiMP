@@ -22,6 +22,7 @@ export type PriceList = components["schemas"]["PriceListOut"];
 export type PaymentPreview = components["schemas"]["PaymentPreviewOut"];
 export type PendingIncrease = components["schemas"]["PendingIncreaseOut"];
 export type MyCeiling = components["schemas"]["MyCeilingOut"];
+export type OrderSheet = components["schemas"]["OrderSheetOut"];
 
 export const ORDERS_KEY = ["orders"] as const;
 
@@ -86,6 +87,19 @@ export function useOrder(id: string) {
     retry: false,
     queryFn: async () => {
       const { data, error } = await api.GET("/api/orders/{order_id}", { params: { path: { order_id: id } } });
+      if (!data) throw new ApiError(errorCode(error));
+      return data;
+    },
+  });
+}
+
+/** What the printed Order sheet needs beyond the Order and its Withdrawals (company, Customer contact, line amounts, paid). */
+export function useOrderSheet(id: string) {
+  return useQuery({
+    queryKey: [...ORDERS_KEY, id, "sheet"],
+    retry: false,
+    queryFn: async () => {
+      const { data, error } = await api.GET("/api/orders/{order_id}/sheet", { params: { path: { order_id: id } } });
       if (!data) throw new ApiError(errorCode(error));
       return data;
     },
