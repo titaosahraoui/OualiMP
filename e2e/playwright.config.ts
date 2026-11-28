@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-export const BASE_URL = process.env.BASE_URL ?? "https://localhost";
+import { BASE_URL } from "./support/api";
 // The throwaway stack serves Caddy's internal certificate; Node's fetch (API specs) must accept it too.
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
 process.env.TZ = "Africa/Algiers";
@@ -21,6 +21,8 @@ export default defineConfig({
     timezoneId: "Africa/Algiers",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
+    // Without it the service worker refuses to register on Caddy's internal certificate.
+    launchOptions: { args: ["--ignore-certificate-errors"] },
   },
   projects: [
     { name: "setup", testMatch: /.*\.setup\.ts/ },
@@ -33,7 +35,6 @@ export default defineConfig({
         ...devices["Desktop Chrome"],
         locale: "fr-FR",
         timezoneId: "Africa/Algiers",
-        // Without it the service worker refuses to register on Caddy's internal certificate.
         launchOptions: { args: ["--ignore-certificate-errors"] },
       },
     },
