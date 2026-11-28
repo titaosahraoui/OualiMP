@@ -25,9 +25,10 @@ test("wrong password is 401 invalid_credentials", async ({ request, api }) => {
   expect(await res.text()).toContain("invalid_credentials");
 });
 
-test("disabled user ancien.agent cannot log in (401)", async ({ request }) => {
+test("disabled user ancien.agent cannot log in", async ({ request }) => {
   const res = await login(request, "ancien.agent", PASSWORD);
-  expect(res.status()).toBe(401);
+  // 401, or 423 once earlier runs' refusals have locked it: a disabled user's attempts count as failures.
+  expect([401, 423]).toContain(res.status());
 });
 
 test("five failures lock a throwaway user (423) and leave seeded sessions alone", async ({ request, api }) => {
