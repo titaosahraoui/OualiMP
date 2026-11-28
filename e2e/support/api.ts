@@ -23,16 +23,21 @@ const cache = new Map<RoleName, Api>();
 export function apiAs(role: RoleName): Api {
   let client = cache.get(role);
   if (!client) {
-    client = createApiClient(BASE_URL);
-    const cookie = cookieHeader(role);
-    client.use({
-      onRequest({ request }) {
-        request.headers.set("cookie", cookie);
-        return request;
-      },
-    });
+    client = apiWithCookie(cookieHeader(role));
     cache.set(role, client);
   }
+  return client;
+}
+
+/** Typed API client sending this Cookie header on every call. */
+export function apiWithCookie(cookie: string): Api {
+  const client = createApiClient(BASE_URL);
+  client.use({
+    onRequest({ request }) {
+      request.headers.set("cookie", cookie);
+      return request;
+    },
+  });
   return client;
 }
 
