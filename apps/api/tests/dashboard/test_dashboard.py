@@ -1,4 +1,5 @@
-from datetime import date
+import uuid
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
@@ -7,7 +8,7 @@ from sqlalchemy import select
 
 from oualimp.config import get_settings
 from oualimp.modules.accounts import EntryKind, post_entry
-from oualimp.modules.cashdesk import DepositMethod
+from oualimp.modules.cashdesk import Deposit, DepositMethod
 from oualimp.modules.customers import Customer, CustomerKind
 from oualimp.modules.dashboard import DashboardOut
 from oualimp.modules.identity import Plant
@@ -41,7 +42,7 @@ def test_today_figures(admin_client, agent_client, cashier_client, guard_client,
     assert (d["from_day"], d["to_day"]) == ("2026-11-18", "2026-11-18")
     assert (d["delivered_m3"], d["loads"], d["sales_ttc"], d["credits_ttc"]) == ("1.50", 1, "23324.00", "0.00")
     assert (d["deposits_total"], d["cash_collected"]) == ("23324.00", "23324.00")
-    assert [m["method"] for m in d["deposits_by_method"]] == [m.value for m in DepositMethod]
+    assert [m["method"] for m in d["deposits_by_method"]] == ["cash", "cheque"]
     cash = next(m for m in d["deposits_by_method"] if m["method"] == "cash")
     assert (cash["count"], cash["amount"]) == (1, "23324.00")
     p1 = next(p for p in d["plants"] if p["code"] == "P1")
@@ -187,7 +188,10 @@ def test_empty_database(admin_client, db, freezer):
     d = dash(admin_client)
     for key in ("delivered_m3", "sales_ttc", "credits_ttc", "deposits_total", "cash_collected", "total_debt"):
         assert d[key] == "0.00", key
-    assert [(m["count"], m["amount"]) for m in d["deposits_by_method"]] == [(0, "0.00")] * len(DepositMethod)
+    assert [(m["method"], m["count"], m["amount"]) for m in d["deposits_by_method"]] == [
+        ("cash", 0, "0.00"),
+        ("cheque", 0, "0.00"),
+    ]
     assert d["largest_debts"] == d["closing_differences"] == d["overrides"] == []
     active = sorted(p.code for p in db.scalars(select(Plant).where(Plant.active.is_(True))))
     assert [p["code"] for p in d["plants"]] == active
@@ -219,3 +223,30 @@ def test_an_override_voided_by_cancelling_its_order_is_voided_not_expired(admin_
     assert agent_client.post(f"/api/orders/{o['id']}/cancel", json={"reason": "Abandon"}).status_code == 200
     (ov,) = dash(admin_client)["overrides"]
     assert (ov["used"], ov["expired"], ov["voided"]) == (False, False, True)
+
+
+def test_retired_methods_show_only_when_the_period_holds_some(admin_client, db, customer, freezer):
+    """ADR 0004: transfer/card/bank deposit take no new Top-ups, but past ones still count where they fall."""
+    freezer.move_to("2026-11-18T10:00:00Z")
+    db.add(
+        Deposit(
+            number="RC-2026-999001",
+            customer_id=customer.id,
+            method=DepositMethod.TRANSFER,
+            amount=Decimal("800.00"),
+            reference="VIR-1",
+            cashier_id=uuid.uuid4(),
+            cashier_name="Caissier",
+            at=datetime(2026, 11, 18, 9, tzinfo=UTC),
+        )
+    )
+    db.flush()
+    d = dash(admin_client)
+    assert [(m["method"], m["count"], m["amount"]) for m in d["deposits_by_method"]] == [
+        ("cash", 0, "0.00"),
+        ("cheque", 0, "0.00"),
+        ("transfer", 1, "800.00"),
+    ]
+    assert d["deposits_total"] == "800.00"
+    d = dash(admin_client, **{"from": "2026-11-17", "to": "2026-11-17"})
+    assert [m["method"] for m in d["deposits_by_method"]] == ["cash", "cheque"]
