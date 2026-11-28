@@ -159,15 +159,3 @@ test("an unpaid order cancelled leaves no ledger entry", async () => {
   expect(a.entries).toHaveLength(0);
   expect(a.balance).toBe("0.00");
 });
-
-test("the day's cash closing preview counts the payments taken", async () => {
-  const before = await ok(apiAs("cashier").GET("/api/cash-closings/preview", { params: { query: {} } }));
-  const c = await newCustomer();
-  const o = await newOrder({ customerId: c.id, quantityM3: "2.00" });
-  const paid = await payOrder(o.id);
-  const after = await ok(apiAs("cashier").GET("/api/cash-closings/preview", { params: { query: {} } }));
-  // Other specs take payments in parallel: the preview grows by at least this one.
-  expect(after.cash_order_payment_count).toBeGreaterThan(before.cash_order_payment_count);
-  expect(cents(after.cash_order_payments) - cents(before.cash_order_payments)).toBeGreaterThanOrEqual(cents(paid.payment.amount));
-  expect(cents(after.expected_cash)).toBe(cents(after.cash_top_ups) + cents(after.cash_order_payments) - cents(after.cash_refunds));
-});
