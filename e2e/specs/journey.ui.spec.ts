@@ -80,10 +80,11 @@ test.describe.serial("order to delivery note", () => {
     await page.getByRole("button", { name: "Nouveau bon" }).click();
     const form = page.getByRole("dialog", { name: "Nouveau bon de livraison" });
     await form.getByRole("textbox", { name: /Quantité/ }).fill("8");
-    for (const label of ["Camion", "Chauffeur"]) {
-      await form.getByRole("textbox", { name: label }).click();
-      await page.getByRole("option").first().click();
-    }
+    // A seeded truck that carries 8 m³ (specs create trucks too, which sort first), then any driver.
+    await form.getByRole("textbox", { name: "Camion" }).click();
+    await page.getByRole("option", { name: /Toupie 01/ }).click();
+    await form.getByRole("textbox", { name: "Chauffeur" }).click();
+    await page.getByRole("option").first().click();
     await form.getByRole("button", { name: "Créer le bon" }).click();
     // Creating the Withdrawal opens its Delivery Note, ready to print.
     await expect(page).toHaveURL(/\/withdrawals\/[0-9a-f-]{36}\/note$/);

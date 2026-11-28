@@ -26,3 +26,10 @@ test("guard home is the gate", async ({ pageAs }) => {
   await page.goto("/");
   await expect(page).toHaveURL(/\/gate$/);
 });
+
+test("agent.orn's order list shows only ORN orders", async ({ pageAs }) => {
+  const page = await pageAs("agentOrn");
+  await page.goto("/orders");
+  await expect(page.getByText(/CMD-ORN-\d{4}-\d{6}/).first()).toBeVisible();
+  await expect(page.getByText(/CMD-BLD-/)).toHaveCount(0);
+});

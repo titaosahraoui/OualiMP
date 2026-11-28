@@ -37,6 +37,7 @@ test.describe.serial("a cashier closes the day", () => {
       cashier.api.POST("/api/deposits", { body: { customer_id: c.id, amount: "10000.00", method: "cash" } }),
     );
     let paidCents = 0;
+    let lastOrderId = "";
     for (const qty of ["2.00", "3.00"]) {
       const o = await newOrder({ customerId: c.id, quantityM3: qty });
       const r = await ok(
@@ -46,6 +47,7 @@ test.describe.serial("a cashier closes the day", () => {
         }),
       );
       paidCents += cents(r.payment.amount);
+      lastOrderId = o.id;
     }
     const cheque = await newOrder({ customerId: c.id, quantityM3: "1.00" });
     await ok(
@@ -55,6 +57,24 @@ test.describe.serial("a cashier closes the day", () => {
       }),
     );
 
+    // A reduction refunded in cash, paid out by this cashier.
+    await ok(
+      apiAs("manager").POST("/api/orders/{order_id}/reduce", {
+        params: { path: { order_id: lastOrderId } },
+        body: { new_quantity_m3: "2.00", reason: "E2E réduction" },
+      }),
+    );
+    const decision = (await ok(apiAs("admin").GET("/api/refund-decisions"))).find(
+      (d) => d.order_id === lastOrderId && d.status === "pending",
+    )!;
+    await ok(apiAs("admin").POST("/api/refund-decisions/{decision_id}/cash", { params: { path: { decision_id: decision.id } } }));
+    const refund = (await ok(cashier.api.GET("/api/refunds", { params: { query: { pending: true } } }))).find(
+      (r) => r.decision_id === decision.id,
+    )!;
+    await ok(cashier.api.POST("/api/refunds/{refund_id}/pay", { params: { path: { refund_id: refund.id } } }));
+    const refundCents = cents(refund.amount);
+    expect(refundCents).toBeGreaterThan(0);
+
     const preview = await ok(cashier.api.GET("/api/cash-closings/preview", { params: { query: {} } }));
     expect(preview.closed).toBeNull();
     expect(preview.cash_top_ups).toBe(deposit.amount);
@@ -63,8 +83,9 @@ test.describe.serial("a cashier closes the day", () => {
     expect(preview.cash_order_payment_count).toBe(2);
     expect(preview.cheque_count).toBe(1);
     expect(preview.cheque_total).toBe(cheque.total_ttc);
-    expect(preview.cash_refunds).toBe("0.00");
-    expected = cents(deposit.amount) + paidCents;
+    expect(preview.cash_refunds).toBe(refund.amount); // positive in the API; the page shows it as going out
+    expect(preview.cash_refund_count).toBe(1);
+    expected = cents(deposit.amount) + paidCents - refundCents;
     expect(preview.expected_cash).toBe(fromCents(expected));
   });
 

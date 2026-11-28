@@ -43,12 +43,12 @@ Playwright drives every module through the real UI and API of the production sta
 ```bash
 pnpm --filter e2e exec playwright install chromium   # once
 pnpm e2e:up                 # build compose.prod.yml as a throwaway stack (oualimp-e2e), smoke-test, seed
-pnpm e2e                    # the whole suite (add -- <filter> for one spec, e.g. pnpm e2e -- journey)
+pnpm e2e                    # the whole suite (pnpm e2e journey runs one spec; Playwright flags go straight after)
 pnpm --filter e2e test:ui   # Playwright's UI mode
 pnpm e2e:down               # tear the stack down, volumes included
 ```
 
-`E2E_REBUILD=1 pnpm e2e` also rebuilds the web container mid-run to check that an open page picks up a new build. CI runs the suite only on releases (`.github/workflows/e2e-release.yml`: a push to `prod`, a `v*` tag, or a manual run).
+`E2E_REBUILD=1 pnpm e2e --grep @rebuild --workers 1` rebuilds the web container to check that an open page picks up a new build; run it alone, as it restarts Caddy. The scripts need `sh` on PATH (Git Bash on Windows), and `pnpm e2e:up` expects a stack that is down (`AlreadySeeded` otherwise). CI runs the suite only on releases (`.github/workflows/e2e-release.yml`: a push to `prod`, a `v*` tag, or a manual run).
 
 ## Production (single VPS)
 

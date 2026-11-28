@@ -1,5 +1,6 @@
 import { expect, test } from "../support/fixtures";
 import { ok } from "../support/api";
+import { newCustomer, newOrder } from "../support/factories";
 import { PASSWORD, ROLES, type RoleName } from "../support/users";
 
 async function login(request: import("@playwright/test").APIRequestContext, username: string, password: string) {
@@ -56,4 +57,15 @@ test("agent.orn cannot read a BLD order", async ({ api }) => {
     params: { path: { order_id: bld!.id } },
   });
   expect([403, 404]).toContain(response.status);
+});
+
+test("a BLD-only cashier's queue holds no ORN order", async ({ api }) => {
+  const c = await newCustomer({ plant: "ORN" });
+  const orn = await newOrder({ customerId: c.id, quantityM3: "1.00", plant: "ORN" });
+  // caissier1 works at both plants: the ORN order is in their queue, so its absence below means something.
+  const both = await ok((await api("cashier")).GET("/api/cash-queue"));
+  expect(both.map((q) => q.number)).toContain(orn.number);
+  const bldOnly = await ok((await api("cashierBld")).GET("/api/cash-queue"));
+  expect(bldOnly.length).toBeGreaterThan(0);
+  expect(bldOnly.filter((q) => q.number.startsWith("CMD-ORN-"))).toEqual([]);
 });

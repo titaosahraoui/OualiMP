@@ -159,3 +159,29 @@ test("an unpaid order cancelled leaves no ledger entry", async () => {
   expect(a.entries).toHaveLength(0);
   expect(a.balance).toBe("0.00");
 });
+
+test("one customer through payment, increase, reduction and cash refund: the ledger adds up", async () => {
+  const c = await newCustomer();
+  const o = await newOrder({ customerId: c.id, quantityM3: "6.00" });
+  await payOrder(o.id);
+  await expectLedgerConsistent(c.id);
+
+  const inc = await requestIncrease(o.id, "2.00");
+  await payIncrease(inc.id);
+  await expectLedgerConsistent(c.id);
+
+  await reduce(o.id, "5.00");
+  const decision = await pendingDecision(o.id);
+  expect((await account(c.id)).held).toBe(decision.amount);
+  await ok(apiAs("admin").POST("/api/refund-decisions/{decision_id}/cash", path("decision_id", decision.id)));
+  const refunds = await ok(apiAs("cashier").GET("/api/refunds", { params: { query: { pending: true } } }));
+  const refund = refunds.find((r) => r.decision_id === decision.id)!;
+  await ok(apiAs("cashier").POST("/api/refunds/{refund_id}/pay", path("refund_id", refund.id)));
+
+  // Paid in full, charged for 5 m³, the rest handed back in cash: nothing owed either way.
+  const end = await expectLedgerConsistent(c.id);
+  expect(end.balance).toBe("0.00");
+  expect(end.held).toBe("0.00");
+  expect(end.debt).toBe("0.00");
+  expect((await order(o.id)).quantity_m3).toBe("5.00");
+});

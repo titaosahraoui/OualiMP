@@ -80,14 +80,19 @@ export async function payOrder(orderId: string, as: RoleName = "cashier"): Promi
   );
 }
 
-/** A pickable mixer truck of the plant that can carry `quantityM3`, and one of its drivers. */
+/** Seeded trucks ("Toupie 01" …). Specs create vehicles too, which sort first and may go out of service mid-run. */
+export const SEEDED_TRUCK = /^Toupie \d/;
+
+/** A pickable seeded mixer truck of the plant that can carry `quantityM3`, and one of its drivers. */
 export async function truckAndDriver(code: PlantCode, quantityM3: string) {
   const p = await plant(code);
   const api = apiAs("admin");
   const vehicles = await ok(
     api.GET("/api/fleet/vehicles", { params: { query: { plant_id: p.id, kind: "mixer_truck", pickable: true } } }),
   );
-  const vehicle = vehicles.find((v) => v.capacity_m3 === null || Number(v.capacity_m3) >= Number(quantityM3));
+  const vehicle = vehicles.find(
+    (v) => SEEDED_TRUCK.test(v.label) && (v.capacity_m3 === null || Number(v.capacity_m3) >= Number(quantityM3)),
+  );
   const drivers = await ok(api.GET("/api/fleet/drivers"));
   const driver = drivers.find((d) => d.active && d.home_plant_id === p.id);
   if (!vehicle || !driver) throw new Error(`no pickable truck/driver at ${code}`);

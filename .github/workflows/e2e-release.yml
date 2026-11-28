@@ -34,8 +34,11 @@ jobs:
       - run: pnpm --filter e2e exec playwright install --with-deps chromium
       - name: Build, start and seed the production stack
         run: sh e2e/stack.sh up
-      - name: Run the suite (including the new-build check)
-        run: pnpm e2e
+      - name: Run the suite
+        run: pnpm e2e --grep-invert @rebuild
+      # Alone, after the rest: it restarts Caddy, which would cut off tests running beside it.
+      - name: Check that an open page picks up a new build
+        run: pnpm e2e --grep @rebuild --workers 1
         env:
           E2E_REBUILD: "1"
       - name: Stack logs
