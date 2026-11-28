@@ -36,6 +36,20 @@ CI (`.github/workflows/ci.yml`, on every push to `main` and every pull request) 
 
 The dev database listens on **55432** so it does not clash with locally installed PostgreSQL servers (5432–5434).
 
+### End-to-end tests
+
+Playwright drives every module through the real UI and API of the production stack (ADR 0006). Needs Docker and ports 80/443 free.
+
+```bash
+pnpm --filter e2e exec playwright install chromium   # once
+pnpm e2e:up                 # build compose.prod.yml as a throwaway stack (oualimp-e2e), smoke-test, seed
+pnpm e2e                    # the whole suite (add -- <filter> for one spec, e.g. pnpm e2e -- journey)
+pnpm --filter e2e test:ui   # Playwright's UI mode
+pnpm e2e:down               # tear the stack down, volumes included
+```
+
+`E2E_REBUILD=1 pnpm e2e` also rebuilds the web container mid-run to check that an open page picks up a new build. CI runs the suite only on releases (`.github/workflows/e2e-release.yml`: a push to `prod`, a `v*` tag, or a manual run).
+
 ## Production (single VPS)
 
 The stack is PostgreSQL + API + Caddy (TLS, serves the web build, proxies `/api`). On every `up`, a one-shot `migrate` service applies the migrations as the database owner and exits before the API starts; the API itself connects as the non-owner role `oualimp_app` (password `APP_DB_PASSWORD`), which cannot alter tables, disable triggers or truncate (ADR 0003).
