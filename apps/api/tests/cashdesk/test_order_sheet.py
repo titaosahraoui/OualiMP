@@ -76,3 +76,56 @@ def test_sheet_unknown_order_is_404(agent_client):
 def test_sheet_is_refused_to_a_gate_guard(agent_client, guard_client, db, customer):
     o = make_order(agent_client, db, customer)
     assert sheet(guard_client, o).status_code == 403
+
+
+def lines_add_up(s, o):
+    return Decimal(s["concrete_ht"]) - Decimal(s["discount_ht"]) + Decimal(o["pump_travel_ht"]) == Decimal(
+        o["total_ht"]
+    )
+
+
+def test_sheet_of_a_cancelled_order_owes_nothing_and_shows_the_money_returned(
+    agent_client, cashier_client, db, customer
+):
+    o = make_order(agent_client, db, customer)
+    assert (
+        cashier_client.post(
+            f"/api/orders/{o['id']}/payments", json={"method": "cash", "amount": "10000.00"}
+        ).status_code
+        == 201
+    )
+    assert agent_client.post(f"/api/orders/{o['id']}/cancel", json={"reason": "Client parti"}).status_code == 200
+    s = sheet(agent_client, o).json()
+    assert (s["paid"], s["returned"], s["left_to_pay"], s["left_to_deliver_m3"]) == (
+        "10000.00",
+        "10000.00",
+        "0.00",
+        "0.00",
+    )
+
+
+def test_sheet_of_an_order_closed_before_any_delivery(agent_client, cashier_client, manager_client, db, customer):
+    o = confirmed_order(agent_client, cashier_client, db, customer)
+    assert manager_client.post(f"/api/orders/{o['id']}/close", json={"reason": "Chantier annulé"}).status_code == 200
+    o = agent_client.get(f"/api/orders/{o['id']}").json()
+    s = sheet(agent_client, o).json()
+    assert (s["concrete_ht"], s["discount_ht"]) == ("0.00", "0.00")
+    assert lines_add_up(s, o)
+    assert (s["paid"], s["returned"], s["left_to_pay"], s["left_to_deliver_m3"]) == (
+        "23324.00",
+        "23324.00",
+        "0.00",
+        "0.00",
+    )
+
+
+def test_sheet_of_a_reduced_order_shows_the_money_returned(agent_client, cashier_client, manager_client, db, customer):
+    o = confirmed_order(agent_client, cashier_client, db, customer)
+    r = manager_client.post(f"/api/orders/{o['id']}/reduce", json={"new_quantity_m3": "1.00", "reason": "Erreur"})
+    assert r.status_code == 200, r.text
+    o = r.json()
+    s = sheet(agent_client, o).json()
+    assert lines_add_up(s, o)
+    assert s["paid"] == "23324.00"
+    assert Decimal(s["returned"]) == Decimal("23324.00") - Decimal(o["total_ttc"])
+    assert (s["left_to_pay"], s["left_to_deliver_m3"]) == ("0.00", "1.00")

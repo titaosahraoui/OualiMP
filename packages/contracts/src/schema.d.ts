@@ -2731,6 +2731,8 @@ export interface components {
             left_to_pay: string | null;
             /** Paid */
             paid: string | null;
+            /** Returned */
+            returned: string | null;
         };
         /**
          * OrderStatus

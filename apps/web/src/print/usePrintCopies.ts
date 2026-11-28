@@ -17,20 +17,24 @@ export function usePrintCopies(): { copies: Copy[]; print: () => void } {
     const after = () => setCopies(SCREEN);
     window.addEventListener("beforeprint", before);
     window.addEventListener("afterprint", after);
+    // Fallback for browsers that skip afterprint: leaving print media also ends printing.
+    const media = window.matchMedia?.("print");
+    const onMedia = (e: MediaQueryListEvent) => {
+      if (!e.matches) after();
+    };
+    media?.addEventListener?.("change", onMedia);
     return () => {
       window.removeEventListener("beforeprint", before);
       window.removeEventListener("afterprint", after);
+      media?.removeEventListener?.("change", onMedia);
     };
   }, []);
 
+  // Back to one copy only on afterprint: on phones window.print() returns before the page is laid out,
+  // so resetting right after it would print the client copy alone.
   const print = useCallback(() => {
     flushSync(() => setCopies(PRINT));
-    try {
-      window.print();
-    } finally {
-      // window.print() blocks until the dialog closes in desktop browsers; afterprint also resets it.
-      setCopies(SCREEN);
-    }
+    window.print();
   }, []);
 
   return { copies, print };

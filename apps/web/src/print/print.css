@@ -245,8 +245,15 @@
 @media print {
   .mantine-AppShell-header,
   .mantine-AppShell-navbar,
+  .tabbar,
   .no-print {
     display: none !important;
+  }
+
+  /* The installed phone app scrolls inside .shell-main (fixed height): let the copies flow onto pages. */
+  .shell-main {
+    height: auto !important;
+    overflow: visible !important;
   }
 
   .mantine-AppShell-main {

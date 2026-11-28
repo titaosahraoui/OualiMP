@@ -49,6 +49,16 @@ it("print() renders both copies before calling window.print", async () => {
   render(<Harness />);
   await userEvent.setup().click(screen.getByRole("button", { name: "Imprimer" }));
   expect(seen).toEqual(["EXEMPLAIRE CLIENT", "EXEMPLAIRE ARCHIVE"]);
+});
+
+it("keeps both copies after print() returns until afterprint (mobile print() does not block)", async () => {
+  vi.spyOn(window, "print").mockImplementation(() => {});
+  render(<Harness />);
+  await userEvent.setup().click(screen.getByRole("button", { name: "Imprimer" }));
+  expect(screen.getAllByText(/^EXEMPLAIRE/)).toHaveLength(2);
+  act(() => {
+    fireEvent(window, new Event("afterprint"));
+  });
   expect(screen.getAllByText(/^EXEMPLAIRE/)).toHaveLength(1);
 });
 

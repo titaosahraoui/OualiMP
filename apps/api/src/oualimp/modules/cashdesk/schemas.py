@@ -214,8 +214,11 @@ class OrderSheetOut(BaseModel):
     concrete_ht: Money | None  # Unit Price HT x quantity, before the discount
     discount_ht: Money | None  # concrete_ht + pump travel - total HT: the lines add up to the total exactly
     paid: Money | None  # the Order Payments counted toward the Order (applied increases included)
-    left_to_pay: Money | None
-    left_to_deliver_m3: NonNegativeQuantity  # ordered quantity not yet out of the gate
+    # What of `paid` went back to the Customer (credit or Refund Decision): all of it for a cancelled
+    # Order, the excess over the total after a reduction or an early close.
+    returned: Money | None
+    left_to_pay: Money | None  # 0 once the Order is closed (cancelled or closed early)
+    left_to_deliver_m3: NonNegativeQuantity  # not yet out of the gate; 0 once the Order is closed
 
 
 class OrderPaymentReceiptOut(BaseModel):

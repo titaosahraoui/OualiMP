@@ -10,6 +10,7 @@ import { InfoBox, InfoBoxes, labelled, PrintSection, PrintTable, Signatures, Tot
 import { PrintDocument } from "../print/PrintDocument";
 import { usePrintCopies } from "../print/usePrintCopies";
 import { type Order, type OrderSheet, useOrder, useOrderSheet } from "./queries";
+import { displayStatus } from "./StatusBadge";
 import { useWithdrawals } from "./withdrawalQueries";
 
 /** The printed Order: a recap at order taking, and later what was paid and delivered.
@@ -55,7 +56,7 @@ export function OrderSheetPage() {
                   labelled(t("orderSheet.destinationShort"), o.destination),
                   labelled(t("orderSheet.plantShort"), `${o.plant.code} — ${o.plant.name}`),
                   o.with_pump ? [t("orderSheet.withPump"), o.pump_label].filter(Boolean).join(" — ") : null,
-                  labelled(t("orderSheet.statusShort"), t(`orderStatus.${o.status}`)),
+                  labelled(t("orderSheet.statusShort"), t(`orderStatus.${displayStatus(o)}`)),
                 ]}
               />
             </InfoBoxes>
@@ -163,6 +164,9 @@ function SaleLines({ order, sheet }: { order: Order; sheet: OrderSheet }) {
   if (sheet.paid !== null && sheet.left_to_pay !== null) {
     totals.push(
       { label: t("orderSheet.paid"), value: formatDzd(sheet.paid) },
+      ...(sheet.returned && sheet.returned !== "0.00"
+        ? [{ label: t("orderSheet.returned"), value: formatDzd(sheet.returned) }]
+        : []),
       { label: t("orderSheet.leftToPay"), value: formatDzd(sheet.left_to_pay), strong: true },
     );
   }

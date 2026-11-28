@@ -1172,6 +1172,7 @@
     "exited": "Livré",
     "leftToDeliver": "Reste à livrer",
     "agentSign": "Le commercial",
-    "customerSign": "Le client"
+    "customerSign": "Le client",
+    "returned": "Rendu au client"
   }
 }

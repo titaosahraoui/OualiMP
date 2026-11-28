@@ -3769,6 +3769,17 @@
               }
             ],
             "title": "Paid"
+          },
+          "returned": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Returned"
           }
         },
         "required": [
@@ -3777,6 +3788,7 @@
           "concrete_ht",
           "discount_ht",
           "paid",
+          "returned",
           "left_to_pay",
           "left_to_deliver_m3"
         ],

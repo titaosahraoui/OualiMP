@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 
 import type { components } from "@oualimp/contracts";
@@ -50,6 +50,9 @@ it("receipt prints a client copy and an archive copy", async () => {
   await user.click(await screen.findByRole("button", { name: "Imprimer" }));
   expect(print).toHaveBeenCalledTimes(1);
   expect(copies).toEqual(["EXEMPLAIRE CLIENT", "EXEMPLAIRE ARCHIVE"]);
+  act(() => {
+    fireEvent(window, new Event("afterprint"));
+  });
   expect(screen.getAllByText(/^EXEMPLAIRE/)).toHaveLength(1);
   print.mockRestore();
 });

@@ -48,6 +48,7 @@ const SHEET = {
   concrete_ht: "124950.00",
   discount_ht: "6307.50",
   paid: "100000.00",
+  returned: "0.00",
   left_to_pay: "42612.58",
   left_to_deliver_m3: "6.50",
 };
@@ -146,7 +147,7 @@ it("an internal order sheet has no prices", async () => {
       total_ttc: null,
       discount_pct: "0.00",
     },
-    sheet: { customer: null, concrete_ht: null, discount_ht: null, paid: null, left_to_pay: null },
+    sheet: { customer: null, concrete_ht: null, discount_ht: null, paid: null, returned: null, left_to_pay: null },
   });
   renderApp("/orders/o1/print");
   expect(await screen.findByText("Sarl Ouali")).toBeInTheDocument();
@@ -192,4 +193,23 @@ it("the order page links to its printable sheet", async () => {
   renderApp("/orders/o1");
   const link = await screen.findByRole("link", { name: "Imprimer" });
   expect(link).toHaveAttribute("href", "/orders/o1/print");
+});
+
+it("a cancelled order reads Annulée, shows the money returned and owes nothing", async () => {
+  mockSheet({
+    order: { status: "closed_early", cancel_reason: "Client parti" },
+    sheet: { paid: "10000.00", returned: "10000.00", left_to_pay: "0.00", left_to_deliver_m3: "0.00" },
+  });
+  renderApp("/orders/o1/print");
+  expect(await screen.findByText("Annulée")).toBeInTheDocument();
+  expect(screen.queryByText("Clôturée")).toBeNull();
+  expect(screen.getByText("Rendu au client").nextSibling).toHaveTextContent(amount("10 000,00"));
+  expect(screen.getByText("Reste à payer").nextSibling).toHaveTextContent(amount("0,00"));
+});
+
+it("has no returned line when nothing went back", async () => {
+  mockSheet();
+  renderApp("/orders/o1/print");
+  expect(await screen.findByText("COMMANDE")).toBeInTheDocument();
+  expect(screen.queryByText("Rendu au client")).toBeNull();
 });

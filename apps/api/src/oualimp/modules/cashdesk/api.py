@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from oualimp.clock import algiers_day, now_utc
 from oualimp.db import get_db
 from oualimp.modules.accounts import balance
-from oualimp.modules.concrete import OrderKind, exited_m3, get_order
+from oualimp.modules.concrete import OrderKind, OrderStatus, exited_m3, get_order
 from oualimp.modules.cashdesk import closings, confirmations, deposits as service, order_payments, overrides, refunds
 from oualimp.modules.cashdesk.models import (
     CashClosing,
@@ -247,7 +247,10 @@ def order_sheet(
     order_id: uuid.UUID, request: Request, db: Session = Depends(get_db), me: CurrentUser = ORDER_READERS
 ) -> OrderSheetOut:
     o = get_order(db, order_id, me)
-    left_to_deliver = max(Decimal("0.00"), o.quantity_m3 - exited_m3(db, o))
+    # A closed Order (cancelled, or closed early) expects no more money and no more deliveries.
+    closed = o.status == OrderStatus.CLOSED_EARLY
+    zero = Decimal("0.00")
+    left_to_deliver = zero if closed else max(zero, o.quantity_m3 - exited_m3(db, o))
     company = request.app.state.settings.company_name
     if o.kind == OrderKind.INTERNAL or o.customer is None:
         return OrderSheetOut(
@@ -256,19 +259,25 @@ def order_sheet(
             concrete_ht=None,
             discount_ht=None,
             paid=None,
+            returned=None,
             left_to_pay=None,
             left_to_deliver_m3=left_to_deliver,
         )
     c = o.customer
-    concrete = round_cents(o.unit_price_ht * o.quantity_m3)
+    # Closed before any delivery, the Order is worth nothing (its total is zeroed, its quantity kept):
+    # the lines are zero too, so they still add up to the total.
+    concrete = zero if o.total_ht == zero else round_cents(o.unit_price_ht * o.quantity_m3)
     paid = confirmations.amount_paid(db, o.id, None)
+    cancelled = closed and o.cancel_reason is not None
+    returned = paid if cancelled else max(zero, paid - o.total_ttc)
     return OrderSheetOut(
         company_name=company,
         customer=ReceiptCustomer(display_name=c.display_name, phone=c.phone, nif=c.nif),
         concrete_ht=concrete,
         discount_ht=concrete + o.pump_travel_ht - o.total_ht,
         paid=paid,
-        left_to_pay=max(Decimal("0.00"), o.total_ttc - paid),
+        returned=returned,
+        left_to_pay=zero if closed else max(zero, o.total_ttc - paid),
         left_to_deliver_m3=left_to_deliver,
     )
 
