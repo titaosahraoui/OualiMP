@@ -167,3 +167,14 @@ it("an internal payer's receipt has no phone or NIF line", async () => {
   expect(screen.queryByText(/^Tél\./)).toBeNull();
   expect(screen.queryByText(/^NIF/)).toBeNull();
 });
+
+it("an increase payment receipt labels the charge as the increase, not the order total", async () => {
+  server.use(
+    http.get("*/api/order-payments/op4/receipt", () =>
+      HttpResponse.json({ ...ORDER_RECEIPT, is_increase: true, charge_ttc: "5000.00", left_after: "0.00" }),
+    ),
+  );
+  renderApp("/cash/order-receipts/op4");
+  expect(await screen.findByText("Montant de l'augmentation TTC")).toBeInTheDocument();
+  expect(screen.queryByText("Total commande TTC")).toBeNull();
+});

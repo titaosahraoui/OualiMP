@@ -886,7 +886,8 @@
     "orderTotalTtc": "Total commande TTC",
     "paidBar": "Montant payé",
     "depositBar": "Montant versé",
-    "refundBar": "Montant remboursé"
+    "refundBar": "Montant remboursé",
+    "increaseTotalTtc": "Montant de l'augmentation TTC"
   },
   "closing": {
     "title": "Clôture de caisse",

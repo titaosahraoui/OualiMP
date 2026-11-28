@@ -76,7 +76,10 @@ export function ReceiptPage({ kind = "deposit" }: { kind?: "deposit" | "order" |
   const totals: TotalRow[] = r
     ? order
       ? [
-          { label: t("receipt.orderTotalTtc"), value: formatDzd(order.charge_ttc) },
+          {
+            label: order.is_increase ? t("receipt.increaseTotalTtc") : t("receipt.orderTotalTtc"),
+            value: formatDzd(order.charge_ttc),
+          },
           { label: t("receipt.paidBar"), value: formatDzd(r.amount), bar: true },
           { label: t("receipt.leftAfter"), value: formatDzd(order.left_after), strong: true },
         ]

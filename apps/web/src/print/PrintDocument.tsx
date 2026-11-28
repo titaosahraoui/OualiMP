@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import logo from "../assets/ouali-logo-fond-blanc.jpg";
+import logo from "../assets/ouali-logo-print.jpg";
 import { formatDateTime } from "../format";
 import type { Copy } from "./usePrintCopies";
 import "./print.css";
