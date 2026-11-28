@@ -983,7 +983,15 @@
     "cancelled": "ANNULÉ",
     "print": "Imprimer",
     "shareTitle": "Bon de livraison {{number}}",
-    "backToOrder": "Commande {{number}}"
+    "backToOrder": "Commande {{number}}",
+    "delivery": "Livraison",
+    "phoneShort": "Tél.",
+    "plantShort": "Site :",
+    "destinationShort": "Destination :",
+    "orderShort": "Commande N°",
+    "truckShort": "Camion :",
+    "driverShort": "Chauffeur :",
+    "withPump": "Avec pompe"
   },
   "gate": {
     "title": "Sortie usine",
