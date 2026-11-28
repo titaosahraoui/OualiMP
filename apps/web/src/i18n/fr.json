@@ -1104,5 +1104,9 @@
     "refundConfirmButton": "Confirmer le remboursement",
     "refundPaid": "Remboursement {{number}} enregistré.",
     "back": "Retour à la caisse"
+  },
+  "print": {
+    "copyClient": "EXEMPLAIRE CLIENT",
+    "copyArchive": "EXEMPLAIRE ARCHIVE"
   }
 }
