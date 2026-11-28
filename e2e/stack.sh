@@ -1,6 +1,6 @@
 #!/bin/sh
 # Throwaway production stack for the end-to-end suite. Run from the repository root:
-#   sh e2e/stack.sh up|seed|down|logs
+#   sh e2e/stack.sh up|seed|audit-verify|down|logs
 # `up` builds compose.prod.yml from the working tree, waits for health, runs the smoke test, then seeds.
 set -eu
 COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-oualimp-e2e}"
@@ -20,7 +20,8 @@ case "${1:-}" in
     $DC exec -T api oualimp seed
     ;;
   seed) $DC exec -T api oualimp seed ;;
+  audit-verify) $DC exec -T api oualimp audit-verify ;;
   down) $DC down -v ;;
   logs) $DC logs --no-color ;;
-  *) echo "usage: $0 up|seed|down|logs" >&2; exit 2 ;;
+  *) echo "usage: $0 up|seed|audit-verify|down|logs" >&2; exit 2 ;;
 esac
