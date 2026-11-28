@@ -3705,6 +3705,84 @@
         "title": "OrderPumpIn",
         "type": "object"
       },
+      "OrderSheetOut": {
+        "description": "What the printed Order sheet needs beyond the Order and its Withdrawals. Amounts are None for an\nInternal Order (no price, no Customer Account).",
+        "properties": {
+          "company_name": {
+            "title": "Company Name",
+            "type": "string"
+          },
+          "concrete_ht": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concrete Ht"
+          },
+          "customer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReceiptCustomer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "discount_ht": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discount Ht"
+          },
+          "left_to_deliver_m3": {
+            "title": "Left To Deliver M3",
+            "type": "string"
+          },
+          "left_to_pay": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left To Pay"
+          },
+          "paid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid"
+          }
+        },
+        "required": [
+          "company_name",
+          "customer",
+          "concrete_ht",
+          "discount_ht",
+          "paid",
+          "left_to_pay",
+          "left_to_deliver_m3"
+        ],
+        "title": "OrderSheetOut",
+        "type": "object"
+      },
       "OrderStatus": {
         "enum": [
           "awaiting_payment",
@@ -10470,6 +10548,55 @@
         "tags": [
           "concrete",
           "concrete"
+        ]
+      }
+    },
+    "/api/orders/{order_id}/sheet": {
+      "get": {
+        "operationId": "order_sheet_api_orders__order_id__sheet_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderSheetOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Order Sheet",
+        "tags": [
+          "cashdesk"
         ]
       }
     },

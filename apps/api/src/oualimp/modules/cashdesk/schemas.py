@@ -12,7 +12,7 @@ from oualimp.modules.cashdesk.models import (
     RefundSource,
 )
 from oualimp.modules.concrete import OrderKind, OrderStatus
-from oualimp.money import Money, PositiveMoney, SignedMoney
+from oualimp.money import Money, NonNegativeQuantity, PositiveMoney, SignedMoney
 from oualimp.text import optional_text, required_text
 
 
@@ -203,6 +203,19 @@ class OrderPaymentResultOut(BaseModel):
     payment: OrderPaymentOut
     # Set when this payment left nothing to pay and confirmed the Order (or applied the increase).
     confirmation: ConfirmationOut | None
+
+
+class OrderSheetOut(BaseModel):
+    """What the printed Order sheet needs beyond the Order and its Withdrawals. Amounts are None for an
+    Internal Order (no price, no Customer Account)."""
+
+    company_name: str
+    customer: ReceiptCustomer | None  # None for an Internal Order
+    concrete_ht: Money | None  # Unit Price HT x quantity, before the discount
+    discount_ht: Money | None  # concrete_ht + pump travel - total HT: the lines add up to the total exactly
+    paid: Money | None  # the Order Payments counted toward the Order (applied increases included)
+    left_to_pay: Money | None
+    left_to_deliver_m3: NonNegativeQuantity  # ordered quantity not yet out of the gate
 
 
 class OrderPaymentReceiptOut(BaseModel):

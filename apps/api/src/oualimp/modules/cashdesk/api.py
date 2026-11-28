@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from oualimp.clock import algiers_day, now_utc
 from oualimp.db import get_db
 from oualimp.modules.accounts import balance
+from oualimp.modules.concrete import OrderKind, exited_m3, get_order
 from oualimp.modules.cashdesk import closings, confirmations, deposits as service, order_payments, overrides, refunds
 from oualimp.modules.cashdesk.models import (
     CashClosing,
@@ -32,6 +33,7 @@ from oualimp.modules.cashdesk.schemas import (
     OrderPaymentOut,
     OrderPaymentReceiptOut,
     OrderPaymentResultOut,
+    OrderSheetOut,
     OverrideIn,
     OverrideOut,
     OverrideRequestOut,
@@ -44,7 +46,7 @@ from oualimp.modules.cashdesk.schemas import (
     RefundReceiptOut,
 )
 from oualimp.modules.identity import CurrentUser, Role, require_roles
-from oualimp.money import to_str
+from oualimp.money import round_cents, to_str
 
 deposits_router = APIRouter(prefix="/deposits", tags=["cashdesk"])
 closings_router = APIRouter(prefix="/cash-closings", tags=["cashdesk"])
@@ -69,6 +71,8 @@ router.include_router(refunds_router)
 
 CASHIER = Depends(require_roles(Role.CASHIER))
 DESK = Depends(require_roles(Role.CASHIER, Role.MANAGER))
+# Whoever may read an Order (as `GET /api/orders/{id}`) may print it.
+ORDER_READERS = Depends(require_roles(Role.COMMERCIAL_AGENT, Role.CASHIER, Role.MANAGER))
 ADMIN = Depends(require_roles())  # Admin only: Overrides (ADR 0004)
 
 
@@ -236,6 +240,37 @@ def payment_preview_out(p: confirmations.PaymentPreview) -> PaymentPreviewOut:
 def payment_preview(order_id: uuid.UUID, db: Session = Depends(get_db), me: CurrentUser = DESK) -> PaymentPreviewOut:
     p = confirmations.payment_preview(db, order_id, me)
     return payment_preview_out(p)
+
+
+@orders_router.get("/{order_id}/sheet", responses={403: {}, 404: {}})
+def order_sheet(
+    order_id: uuid.UUID, request: Request, db: Session = Depends(get_db), me: CurrentUser = ORDER_READERS
+) -> OrderSheetOut:
+    o = get_order(db, order_id, me)
+    left_to_deliver = max(Decimal("0.00"), o.quantity_m3 - exited_m3(db, o))
+    company = request.app.state.settings.company_name
+    if o.kind == OrderKind.INTERNAL or o.customer is None:
+        return OrderSheetOut(
+            company_name=company,
+            customer=None,
+            concrete_ht=None,
+            discount_ht=None,
+            paid=None,
+            left_to_pay=None,
+            left_to_deliver_m3=left_to_deliver,
+        )
+    c = o.customer
+    concrete = round_cents(o.unit_price_ht * o.quantity_m3)
+    paid = confirmations.amount_paid(db, o.id, None)
+    return OrderSheetOut(
+        company_name=company,
+        customer=ReceiptCustomer(display_name=c.display_name, phone=c.phone, nif=c.nif),
+        concrete_ht=concrete,
+        discount_ht=concrete + o.pump_travel_ht - o.total_ht,
+        paid=paid,
+        left_to_pay=max(Decimal("0.00"), o.total_ttc - paid),
+        left_to_deliver_m3=left_to_deliver,
+    )
 
 
 @orders_router.post("/{order_id}/confirm-payment", responses={403: {}, 404: {}, 409: {}, 422: {}})

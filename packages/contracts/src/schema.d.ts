@@ -1170,6 +1170,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orders/{order_id}/sheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Order Sheet */
+        get: operations["order_sheet_api_orders__order_id__sheet_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/orders/{order_id}/withdrawals": {
         parameters: {
             query?: never;
@@ -2694,6 +2711,26 @@ export interface components {
         OrderPumpIn: {
             /** Pump Vehicle Id */
             pump_vehicle_id: string | null;
+        };
+        /**
+         * OrderSheetOut
+         * @description What the printed Order sheet needs beyond the Order and its Withdrawals. Amounts are None for an
+         *     Internal Order (no price, no Customer Account).
+         */
+        OrderSheetOut: {
+            /** Company Name */
+            company_name: string;
+            /** Concrete Ht */
+            concrete_ht: string | null;
+            customer: components["schemas"]["ReceiptCustomer"] | null;
+            /** Discount Ht */
+            discount_ht: string | null;
+            /** Left To Deliver M3 */
+            left_to_deliver_m3: string;
+            /** Left To Pay */
+            left_to_pay: string | null;
+            /** Paid */
+            paid: string | null;
         };
         /**
          * OrderStatus
@@ -7052,6 +7089,51 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    order_sheet_api_orders__order_id__sheet_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderSheetOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

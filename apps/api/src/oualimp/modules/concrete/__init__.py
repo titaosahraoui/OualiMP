@@ -18,7 +18,7 @@ from oualimp.modules.concrete.models import (
     Withdrawal,
     WithdrawalStatus,
 )
-from oualimp.modules.concrete.orders import register_cancel_hook, register_close_hook
+from oualimp.modules.concrete.orders import get_order, register_cancel_hook, register_close_hook
 from oualimp.modules.concrete.payments import (
     Charge,
     PaidCharge,
@@ -34,6 +34,7 @@ from oualimp.modules.concrete.payments import (
 )
 from oualimp.modules.concrete.withdrawals import (
     create_withdrawal,
+    exited_m3,
     list_exited_between,
     lookup_delivery_note,
     record_gate_exit,
@@ -57,6 +58,8 @@ __all__ = [
     "WithdrawalStatus",
     "create_withdrawal",
     "current_charge",
+    "exited_m3",
+    "get_order",
     "list_exited_between",
     "list_payable",
     "lock_paid_charge",
