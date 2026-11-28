@@ -872,7 +872,21 @@
     "reason": "Motif",
     "increaseOf": "Augmentation de la commande",
     "chargeTtc": "Montant TTC",
-    "leftAfter": "Reste à payer"
+    "leftAfter": "Reste à payer",
+    "payment": "Paiement",
+    "phoneShort": "Tél.",
+    "nifShort": "NIF",
+    "referenceShort": "Réf.",
+    "cashierShort": "Caissier :",
+    "designation": "Objet",
+    "depositLine": "Alimentation du compte client",
+    "orderLine": "Paiement de la commande",
+    "increaseLine": "Paiement de l'augmentation de la commande",
+    "refundLine": "Remboursement — commande",
+    "orderTotalTtc": "Total commande TTC",
+    "paidBar": "Montant payé",
+    "depositBar": "Montant versé",
+    "refundBar": "Montant remboursé"
   },
   "closing": {
     "title": "Clôture de caisse",

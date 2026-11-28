@@ -95,3 +95,14 @@ export function PrintSection({ title, children }: { title: string; children: Rea
     </div>
   );
 }
+
+/** "Label value" for an `InfoBox` line, or null when there is no value (so the line is dropped). */
+export function labelled(label: string, value: string | null | undefined): ReactNode | null {
+  if (!value) return null;
+  return (
+    <>
+      <span className="print-muted">{label} </span>
+      <span>{value}</span>
+    </>
+  );
+}

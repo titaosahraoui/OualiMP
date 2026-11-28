@@ -1,28 +1,16 @@
-import { Alert, Button, Group, SimpleGrid, Stack, Text, Title } from "@mantine/core";
+import { Alert, Button, Group, Stack } from "@mantine/core";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useParams } from "react-router-dom";
 
 import { api } from "../api/client";
 import { ApiError, errorCode, errorMessage } from "../api/errors";
-import { formatDateTime, formatDzd } from "../format";
+import { formatDzd } from "../format";
 import { BackLink } from "../layout/BackLink";
+import { InfoBox, InfoBoxes, labelled, PrintSection, Signatures, Totals, type TotalRow } from "../print/parts";
+import { PrintDocument } from "../print/PrintDocument";
+import { usePrintCopies } from "../print/usePrintCopies";
 import { ShareButton } from "../ui/ShareButton";
-import "./receipt.css";
-
-function Line({ label, value }: { label: string; value: string | null }) {
-  if (!value) return null;
-  return (
-    <Group gap="xs" wrap="nowrap" align="baseline">
-      <Text size="sm" c="dimmed" w={150} style={{ flexShrink: 0 }}>
-        {label}
-      </Text>
-      <Text size="sm" fw={500}>
-        {value}
-      </Text>
-    </Group>
-  );
-}
 
 type OrderLines = { order_number: string; is_increase: boolean; charge_ttc: string; left_after: string };
 type RefundLines = { order_number: string; reason: string };
@@ -31,6 +19,7 @@ type RefundLines = { order_number: string; reason: string };
 export function ReceiptPage({ kind = "deposit" }: { kind?: "deposit" | "order" | "refund" }) {
   const { t } = useTranslation();
   const { id = "" } = useParams();
+  const { copies, print } = usePrintCopies();
   const receipt = useQuery({
     queryKey: ["receipt", kind, id],
     retry: false,
@@ -64,6 +53,36 @@ export function ReceiptPage({ kind = "deposit" }: { kind?: "deposit" | "order" |
   const reference = r && "reference" in r ? (r.reference as string | null) : null;
   const bank = r && "bank" in r ? (r.bank as string | null) : null;
 
+  const title = refund ? t("receipt.refundTitle") : order ? t("receipt.orderTitle") : t("receipt.title");
+
+  const designation = order ? (
+    <>
+      <span>{order.is_increase ? t("receipt.increaseLine") : t("receipt.orderLine")} </span>
+      <span className="print-strong">{order.order_number}</span>
+    </>
+  ) : refund ? (
+    <>
+      <span>{t("receipt.refundLine")} </span>
+      <span className="print-strong">{refund.order_number}</span>
+      <div className="print-detail">
+        <span>{t("receipt.reason")} : </span>
+        <span>{refund.reason}</span>
+      </div>
+    </>
+  ) : (
+    t("receipt.depositLine")
+  );
+
+  const totals: TotalRow[] = r
+    ? order
+      ? [
+          { label: t("receipt.orderTotalTtc"), value: formatDzd(order.charge_ttc) },
+          { label: t("receipt.paidBar"), value: formatDzd(r.amount), bar: true },
+          { label: t("receipt.leftAfter"), value: formatDzd(order.left_after), strong: true },
+        ]
+      : [{ label: refund ? t("receipt.refundBar") : t("receipt.depositBar"), value: formatDzd(r.amount), bar: true }]
+    : [];
+
   return (
     <Stack>
       {receipt.isError && (
@@ -75,50 +94,43 @@ export function ReceiptPage({ kind = "deposit" }: { kind?: "deposit" | "order" |
         <>
           <BackLink to="/cash" label={t("cashDesk.back")} />
           <Group className="no-print">
-            <Button onClick={() => window.print()}>{t("receipt.print")}</Button>
+            <Button onClick={print}>{t("receipt.print")}</Button>
             <ShareButton title={t("receipt.shareTitle", { number: r.number })} url={window.location.href} />
           </Group>
-          <div className="receipt">
-            {cancelledAt && <div className="receipt-cancelled">{t("receipt.cancelled")}</div>}
-            <Stack gap="xs">
-              <Text ta="center" fw={700} size="lg">
-                {r.company_name}
-              </Text>
-              <Title order={3} ta="center">
-                {refund ? t("receipt.refundTitle") : order ? t("receipt.orderTitle") : t("receipt.title")}
-              </Title>
-              <Line label={t("receipt.number")} value={r.number} />
-              <Line label={t("receipt.date")} value={formatDateTime(r.at)} />
-              <Line label={t("receipt.customer")} value={r.customer.display_name} />
-              <Line label={t("receipt.phone")} value={r.customer.phone} />
-              <Line label={t("receipt.nif")} value={r.customer.nif} />
-              {order && (
-                <>
-                  <Line
-                    label={order.is_increase ? t("receipt.increaseOf") : t("receipt.order")}
-                    value={order.order_number}
-                  />
-                  <Line label={t("receipt.chargeTtc")} value={formatDzd(order.charge_ttc)} />
-                </>
-              )}
-              {refund && (
-                <>
-                  <Line label={t("receipt.order")} value={refund.order_number} />
-                  <Line label={t("receipt.reason")} value={refund.reason} />
-                </>
-              )}
-              <Line label={t("receipt.method")} value={method ? t(`methods.${method}`) : null} />
-              <Line label={t("receipt.reference")} value={reference} />
-              <Line label={t("receipt.bank")} value={bank} />
-              <Line label={t("receipt.amount")} value={formatDzd(r.amount)} />
-              {order && <Line label={t("receipt.leftAfter")} value={formatDzd(order.left_after)} />}
-              <Line label={t("receipt.cashier")} value={r.cashier_name} />
-              <SimpleGrid cols={2} mt="md">
-                <div className="receipt-sign">{t("receipt.cashierSign")}</div>
-                <div className="receipt-sign">{t("receipt.customerSign")}</div>
-              </SimpleGrid>
-            </Stack>
-          </div>
+          <PrintDocument
+            companyName={r.company_name}
+            title={title}
+            number={r.number}
+            at={r.at}
+            cancelled={!!cancelledAt}
+            cancelledLabel={t("receipt.cancelled")}
+            copies={copies}
+          >
+            <InfoBoxes>
+              <InfoBox
+                label={t("receipt.customer")}
+                lines={[
+                  r.customer.display_name,
+                  labelled(t("receipt.phoneShort"), r.customer.phone),
+                  labelled(t("receipt.nifShort"), r.customer.nif),
+                ]}
+              />
+              <InfoBox
+                label={t("receipt.payment")}
+                lines={[
+                  method ? t(`methods.${method}`) : null,
+                  labelled(t("receipt.referenceShort"), reference),
+                  labelled(t("receipt.bank"), bank),
+                  labelled(t("receipt.cashierShort"), r.cashier_name),
+                ]}
+              />
+            </InfoBoxes>
+            <PrintSection title={t("receipt.designation")}>
+              <div className="print-object">{designation}</div>
+            </PrintSection>
+            <Totals rows={totals} />
+            <Signatures labels={[t("receipt.cashierSign"), t("receipt.customerSign")]} />
+          </PrintDocument>
         </>
       )}
     </Stack>

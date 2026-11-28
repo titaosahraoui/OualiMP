@@ -188,6 +188,11 @@
   break-inside: auto;
 }
 
+.print-object {
+  border-bottom: 1px solid #eceef0;
+  padding: 1mm 0 2mm;
+}
+
 .print-signs {
   display: grid;
   grid-template-columns: 1fr 1fr;
