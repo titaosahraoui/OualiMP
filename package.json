@@ -5,6 +5,9 @@
   "scripts": {
     "dev:db": "docker compose -f infrastructure/docker/compose.dev.yml up -d db",
     "test:api": "cd apps/api && uv run pytest",
-    "gen:contracts": "cd apps/api && uv run python -m oualimp.export_openapi > ../../packages/contracts/openapi.json && cd ../.. && pnpm --filter @oualimp/contracts gen"
+    "gen:contracts": "cd apps/api && uv run python -m oualimp.export_openapi > ../../packages/contracts/openapi.json && cd ../.. && pnpm --filter @oualimp/contracts gen",
+    "e2e:up": "sh e2e/stack.sh up",
+    "e2e": "pnpm --filter e2e test",
+    "e2e:down": "sh e2e/stack.sh down"
   }
 }
