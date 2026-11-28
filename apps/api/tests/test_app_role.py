@@ -79,7 +79,9 @@ def test_app_role_can_record_and_cancel_a_deposit(db, customer):
     )
     cancelled = cancel_deposit(db, d.id, reason="erreur de saisie", actor=actor)
     assert cancelled.cancelled_at is not None
-    assert db.execute(text("select count(*) from account_entry where customer_id = :c"), {"c": customer.id}).scalar() == 2
+    assert (
+        db.execute(text("select count(*) from account_entry where customer_id = :c"), {"c": customer.id}).scalar() == 2
+    )
     assert db.execute(text("select count(*) from audit_event where action = 'deposit.cancelled'")).scalar() == 1
 
 

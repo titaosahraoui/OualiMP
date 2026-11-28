@@ -35,6 +35,7 @@ from oualimp.modules.identity import Plant
 
 DEBTS_MAX = 20
 OVERRIDES_MAX = 50
+IN_USE_METHODS = (DepositMethod.CASH, DepositMethod.CHEQUE)
 
 
 def _customer_name() -> ColumnElement[str]:
@@ -162,9 +163,12 @@ def dashboard_for(db: Session, start: date, end: date) -> DashboardOut:
         )
         d += timedelta(days=1)
 
+    # Cash and cheque are the only methods the desk takes now (ADR 0004): always listed. Transfer, card and
+    # bank deposit survive only in history, so they appear only for a period that holds some.
     methods = [
         MethodRow(method=m, count=by_method.get(m, (0, ZERO))[0], amount=by_method.get(m, (0, ZERO))[1])
         for m in DepositMethod
+        if m in IN_USE_METHODS or m in by_method
     ]
 
     total_debt, customers_in_debt, largest_debts = _debt(db)

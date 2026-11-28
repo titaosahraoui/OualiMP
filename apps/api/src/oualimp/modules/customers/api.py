@@ -52,4 +52,3 @@ def update_customer(
     customer = service.update_customer(db, customer_id, body, me)
     db.commit()
     return out(customer)
-

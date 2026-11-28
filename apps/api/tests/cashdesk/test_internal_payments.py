@@ -30,7 +30,11 @@ def test_internal_order_waits_in_the_queue_and_is_confirmed_with_internal(agent_
     q = cashier_client.get("/api/cash-queue").json()
     row = next(i for i in q if i["order_id"] == o["id"])
     assert (row["kind"], row["customer_id"], row["customer_name"], row["total_ttc"], row["left_to_pay"]) == (
-        "internal", None, "Sarl Ouali", "0.00", "0.00"
+        "internal",
+        None,
+        "Sarl Ouali",
+        "0.00",
+        "0.00",
     )
 
     r = pay(cashier_client, o)
@@ -38,7 +42,11 @@ def test_internal_order_waits_in_the_queue_and_is_confirmed_with_internal(agent_
     body = r.json()
     p = body["payment"]
     assert (p["method"], p["amount"], p["customer_id"], p["customer_name"], p["left_after"]) == (
-        "internal", "0.00", None, "Sarl Ouali", "0.00"
+        "internal",
+        "0.00",
+        None,
+        "Sarl Ouali",
+        "0.00",
     )
     assert p["number"].startswith("RC-2026-")
     assert body["confirmation"]["status"] == "open"
@@ -86,11 +94,18 @@ def test_internal_payment_writes_no_ledger_entry_but_a_receipt_and_an_audit_even
 
     rec = cashier_client.get(f"/api/order-payments/{p['id']}/receipt").json()
     assert (rec["number"], rec["order_number"], rec["method"], rec["amount"], rec["customer"]["display_name"]) == (
-        p["number"], o["number"], "internal", "0.00", "Sarl Ouali"
+        p["number"],
+        o["number"],
+        "internal",
+        "0.00",
+        "Sarl Ouali",
     )
     ev = db.scalars(select(AuditEvent).where(AuditEvent.action == "order_payment.recorded")).one()
     assert (ev.data["number"], ev.data["order"], ev.data["method"], ev.data["amount"]) == (
-        p["number"], o["number"], "internal", "0.00"
+        p["number"],
+        o["number"],
+        "internal",
+        "0.00",
     )
 
 

@@ -27,7 +27,11 @@ def test_two_payments_confirm_the_order_at_the_second(cashier_client, agent_clie
     assert first["confirmation"] is None
     p = first["payment"]
     assert (p["order_number"], p["method"], p["amount"], p["charge_ttc"], p["left_after"]) == (
-        o["number"], "cheque", "10000.00", TOTAL, "13324.00"
+        o["number"],
+        "cheque",
+        "10000.00",
+        TOTAL,
+        "13324.00",
     )
     assert p["number"].startswith("RC-2026-")
     assert cashier_client.get(f"/api/orders/{o['id']}").json()["status"] == "awaiting_payment"
@@ -132,7 +136,11 @@ def test_receipt_and_day_list(agent_client, cashier_client, cashier2_client, db,
 
     rec = cashier_client.get(f"/api/order-payments/{p['id']}/receipt").json()
     assert (rec["number"], rec["order_number"], rec["charge_ttc"], rec["amount"], rec["left_after"]) == (
-        p["number"], o["number"], TOTAL, "1000.00", "22324.00"
+        p["number"],
+        o["number"],
+        TOTAL,
+        "1000.00",
+        "22324.00",
     )
     assert rec["customer"]["display_name"] == customer.display_name
     assert cashier2_client.get(f"/api/order-payments/{p['id']}/receipt").status_code == 404  # another Cashier's
@@ -155,7 +163,10 @@ def test_payment_is_audited(agent_client, cashier_client, db, customer):
     p = pay(cashier_client, o, TOTAL).json()["payment"]
     ev = db.scalars(select(AuditEvent).where(AuditEvent.action == "order_payment.recorded")).one()
     assert (ev.data["number"], ev.data["order"], ev.data["amount"], ev.data["left_after"]) == (
-        p["number"], o["number"], TOTAL, "0.00"
+        p["number"],
+        o["number"],
+        TOTAL,
+        "0.00",
     )
 
 
@@ -212,7 +223,9 @@ def test_account_debit_never_takes_a_balance_in_debt_lower(agent_client, cashier
 def test_a_top_up_used_by_a_pending_account_debit_cannot_be_cancelled(agent_client, cashier_client, db, customer):
     """Otherwise the Order would still count the debit as paid with no money behind it, and its last
     payment would confirm it into Debt."""
-    r = cashier_client.post("/api/deposits", json={"customer_id": str(customer.id), "method": "cash", "amount": "10000.00"})
+    r = cashier_client.post(
+        "/api/deposits", json={"customer_id": str(customer.id), "method": "cash", "amount": "10000.00"}
+    )
     d = r.json()
     o = make_order(agent_client, db, customer)
     assert pay(cashier_client, o, "6000.00", method="account_debit").status_code == 201

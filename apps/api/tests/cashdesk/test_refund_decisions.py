@@ -73,7 +73,9 @@ def test_reduce_quantity_creates_refund_decision(
 ):
     freezer.move_to("2026-11-18T10:00:00Z")
     o = confirmed_order(agent_client, cashier_client, db, customer)  # 2.00 m³, 23324.00
-    r = manager_client.post(f"/api/orders/{o['id']}/reduce", json={"new_quantity_m3": "1.00", "reason": "Besoin moindre"})
+    r = manager_client.post(
+        f"/api/orders/{o['id']}/reduce", json={"new_quantity_m3": "1.00", "reason": "Besoin moindre"}
+    )
     assert r.status_code == 200, r.text
     acc = account(cashier_client, customer)
     assert (acc["balance"], acc["held"]) == ("0.00", "11662.00")
@@ -128,7 +130,10 @@ def test_cancel_order_with_partial_payments_holds_paid_sum_and_blocks_available_
     freezer.move_to("2026-11-18T10:00:00Z")
     # Unpaid order cancellation creates no Refund Decision.
     o_unpaid = make_order(agent_client, db, customer)
-    assert agent_client.post(f"/api/orders/{o_unpaid['id']}/cancel", json={"reason": "Annulé sans paiement"}).status_code == 200
+    assert (
+        agent_client.post(f"/api/orders/{o_unpaid['id']}/cancel", json={"reason": "Annulé sans paiement"}).status_code
+        == 200
+    )
     assert admin_client.get("/api/refund-decisions").json() == []
 
     # Paid partially by deposit + account_debit AND cash, plus one cancelled payment that must not count.
@@ -154,7 +159,12 @@ def test_cancel_order_with_partial_payments_holds_paid_sum_and_blocks_available_
     ).json()["payment"]
     db.get(OrderPayment, __import__("uuid").UUID(cancelled_pay["id"])).cancelled_at = now_utc()
     post_entry(
-        db, customer_id=customer.id, kind=EntryKind.REVERSAL, amount=Decimal("-2000.00"), actor=None, label=cancelled_pay["number"]
+        db,
+        customer_id=customer.id,
+        kind=EntryKind.REVERSAL,
+        amount=Decimal("-2000.00"),
+        actor=None,
+        label=cancelled_pay["number"],
     )
     db.flush()
 
@@ -246,7 +256,12 @@ def test_decide_account_credit_for_cancelled_order_unlocks_without_double_credit
 ):
     freezer.move_to("2026-11-18T10:00:00Z")
     o = make_order(agent_client, db, customer)
-    assert cashier_client.post(f"/api/orders/{o['id']}/payments", json={"method": "cash", "amount": "10000.00"}).status_code == 201
+    assert (
+        cashier_client.post(
+            f"/api/orders/{o['id']}/payments", json={"method": "cash", "amount": "10000.00"}
+        ).status_code
+        == 201
+    )
     assert agent_client.post(f"/api/orders/{o['id']}/cancel", json={"reason": "Annulé"}).status_code == 200
 
     (d,) = admin_client.get("/api/refund-decisions").json()
@@ -271,7 +286,12 @@ def test_decide_cash_refund_queues_refund_without_moving_cash_or_unlocking_balan
 ):
     freezer.move_to("2026-11-18T10:00:00Z")
     o = make_order(agent_client, db, customer)
-    assert cashier_client.post(f"/api/orders/{o['id']}/payments", json={"method": "cash", "amount": "10000.00"}).status_code == 201
+    assert (
+        cashier_client.post(
+            f"/api/orders/{o['id']}/payments", json={"method": "cash", "amount": "10000.00"}
+        ).status_code
+        == 201
+    )
     assert agent_client.post(f"/api/orders/{o['id']}/cancel", json={"reason": "Annulé"}).status_code == 200
 
     (d,) = admin_client.get("/api/refund-decisions").json()
@@ -378,7 +398,10 @@ def test_only_cashier_can_pay_refund_and_closed_desk_refuses(
     (ref,) = cashier_client.get("/api/refunds", params={"pending": "true"}).json()
 
     # Unpaid refund has no receipt yet.
-    assert (cashier_client.get(f"/api/refunds/{ref['id']}/receipt").status_code, cashier_client.get(f"/api/refunds/{ref['id']}/receipt").json()) == (
+    assert (
+        cashier_client.get(f"/api/refunds/{ref['id']}/receipt").status_code,
+        cashier_client.get(f"/api/refunds/{ref['id']}/receipt").json(),
+    ) == (
         409,
         {"detail": "refund_not_paid"},
     )
@@ -398,13 +421,13 @@ def test_only_cashier_can_pay_refund_and_closed_desk_refuses(
     assert dep["number"].endswith("000002")  # only confirmed_order's deposit used 000001
 
 
-def test_confirm_payment_cannot_spend_held_cancelled_order_money(
-    agent_client, cashier_client, db, customer, freezer
-):
+def test_confirm_payment_cannot_spend_held_cancelled_order_money(agent_client, cashier_client, db, customer, freezer):
     freezer.move_to("2026-11-18T10:00:00Z")
     o1 = make_order(agent_client, db, customer)  # 23324.00
     assert (
-        cashier_client.post(f"/api/orders/{o1['id']}/payments", json={"method": "cash", "amount": "10000.00"}).status_code
+        cashier_client.post(
+            f"/api/orders/{o1['id']}/payments", json={"method": "cash", "amount": "10000.00"}
+        ).status_code
         == 201
     )
     assert agent_client.post(f"/api/orders/{o1['id']}/cancel", json={"reason": "Annulé"}).status_code == 200
@@ -412,7 +435,9 @@ def test_confirm_payment_cannot_spend_held_cancelled_order_money(
     # A second order with 10000.00 left cannot be confirmed on the balance because the 10000.00 is held.
     o2 = make_order(agent_client, db, customer)  # 23324.00
     assert (
-        cashier_client.post(f"/api/orders/{o2['id']}/payments", json={"method": "cash", "amount": "13324.00"}).status_code
+        cashier_client.post(
+            f"/api/orders/{o2['id']}/payments", json={"method": "cash", "amount": "13324.00"}
+        ).status_code
         == 201
     )
     prev = cashier_client.get(f"/api/orders/{o2['id']}/payment").json()
@@ -439,9 +464,6 @@ def test_deposit_backing_held_cancelled_account_debit_cannot_be_cancelled(
 
     r = cashier_client.post(f"/api/deposits/{dep['id']}/cancel", json={"reason": "Erreur"})
     assert (r.status_code, r.json()) == (409, {"detail": "top_up_in_use"})
-
-
-
 
 
 def test_cancelling_a_partly_paid_increase_holds_what_was_paid(
@@ -475,9 +497,17 @@ def test_cancelling_an_unpaid_increase_holds_nothing(agent_client, cashier_clien
 def _order_in_debt(agent_client, cashier_client, admin_client, db, customer) -> dict:
     """make_order (23324.00) paid 10000.00 cash and confirmed with an Override: balance -13324.00."""
     o = make_order(agent_client, db, customer)
-    assert cashier_client.post(f"/api/orders/{o['id']}/payments", json={"method": "cash", "amount": "10000.00"}).status_code == 201
+    assert (
+        cashier_client.post(
+            f"/api/orders/{o['id']}/payments", json={"method": "cash", "amount": "10000.00"}
+        ).status_code
+        == 201
+    )
     req = cashier_client.post(f"/api/orders/{o['id']}/override-requests").json()
-    assert admin_client.post(f"/api/override-requests/{req['id']}/approve", json={"reason": "Client fidèle"}).status_code == 200
+    assert (
+        admin_client.post(f"/api/override-requests/{req['id']}/approve", json={"reason": "Client fidèle"}).status_code
+        == 200
+    )
     assert cashier_client.post(f"/api/orders/{o['id']}/confirm-payment").status_code == 200
     assert account(cashier_client, customer)["balance"] == "-13324.00"
     return o
@@ -488,7 +518,12 @@ def test_no_cash_refund_while_the_customer_is_in_debt(
 ):
     freezer.move_to("2026-11-18T10:00:00Z")
     o = _order_in_debt(agent_client, cashier_client, admin_client, db, customer)
-    assert manager_client.post(f"/api/orders/{o['id']}/reduce", json={"new_quantity_m3": "1.00", "reason": "Moins"}).status_code == 200
+    assert (
+        manager_client.post(
+            f"/api/orders/{o['id']}/reduce", json={"new_quantity_m3": "1.00", "reason": "Moins"}
+        ).status_code
+        == 200
+    )
 
     (d,) = admin_client.get("/api/refund-decisions").json()
     assert (d["amount"], d["cash_refund_allowed"]) == ("11662.00", False)
@@ -517,7 +552,9 @@ def test_no_cash_refund_of_a_cancelled_payment_that_would_push_the_customer_into
     assert (r.status_code, r.json()) == (409, {"detail": "refund_while_in_debt"})
 
 
-def test_cash_refund_allowed_without_debt(agent_client, cashier_client, manager_client, admin_client, db, customer, freezer):
+def test_cash_refund_allowed_without_debt(
+    agent_client, cashier_client, manager_client, admin_client, db, customer, freezer
+):
     freezer.move_to("2026-11-18T10:00:00Z")
     o = confirmed_order(agent_client, cashier_client, db, customer)
     manager_client.post(f"/api/orders/{o['id']}/reduce", json={"new_quantity_m3": "1.00", "reason": "Moins"})

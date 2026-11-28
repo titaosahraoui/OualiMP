@@ -1,4 +1,3 @@
-
 import uuid
 
 from sqlalchemy import select
@@ -90,9 +89,12 @@ def test_unneeded_override_is_consumed_by_increase(agent_client, cashier_client,
     freezer.move_to("2026-11-18T10:00:00Z")
     o, inc = pending_increase_of(agent_client, cashier_client, db, customer)
     assert admin_client.post(f"/api/orders/{o['id']}/override", json={"reason": "Au cas où"}).status_code == 201
-    assert cashier_client.post(
-        "/api/deposits", json={"customer_id": str(customer.id), "method": "cash", "amount": INCREASE}
-    ).status_code == 201
+    assert (
+        cashier_client.post(
+            "/api/deposits", json={"customer_id": str(customer.id), "method": "cash", "amount": INCREASE}
+        ).status_code
+        == 201
+    )
     r = cashier_client.post(f"/api/order-increases/{inc['id']}/confirm-payment")
     assert (r.status_code, r.json()["override_used"], r.json()["balance_after"]) == (200, True, "0.00")
     assert events(db, "override.used")[0].data == {"number": o["number"], "debt_after": "0.00"}
@@ -123,7 +125,9 @@ def test_override_for_increase_records_its_amount(agent_client, cashier_client, 
     )
 
 
-def test_increase_of_internal_order_is_not_payable(agent_client, cashier_client, manager_client, admin_client, db, freezer):
+def test_increase_of_internal_order_is_not_payable(
+    agent_client, cashier_client, manager_client, admin_client, db, freezer
+):
     freezer.move_to("2026-11-18T10:00:00Z")
     plant, b25, _ = priced_plant(db)
     body = order_body(plant, b25, None, kind="internal", internal_recipient="Chantier Nord")

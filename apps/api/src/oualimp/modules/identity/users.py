@@ -70,8 +70,14 @@ def create_user(
     except IntegrityError:
         raise IdentityError("username_taken") from None
     snap = _snapshot(user)
-    audit(db, actor, "user.created", "user", user.id,
-          {"username": user.username, "full_name": snap["full_name"], "role": snap["role"], "plants": snap["plants"]})
+    audit(
+        db,
+        actor,
+        "user.created",
+        "user",
+        user.id,
+        {"username": user.username, "full_name": snap["full_name"], "role": snap["role"], "plants": snap["plants"]},
+    )
     return user
 
 
@@ -82,18 +88,17 @@ def _load_for_access_change(db: Session, user_id: uuid.UUID) -> User:
     db.execute(
         select(User.id).where(User.role == Role.ADMIN, User.active.is_(True)).order_by(User.id).with_for_update()
     )
-    user = db.scalar(
-        select(User).where(User.id == user_id).with_for_update().execution_options(populate_existing=True)
-    )
+    user = db.scalar(select(User).where(User.id == user_id).with_for_update().execution_options(populate_existing=True))
     if user is None:
         raise IdentityError("user_not_found")
     return user
 
 
 def _another_active_admin_exists(db: Session, user: User) -> bool:
-    return db.scalar(
-        select(User.id).where(User.role == Role.ADMIN, User.active.is_(True), User.id != user.id).limit(1)
-    ) is not None
+    return (
+        db.scalar(select(User.id).where(User.role == Role.ADMIN, User.active.is_(True), User.id != user.id).limit(1))
+        is not None
+    )
 
 
 def update_user(
@@ -112,7 +117,11 @@ def update_user(
     new_active = active if active is not None else user.active
 
     was_active_admin = user.role is Role.ADMIN and user.active
-    if was_active_admin and (new_role is not Role.ADMIN or not new_active) and not _another_active_admin_exists(db, user):
+    if (
+        was_active_admin
+        and (new_role is not Role.ADMIN or not new_active)
+        and not _another_active_admin_exists(db, user)
+    ):
         raise IdentityError("last_admin")
 
     current = {p.id for p in user.plants}

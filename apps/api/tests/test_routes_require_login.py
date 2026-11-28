@@ -8,7 +8,12 @@ from conftest import make_test_client
 from oualimp.main import create_app
 
 ZERO = "00000000-0000-0000-0000-000000000000"
-PUBLIC = {("GET", "/api/health"), ("GET", "/api/health/live"), ("POST", "/api/auth/login"), ("POST", "/api/auth/logout")}
+PUBLIC = {
+    ("GET", "/api/health"),
+    ("GET", "/api/health/live"),
+    ("POST", "/api/auth/login"),
+    ("POST", "/api/auth/logout"),
+}
 
 
 def protected_routes():

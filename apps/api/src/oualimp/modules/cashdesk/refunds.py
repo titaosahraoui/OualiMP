@@ -246,9 +246,7 @@ def decide_cash_refund(db: Session, decision_id: uuid.UUID, *, actor: CurrentUse
     return d
 
 
-def list_refunds(
-    db: Session, actor: CurrentUser, *, pending: bool = False, day: date | None = None
-) -> list[Refund]:
+def list_refunds(db: Session, actor: CurrentUser, *, pending: bool = False, day: date | None = None) -> list[Refund]:
     """Pending cash Refunds waiting at the desk, or paid Refunds of one Algiers day."""
     stmt = select(Refund)
     if pending:
@@ -268,7 +266,10 @@ def pay_refund(db: Session, refund_id: uuid.UUID, *, actor: CurrentUser) -> Refu
     at = now_utc()
     lock_cashier(db, actor.id)
     r = db.scalar(
-        select(Refund).where(Refund.id == refund_id).with_for_update(of=Refund).execution_options(populate_existing=True)
+        select(Refund)
+        .where(Refund.id == refund_id)
+        .with_for_update(of=Refund)
+        .execution_options(populate_existing=True)
     )
     if r is None:
         raise CashdeskError("refund_not_found")

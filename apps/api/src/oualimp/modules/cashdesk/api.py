@@ -309,7 +309,9 @@ def grant_override(
 
 
 @orders_router.post("/{order_id}/override-requests", status_code=201, responses={403: {}, 404: {}, 409: {}, 422: {}})
-def request_override(order_id: uuid.UUID, db: Session = Depends(get_db), me: CurrentUser = CASHIER) -> OverrideRequestOut:
+def request_override(
+    order_id: uuid.UUID, db: Session = Depends(get_db), me: CurrentUser = CASHIER
+) -> OverrideRequestOut:
     req = overrides.request_override(db, order_id, actor=me)
     out = override_request_out(req)
     db.commit()

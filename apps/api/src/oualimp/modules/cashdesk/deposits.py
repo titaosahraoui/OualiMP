@@ -117,9 +117,7 @@ def get_deposit(db: Session, deposit_id: uuid.UUID, actor: CurrentUser) -> Depos
     return deposit
 
 
-def list_deposits(
-    db: Session, actor: CurrentUser, *, day: date, customer_id: uuid.UUID | None = None
-) -> list[Deposit]:
+def list_deposits(db: Session, actor: CurrentUser, *, day: date, customer_id: uuid.UUID | None = None) -> list[Deposit]:
     start, end = day_bounds_utc(day)
     stmt = select(Deposit).where(Deposit.at >= start, Deposit.at < end)
     if not sees_all(actor):

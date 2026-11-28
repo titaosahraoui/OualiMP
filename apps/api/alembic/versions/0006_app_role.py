@@ -6,6 +6,7 @@ but cannot alter tables, disable triggers or truncate (ADR 0003).
 Revision ID: 0006
 Revises: 0005
 """
+
 from typing import Sequence, Union
 
 from alembic import op

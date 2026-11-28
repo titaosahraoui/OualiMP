@@ -19,9 +19,7 @@ def clean(value: str | None) -> str | None:
 
 def optional_text(max_length: int):
     """`str | None`, stripped, at most `max_length`, empty -> None, control characters refused."""
-    return Annotated[
-        str | None, StringConstraints(strip_whitespace=True, max_length=max_length), AfterValidator(clean)
-    ]
+    return Annotated[str | None, StringConstraints(strip_whitespace=True, max_length=max_length), AfterValidator(clean)]
 
 
 def required_text(min_length: int, max_length: int):

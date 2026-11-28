@@ -1,8 +1,9 @@
-
 from concrete.helpers import confirmed_order
 
 
-def test_adjustment_returns_quantity_and_credits(agent_client, cashier_client, guard_client, manager_client, admin_client, db, customer, freezer):
+def test_adjustment_returns_quantity_and_credits(
+    agent_client, cashier_client, guard_client, manager_client, admin_client, db, customer, freezer
+):
     freezer.move_to("2026-11-18T10:00:00Z")
     o = confirmed_order(agent_client, cashier_client, db, customer)  # 2.00 m³
     w = agent_client.post(
@@ -64,7 +65,9 @@ def test_adjustment_needs_exited_withdrawal(agent_client, cashier_client, manage
     assert r_agent.status_code == 403
 
 
-def test_adjustment_both_zero_refused(agent_client, cashier_client, guard_client, manager_client, db, customer, freezer):
+def test_adjustment_both_zero_refused(
+    agent_client, cashier_client, guard_client, manager_client, db, customer, freezer
+):
     freezer.move_to("2026-11-18T10:00:00Z")
     o = confirmed_order(agent_client, cashier_client, db, customer)
     w = agent_client.post(

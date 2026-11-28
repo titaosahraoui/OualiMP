@@ -30,7 +30,9 @@ class Customer(UUIDPk, Timestamps, Base):
     phone: Mapped[str | None] = mapped_column(String(16))
     nif: Mapped[str | None] = mapped_column(String(20))
     rc: Mapped[str | None] = mapped_column(String(32))
-    legacy_number: Mapped[str | None] = mapped_column(String(20), unique=True)  # number in the system used before OualiMP
+    legacy_number: Mapped[str | None] = mapped_column(
+        String(20), unique=True
+    )  # number in the system used before OualiMP
     active: Mapped[bool] = mapped_column(default=True)
     # A Walk-in Customer: created from a name when an Order is taken; pays in full (no Override) until promoted.
     occasional: Mapped[bool] = mapped_column(default=False, server_default="false")

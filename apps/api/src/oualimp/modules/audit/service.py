@@ -33,13 +33,32 @@ GENESIS = "0" * 64
 _CHAIN_LOCK = 0x0A0D17  # arbitrary constant key for pg_advisory_xact_lock
 
 
-def _digest(prev_hash: str, *, at: datetime, actor_id: uuid.UUID | None, actor_name: str | None,
-            action: str, entity_type: str, entity_id: uuid.UUID | None, data: dict[str, Any]) -> str:
+def _digest(
+    prev_hash: str,
+    *,
+    at: datetime,
+    actor_id: uuid.UUID | None,
+    actor_name: str | None,
+    action: str,
+    entity_type: str,
+    entity_id: uuid.UUID | None,
+    data: dict[str, Any],
+) -> str:
     canonical = json.dumps(
         # Always UTC: the DB hands timestamps back in the session's time zone.
-        [prev_hash, at.astimezone(UTC).isoformat(), str(actor_id) if actor_id else None, actor_name, action, entity_type,
-         str(entity_id) if entity_id else None, data],
-        sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+        [
+            prev_hash,
+            at.astimezone(UTC).isoformat(),
+            str(actor_id) if actor_id else None,
+            actor_name,
+            action,
+            entity_type,
+            str(entity_id) if entity_id else None,
+            data,
+        ],
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
     )
     return hashlib.sha256(canonical.encode()).hexdigest()
 
@@ -58,8 +77,7 @@ def _check_data(value: Any, path: str = "data") -> None:
             _check_data(v, f"{path}.{k}")
         return
     raise TypeError(
-        f"audit data must hold only str/int/bool/None/list/dict (money as strings): "
-        f"{path} is {type(value).__name__}"
+        f"audit data must hold only str/int/bool/None/list/dict (money as strings): {path} is {type(value).__name__}"
     )
 
 
@@ -93,8 +111,15 @@ def record_event(
     db.execute(text("select pg_advisory_xact_lock(:k)"), {"k": _CHAIN_LOCK})
     prev = db.scalar(select(AuditEvent.hash).order_by(AuditEvent.seq.desc()).limit(1)) or GENESIS
     at = datetime.now(UTC)
-    fields = dict(at=at, actor_id=actor_id, actor_name=actor_name, action=action, entity_type=entity_type,
-                  entity_id=entity_id, data=data)
+    fields = dict(
+        at=at,
+        actor_id=actor_id,
+        actor_name=actor_name,
+        action=action,
+        entity_type=entity_type,
+        entity_id=entity_id,
+        data=data,
+    )
     event = AuditEvent(**fields, prev_hash=prev, hash=_digest(prev, **fields))
     db.add(event)
     db.flush()
@@ -109,8 +134,16 @@ def verify_chain(db: Session) -> int | None:
     """Return the seq of the first event whose hash does not match, or None if the chain is intact."""
     prev = GENESIS
     for e in _in_order(db):
-        expected = _digest(prev, at=e.at, actor_id=e.actor_id, actor_name=e.actor_name, action=e.action,
-                           entity_type=e.entity_type, entity_id=e.entity_id, data=e.data)
+        expected = _digest(
+            prev,
+            at=e.at,
+            actor_id=e.actor_id,
+            actor_name=e.actor_name,
+            action=e.action,
+            entity_type=e.entity_type,
+            entity_id=e.entity_id,
+            data=e.data,
+        )
         if e.prev_hash != prev or e.hash != expected:
             return e.seq
         prev = e.hash

@@ -71,7 +71,7 @@ def test_a_valid_incoming_request_id_is_kept():
     assert r.headers["X-Request-ID"] == "caddy-abc.123"
 
 
-@pytest.mark.parametrize("bad", ["has space", "x" * 129, "quote\"", "new\\nline"])
+@pytest.mark.parametrize("bad", ["has space", "x" * 129, 'quote"', "new\\nline"])
 def test_an_unsafe_incoming_request_id_is_replaced(bad):
     r = TestClient(app_with_ping()).get("/api/ping", headers={"X-Request-ID": bad})
     assert r.headers["X-Request-ID"] != bad

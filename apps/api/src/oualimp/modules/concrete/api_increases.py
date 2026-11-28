@@ -79,7 +79,5 @@ def list_increases(
     db: Session = Depends(get_db),
     me: CurrentUser = CASHIER_OR_MANAGER,
 ) -> list[OrderIncreaseOut]:
-    items = changes_service.list_increases(
-        db, me, status=status, kind=kind, oldest_first=(order == "asc"), limit=limit
-    )
+    items = changes_service.list_increases(db, me, status=status, kind=kind, oldest_first=(order == "asc"), limit=limit)
     return [increase_out(inc) for inc in items]
