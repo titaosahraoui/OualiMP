@@ -278,6 +278,9 @@ export function OrderPage() {
           <StatusBadge status={displayStatus(order)} />
         </Group>
         <Group>
+          <Button component={Link} to={`/orders/${order.id}/print`} variant="default">
+            {t("orderSheet.print")}
+          </Button>
           {awaiting && canCreate && (
             <Button color="red" variant="light" onClick={() => setDialog("cancel")}>
               {t("orders.cancel")}

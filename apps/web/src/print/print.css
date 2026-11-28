@@ -1,0 +1,281 @@
+/* The printed documents (Receipts, Delivery Notes, Order sheet): one A5 sheet per copy, style "sobre et clair". */
+
+@page {
+  size: A5;
+  margin: 8mm;
+}
+
+.print-doc {
+  --print-ink: #32363d;
+  --print-orange: #f5821f;
+  --print-muted: #7a7e85;
+  --print-line: #e1e3e6;
+
+  position: relative;
+  box-sizing: border-box;
+  max-width: 148mm;
+  min-height: 190mm;
+  padding: 8mm;
+  display: flex;
+  flex-direction: column;
+  gap: 3mm;
+  background: #fff;
+  color: var(--print-ink);
+  border: 1px solid var(--print-line);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+  font-family: "Segoe UI", Arial, sans-serif;
+  font-size: 9pt;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.print-doc + .print-doc {
+  break-before: page;
+  margin-top: 8mm;
+}
+
+.print-muted {
+  color: var(--print-muted);
+}
+
+.print-strong {
+  font-weight: 700;
+}
+
+.print-right {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.print-badge {
+  align-self: flex-end;
+  margin-bottom: -2mm;
+  padding: 0.5mm 2mm;
+  border: 1px solid var(--print-muted);
+  border-radius: 1mm;
+  font-size: 7pt;
+  letter-spacing: 0.08em;
+  color: var(--print-muted);
+}
+
+.print-head {
+  display: flex;
+  align-items: center;
+  gap: 3mm;
+  padding-bottom: 2mm;
+  border-bottom: 0.8mm solid var(--print-orange);
+}
+
+.print-logo {
+  width: 16mm;
+  height: 16mm;
+  object-fit: cover;
+}
+
+.print-company {
+  font-size: 12pt;
+  font-weight: 700;
+}
+
+.print-title {
+  margin-left: auto;
+  text-align: right;
+}
+
+.print-title-name {
+  font-size: 12pt;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.print-title-number {
+  font-weight: 600;
+}
+
+.print-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3mm;
+  flex: 1;
+}
+
+.print-boxes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3mm;
+}
+
+.print-box {
+  border: 1px solid var(--print-line);
+  border-radius: 1.5mm;
+  padding: 2mm 3mm;
+}
+
+.print-box-label {
+  font-size: 7pt;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--print-orange);
+  margin-bottom: 1mm;
+}
+
+.print-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.print-table th {
+  text-align: left;
+  background: #f1f2f4;
+  font-size: 7pt;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 1.2mm 2mm;
+}
+
+.print-table th.print-right {
+  text-align: right;
+}
+
+.print-table td {
+  padding: 1.2mm 2mm;
+  border-bottom: 1px solid #eceef0;
+  vertical-align: top;
+}
+
+.print-table tr {
+  break-inside: avoid;
+}
+
+.print-detail {
+  font-size: 7.5pt;
+  color: var(--print-muted);
+}
+
+.print-totals {
+  margin-left: auto;
+  width: 62%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5mm;
+}
+
+.print-total {
+  display: flex;
+  justify-content: space-between;
+  gap: 4mm;
+  padding: 0.6mm 2mm;
+}
+
+.print-total > span:last-child {
+  white-space: nowrap;
+}
+
+.print-total-bar {
+  background: var(--print-ink);
+  color: #fff;
+  border-radius: 1mm;
+  font-size: 10.5pt;
+  font-weight: 700;
+  padding: 1.5mm 3mm;
+  margin: 0.5mm 0;
+}
+
+.print-section {
+  break-inside: auto;
+}
+
+.print-object {
+  border-bottom: 1px solid #eceef0;
+  padding: 1mm 0 2mm;
+}
+
+.print-signs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3mm;
+  break-inside: avoid;
+}
+
+.print-sign {
+  height: 15mm;
+  border: 1px solid #c9ccd1;
+  border-radius: 1.5mm;
+  padding: 1.5mm 2mm;
+  font-size: 8pt;
+  color: var(--print-muted);
+}
+
+.print-barcode {
+  display: flex;
+  justify-content: center;
+}
+
+.print-barcode svg {
+  width: 70mm;
+  height: 13mm;
+}
+
+.print-foot {
+  display: flex;
+  justify-content: space-between;
+  font-size: 7pt;
+  color: #9a9ea5;
+  border-top: 1px solid var(--print-line);
+  padding-top: 1.5mm;
+}
+
+.print-cancelled {
+  position: absolute;
+  top: 45%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-20deg);
+  font-size: 40pt;
+  font-weight: 800;
+  color: rgba(224, 49, 49, 0.55);
+  border: 1mm solid rgba(224, 49, 49, 0.55);
+  padding: 0 4mm;
+  pointer-events: none;
+  z-index: 1;
+}
+
+@media print {
+  .mantine-AppShell-header,
+  .mantine-AppShell-navbar,
+  .tabbar,
+  .no-print {
+    display: none !important;
+  }
+
+  /* The installed phone app scrolls inside .shell-main (fixed height): let the copies flow onto pages. */
+  .shell-main {
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  .mantine-AppShell-main {
+    padding: 0 !important;
+    margin: 0 !important;
+    min-height: 0 !important;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+  }
+
+  .print-doc {
+    max-width: none;
+    min-height: 0;
+    padding: 0;
+    border: none;
+    box-shadow: none;
+  }
+
+  .print-doc + .print-doc {
+    margin-top: 0;
+  }
+}

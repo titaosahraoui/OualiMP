@@ -43,6 +43,7 @@ import { persistOptions } from "./offline/persist";
 import { UpdatePrompt } from "./offline/UpdatePrompt";
 import { theme } from "./theme";
 import { OrderForm } from "./orders/OrderForm";
+import { OrderSheetPage } from "./orders/OrderSheetPage";
 import { OrderPage } from "./orders/OrderPage";
 import { OrdersPage } from "./orders/OrdersPage";
 import { DeliveryNotePage } from "./withdrawals/DeliveryNotePage";
@@ -90,6 +91,7 @@ export function App() {
                   >
                     <Route index element={<OrdersPage />} />
                     <Route path=":id" element={<OrderPage />} />
+                    <Route path=":id/print" element={<OrderSheetPage />} />
                     <Route
                       path="new"
                       element={

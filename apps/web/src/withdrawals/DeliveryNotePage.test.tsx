@@ -70,11 +70,16 @@ describe("DeliveryNotePage", () => {
     expect(await screen.findByText("ANNULÉ")).toBeInTheDocument();
   });
 
-  it("print button calls window.print", async () => {
+  it("print button prints a client and an archive copy, each with its barcode", async () => {
     mockMe({ ...AGENT, plants: [P1] });
     server.use(http.get("*/api/withdrawals/w1/note", () => HttpResponse.json(NOTE)));
 
-    const printSpy = vi.spyOn(window, "print").mockImplementation(() => {});
+    let copies: string[] = [];
+    let barcodes = 0;
+    const printSpy = vi.spyOn(window, "print").mockImplementation(() => {
+      copies = screen.getAllByText(/^EXEMPLAIRE/).map((e) => e.textContent ?? "");
+      barcodes = document.querySelectorAll("svg.barcode").length;
+    });
     const user = userEvent.setup();
 
     renderApp("/withdrawals/w1/note");
@@ -83,6 +88,8 @@ describe("DeliveryNotePage", () => {
     await user.click(printBtn);
 
     expect(printSpy).toHaveBeenCalled();
+    expect(copies).toEqual(["EXEMPLAIRE CLIENT", "EXEMPLAIRE ARCHIVE"]);
+    expect(barcodes).toBe(2);
     printSpy.mockRestore();
   });
 });
@@ -107,4 +114,17 @@ it("offers to share the note link when the browser can share", async () => {
   } finally {
     delete (navigator as unknown as Record<string, unknown>).share;
   }
+});
+
+it("an internal note shows the recipient and no phone line", async () => {
+  mockMe({ ...AGENT, plants: [P1] });
+  server.use(
+    http.get("*/api/withdrawals/w1/note", () =>
+      HttpResponse.json({ ...NOTE, customer: null, internal_recipient: "Chantier Ouali Est" }),
+    ),
+  );
+  renderApp("/withdrawals/w1/note");
+  expect(await screen.findByText("Chantier Ouali Est")).toBeInTheDocument();
+  expect(screen.getByText("Bénéficiaire")).toBeInTheDocument();
+  expect(screen.queryByText(/^Tél\./)).toBeNull();
 });
