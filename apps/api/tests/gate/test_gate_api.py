@@ -1,4 +1,3 @@
-
 from concrete.helpers import confirmed_order, client_for_plant, priced_plant
 from oualimp.modules.identity import Role
 

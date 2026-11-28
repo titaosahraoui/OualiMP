@@ -27,6 +27,7 @@ class CustomerError(DomainError):
         "walk_in_phone_is_customer": 409,
     }
 
+
 Occasional = Literal["exclude", "include", "only"]
 
 
@@ -217,4 +218,3 @@ def update_customer(db: Session, customer_id: uuid.UUID, data: CustomerPatch, ac
     if diff := changes(before, _snapshot(customer)):
         _audit(db, actor, "customer.updated", customer, {"display_name": customer.display_name, "changes": diff})
     return customer
-

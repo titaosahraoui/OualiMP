@@ -3,6 +3,7 @@
 Revision ID: 0009
 Revises: 0008
 """
+
 from typing import Sequence, Union
 
 from alembic import op
@@ -23,7 +24,12 @@ def upgrade() -> None:
         sa.Column(
             "kind",
             sa.Enum(
-                "opening_balance", "deposit", "order_charge", "order_credit", "adjustment", "reversal",
+                "opening_balance",
+                "deposit",
+                "order_charge",
+                "order_credit",
+                "adjustment",
+                "reversal",
                 name="account_entry_kind",
             ),
             nullable=False,

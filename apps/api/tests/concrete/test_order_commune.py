@@ -25,7 +25,9 @@ def test_order_on_a_commune_composes_the_destination(agent_client, db, customer)
 def test_commune_without_site_detail(agent_client, db, customer):
     plant, b25, _ = priced_plant(db)
     commune = get_commune(alger_commune().code)
-    r = agent_client.post("/api/orders", json=order_body(plant, b25, customer, commune_code=commune.code, destination=None))
+    r = agent_client.post(
+        "/api/orders", json=order_body(plant, b25, customer, commune_code=commune.code, destination=None)
+    )
     assert r.json()["destination"] == f"{commune.name}, {commune.daira}, {commune.wilaya_name}"
 
 

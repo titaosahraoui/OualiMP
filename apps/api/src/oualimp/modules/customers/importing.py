@@ -27,10 +27,13 @@ ZERO = Decimal("0.00")
 
 # Normalised header (accents stripped, lower case, only a-z0-9) -> field.
 _COLUMNS = {
-    "numero": "numero", "nclient": "numero",
-    "nom": "nom", "nomprenom": "nom",
+    "numero": "numero",
+    "nclient": "numero",
+    "nom": "nom",
+    "nomprenom": "nom",
     "entreprise": "entreprise",
-    "telephone": "telephone", "tel": "telephone",
+    "telephone": "telephone",
+    "tel": "telephone",
     "nif": "nif",
     "rc": "rc",
     "solde": "solde",
@@ -133,7 +136,8 @@ def parse_customer_csv(raw: bytes) -> ParsedFile:
     if duplicates or missing:
         return ParsedFile(
             [],
-            [RowError(1, "column_duplicate", f) for f in duplicates] + [RowError(1, "column_missing", f) for f in missing],
+            [RowError(1, "column_duplicate", f) for f in duplicates]
+            + [RowError(1, "column_missing", f) for f in missing],
         )
 
     rows: list[ImportRow] = []
@@ -182,9 +186,7 @@ def parse_customer_csv(raw: bytes) -> ParsedFile:
     return ParsedFile([] if errors else rows, errors)
 
 
-def import_customers(
-    db: Session, rows: list[ImportRow], actor: CurrentUser, *, dry_run: bool = False
-) -> ImportReport:
+def import_customers(db: Session, rows: list[ImportRow], actor: CurrentUser, *, dry_run: bool = False) -> ImportReport:
     """Create each new Customer with its Opening Balance. Rows whose legacy number
     already exists are skipped, so a rerun posts nothing twice. Invalid rows are reported, not raised.
 

@@ -3,6 +3,7 @@
 Revision ID: 0007
 Revises: 0006
 """
+
 from typing import Sequence, Union
 
 from alembic import op

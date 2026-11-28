@@ -34,6 +34,7 @@ def test_session_cookie_is_secure_in_production(db):
 
 def test_me_ceiling(agent_client, admin_client, db):
     from concrete.helpers import set_discount_ceiling
+
     set_discount_ceiling(db, Role.COMMERCIAL_AGENT, "5.00")
     ceil = agent_client.get("/api/auth/me/ceiling").json()
     assert ceil["discount_max_pct"] == "5.00"

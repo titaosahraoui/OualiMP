@@ -41,7 +41,9 @@ def test_admin_edits_a_role_ceiling(admin_client, db):
 def test_change_is_audited_with_old_and_new_values_as_strings(admin_client, db):
     put(admin_client, "manager", "10")
     put(admin_client, "manager", "12.5")
-    first, second = db.scalars(select(AuditEvent).where(AuditEvent.action == "role_ceiling.updated").order_by(AuditEvent.seq))
+    first, second = db.scalars(
+        select(AuditEvent).where(AuditEvent.action == "role_ceiling.updated").order_by(AuditEvent.seq)
+    )
     assert first.actor_name == "admin"
     assert first.data == {
         "role": "manager",

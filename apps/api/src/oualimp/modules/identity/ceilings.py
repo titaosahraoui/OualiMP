@@ -38,9 +38,7 @@ def get_role_ceiling(db: Session, role: Role) -> RoleCeiling:
     return ceiling
 
 
-def update_ceiling(
-    db: Session, role: Role, *, discount_max_pct: Decimal, actor: CurrentUser | None
-) -> RoleCeiling:
+def update_ceiling(db: Session, role: Role, *, discount_max_pct: Decimal, actor: CurrentUser | None) -> RoleCeiling:
     if role is Role.ADMIN:
         raise IdentityError("admin_ceiling_fixed")
     ceiling = db.scalar(select(RoleCeiling).where(RoleCeiling.role == role).with_for_update())

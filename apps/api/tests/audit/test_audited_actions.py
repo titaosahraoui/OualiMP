@@ -33,7 +33,13 @@ def plant(c, code="P1", name="Centrale 1"):
 
 
 def user(c, plant_id, **over):
-    body = {"username": "ali", "full_name": "Ali", "password": "password123", "role": "cashier", "plant_ids": [plant_id]}
+    body = {
+        "username": "ali",
+        "full_name": "Ali",
+        "password": "password123",
+        "role": "cashier",
+        "plant_ids": [plant_id],
+    }
     return c.post("/api/admin/users", json=body | over).json()
 
 
@@ -99,15 +105,26 @@ def test_refused_change_records_nothing(admin_client, db):
     before = len(events(db))
     r = admin_client.post(
         "/api/admin/users",
-        json={"username": "ALI", "full_name": "X", "password": "password123", "role": "cashier", "plant_ids": [p["id"]]},
+        json={
+            "username": "ALI",
+            "full_name": "X",
+            "password": "password123",
+            "role": "cashier",
+            "plant_ids": [p["id"]],
+        },
     )
     assert r.status_code == 409
     assert len(events(db)) == before
 
 
 def test_cli_create_admin_is_recorded_as_system(db):
-    assert cli(["create-admin", "--username", "boss", "--full-name", "Boss", "--password", "password123"],
-               session_factory=lambda: nullcontext(db)) == 0
+    assert (
+        cli(
+            ["create-admin", "--username", "boss", "--full-name", "Boss", "--password", "password123"],
+            session_factory=lambda: nullcontext(db),
+        )
+        == 0
+    )
     (e,) = events(db)
     assert (e.action, e.actor_id, e.actor_name) == ("user.created", None, None)
     assert e.data == {"username": "boss", "full_name": "Boss", "role": "admin", "plants": []}

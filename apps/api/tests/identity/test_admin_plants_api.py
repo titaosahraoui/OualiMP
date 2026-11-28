@@ -22,7 +22,10 @@ def test_admin_creates_and_lists_plants_sorted_by_code(admin_client):
     assert r.status_code == 201
     assert {k: r.json()[k] for k in ("code", "name", "active")} == {"code": "P1", "name": "Centrale 1", "active": True}
     listed = admin_client.get("/api/admin/plants").json()
-    assert [(p["code"], p["name"], p["active"]) for p in listed] == [("P1", "Centrale 1", True), ("P2", "Centrale 2", True)]
+    assert [(p["code"], p["name"], p["active"]) for p in listed] == [
+        ("P1", "Centrale 1", True),
+        ("P2", "Centrale 2", True),
+    ]
 
 
 @pytest.mark.parametrize("code", ["P-1", "TOOLONG7", "", "  ", "é1"])

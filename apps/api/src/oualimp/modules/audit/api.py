@@ -47,8 +47,15 @@ def audit_events(
     )
     return AuditPage(
         items=[
-            AuditEventOut(seq=e.seq, at=e.at, actor_name=e.actor_name, action=e.action, entity_type=e.entity_type,
-                          entity_id=e.entity_id, data=e.data)
+            AuditEventOut(
+                seq=e.seq,
+                at=e.at,
+                actor_name=e.actor_name,
+                action=e.action,
+                entity_type=e.entity_type,
+                entity_id=e.entity_id,
+                data=e.data,
+            )
             for e in events
         ],
         next_before=next_before,

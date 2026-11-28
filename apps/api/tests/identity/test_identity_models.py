@@ -44,9 +44,11 @@ def test_user_has_one_role_and_plants(db):
 
 
 def test_username_unique(db):
-    db.add_all([
-        User(username="ali", full_name="A", password_hash="x", role=Role.ADMIN),
-        User(username="ali", full_name="B", password_hash="x", role=Role.ADMIN),
-    ])
+    db.add_all(
+        [
+            User(username="ali", full_name="A", password_hash="x", role=Role.ADMIN),
+            User(username="ali", full_name="B", password_hash="x", role=Role.ADMIN),
+        ]
+    )
     with pytest.raises(IntegrityError):
         db.flush()

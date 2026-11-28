@@ -113,7 +113,7 @@ def test_unneeded_override_is_consumed_with_zero_debt(admin_client, cashier_clie
     o = make_order(agent_client, db, customer)
     assert admin_client.post(f"/api/orders/{o['id']}/override", json={"reason": "Au cas où"}).status_code == 201
     assert deposit(cashier_client, customer, amount="30000.00").status_code == 201
-    r =cashier_client.post(f"/api/orders/{o['id']}/confirm-payment")
+    r = cashier_client.post(f"/api/orders/{o['id']}/confirm-payment")
     assert (r.status_code, r.json()["balance_after"], r.json()["override_used"]) == (200, "6676.00", True)
     assert events(db, "override.used")[0].data == {"number": o["number"], "debt_after": "0.00"}
 
@@ -276,9 +276,7 @@ def test_concurrent_account_debits_never_create_debt(engine):
     with Session(engine, expire_on_commit=False) as s:
         s.add_all([plant, product, customer])
         s.flush()
-        post_entry(
-            s, customer_id=customer.id, kind=EntryKind.OPENING_BALANCE, amount=Decimal("30000.00"), actor=None
-        )
+        post_entry(s, customer_id=customer.id, kind=EntryKind.OPENING_BALANCE, amount=Decimal("30000.00"), actor=None)
         orders = [
             Order(
                 number=f"CMD-Z{tag}-T{i}",
@@ -328,6 +326,7 @@ def test_concurrent_account_debits_never_create_debt(engine):
             actor=cashier,
         )
         return result.confirmation.balance_after
+
     outcome: dict[str, object] = {}
     a_posted, b_started = threading.Event(), threading.Event()
     b_pid: list[int] = []
@@ -373,6 +372,9 @@ def test_concurrent_account_debits_never_create_debt(engine):
                 text("select count(*), sum(amount) from account_entry where customer_id = :id"), {"id": customer.id}
             ).one()
         assert statuses == {orders[0].number: OrderStatus.OPEN, orders[1].number: OrderStatus.AWAITING_PAYMENT}
-        assert tuple(charges) == (2, Decimal("6676.00"))  # the opening balance and one charge (an Account Debit posts no entry)
+        assert tuple(charges) == (
+            2,
+            Decimal("6676.00"),
+        )  # the opening balance and one charge (an Account Debit posts no entry)
     finally:
         cleanup(engine, **ids)

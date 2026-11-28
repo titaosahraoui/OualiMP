@@ -100,7 +100,9 @@ def test_paper_respects_remaining_and_status(agent_client, cashier_client, db, c
     assert (r.status_code, r.json()) == (409, {"detail": "order_not_withdrawable"})
 
 
-def test_paper_withdrawal_rules_downstream(agent_client, cashier_client, guard_client, manager_client, db, customer, freezer):
+def test_paper_withdrawal_rules_downstream(
+    agent_client, cashier_client, guard_client, manager_client, db, customer, freezer
+):
     o = paper_order(agent_client, cashier_client, db, customer, freezer)
     w = post(manager_client, o["id"]).json()
     r = agent_client.post(f"/api/withdrawals/{w['id']}/cancel", json={"reason": "Erreur"})

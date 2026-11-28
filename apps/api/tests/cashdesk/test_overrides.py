@@ -55,8 +55,7 @@ def test_request_approve_confirm_leaves_the_customer_in_debt_by_the_remainder(
 
     inbox = admin_client.get("/api/override-requests").json()
     assert [
-        (i["id"], i["customer_name"], i["total_ttc"], i["paid"], i["remainder"], i["balance"], i["debt"])
-        for i in inbox
+        (i["id"], i["customer_name"], i["total_ttc"], i["paid"], i["remainder"], i["balance"], i["debt"]) for i in inbox
     ] == [(req["id"], "Ali Benali", TOTAL, "10000.00", "13324.00", "10000.00", "0.00")]
 
     r = admin_client.post(f"/api/override-requests/{req['id']}/approve", json={"reason": "Client fidèle"})
@@ -76,7 +75,11 @@ def test_request_approve_confirm_leaves_the_customer_in_debt_by_the_remainder(
     assert r.json()["balance_after"] == "-13324.00"
     assert account(cashier_client, customer)["balance"] == "-13324.00"
 
-    requested, granted, used = events(db, "override.requested"), events(db, "override.granted"), events(db, "override.used")
+    requested, granted, used = (
+        events(db, "override.requested"),
+        events(db, "override.granted"),
+        events(db, "override.used"),
+    )
     assert len(requested) == len(granted) == len(used) == 1
     assert requested[0].data == {"number": o["number"], "remainder": "13324.00"}
     assert granted[0].data == {
@@ -175,7 +178,9 @@ def test_increase_goes_through_the_same_flow(cashier_client, admin_client, agent
     assert inc.status_code == 201, inc.json()
     req = request(cashier_client, o).json()
     assert (req["increase_id"] is not None, req["remainder"]) == (True, INCREASE)
-    assert admin_client.post(f"/api/override-requests/{req['id']}/approve", json={"reason": "Accord"}).status_code == 200
+    assert (
+        admin_client.post(f"/api/override-requests/{req['id']}/approve", json={"reason": "Accord"}).status_code == 200
+    )
     r = cashier_client.post(f"/api/order-increases/{req['increase_id']}/confirm-payment")
     assert (r.status_code, r.json()["override_used"]) == (200, True)
     assert account(cashier_client, customer)["balance"] == f"-{INCREASE}"
@@ -218,5 +223,7 @@ def test_an_outdated_request_cannot_be_approved(cashier_client, admin_client, ag
     db.flush()
     r = admin_client.post(f"/api/override-requests/{req['id']}/approve", json={"reason": "Accord"})
     assert (r.status_code, r.json()) == (409, {"detail": "override_request_outdated"})
-    assert admin_client.post(f"/api/override-requests/{req['id']}/refuse", json={"reason": "Périmée"}).status_code == 200
+    assert (
+        admin_client.post(f"/api/override-requests/{req['id']}/refuse", json={"reason": "Périmée"}).status_code == 200
+    )
     assert request(cashier_client, o).json()["remainder"] == TOTAL

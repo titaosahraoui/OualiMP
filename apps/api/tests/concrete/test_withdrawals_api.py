@@ -200,6 +200,7 @@ def test_concurrent_withdrawals_for_last_quantity(engine):
         assert any(isinstance(r, ConcreteError) and r.code == "quantity_exceeds_remaining" for r in results)
     finally:
         from sqlalchemy import text
+
         with engine.begin() as c:
             c.execute(text("delete from withdrawal where order_id = :id"), {"id": order.id})
             c.execute(text("delete from concrete_order where id = :id"), {"id": order.id})
@@ -208,7 +209,9 @@ def test_concurrent_withdrawals_for_last_quantity(engine):
             c.execute(text("delete from plant where id = :id"), {"id": plant.id})
 
 
-def test_order_completes_only_when_every_load_has_exited(agent_client, cashier_client, guard_client, db, customer, freezer):
+def test_order_completes_only_when_every_load_has_exited(
+    agent_client, cashier_client, guard_client, db, customer, freezer
+):
     freezer.move_to("2026-11-18T10:00:00Z")
     o = confirmed_order(agent_client, cashier_client, db, customer)  # 2.00 m³
     url = f"/api/orders/{o['id']}/withdrawals"
@@ -217,7 +220,10 @@ def test_order_completes_only_when_every_load_has_exited(agent_client, cashier_c
     o1 = agent_client.get(f"/api/orders/{o['id']}").json()
     # All quantity is reserved by printed Delivery Notes, but nothing has left the Plant.
     assert (o1["status"], o1["withdrawn_m3"], o1["exited_m3"], o1["remaining_m3"]) == (
-        "in_progress", "2.00", "0.00", "0.00"
+        "in_progress",
+        "2.00",
+        "0.00",
+        "0.00",
     )
     assert guard_client.post("/api/gate/exits", json={"number": w1["number"]}).status_code == 200
     o2 = agent_client.get(f"/api/orders/{o['id']}").json()

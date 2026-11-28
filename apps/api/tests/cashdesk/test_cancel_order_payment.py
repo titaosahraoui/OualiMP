@@ -37,7 +37,10 @@ def test_cashier_cancels_todays_payment_on_an_unconfirmed_order(cashier_client, 
     assert acc["balance"] == "0.00"
     rev = acc["entries"][0]
     assert (rev["kind"], rev["amount"], rev["label"], rev["note"]) == (
-        "reversal", "-5000.00", p["number"], "Erreur de montant"
+        "reversal",
+        "-5000.00",
+        p["number"],
+        "Erreur de montant",
     )
     prev = cashier_client.get(f"/api/orders/{o['id']}/payment").json()
     assert (prev["paid"], prev["left_to_pay"]) == ("0.00", TOTAL)
@@ -46,7 +49,10 @@ def test_cashier_cancels_todays_payment_on_an_unconfirmed_order(cashier_client, 
 
     ev = db.scalars(select(AuditEvent).order_by(AuditEvent.seq.desc())).first()
     assert (ev.action, ev.entity_type, str(ev.entity_id), ev.actor_name) == (
-        "order_payment.cancelled", "order_payment", p["id"], "cashier"
+        "order_payment.cancelled",
+        "order_payment",
+        p["id"],
+        "cashier",
     )
     assert ev.data == {
         "number": p["number"],
@@ -137,7 +143,9 @@ def test_admin_cancelling_a_payment_of_a_confirmed_order_reopens_it(
 def test_admin_cannot_cancel_once_something_was_withdrawn(cashier_client, admin_client, agent_client, db, customer):
     o = make_order(agent_client, db, customer)
     p = pay(cashier_client, o, TOTAL)
-    w = agent_client.post(f"/api/orders/{o['id']}/withdrawals", json={"quantity_m3": "1.00", "truck": "T1", "driver": "D1"})
+    w = agent_client.post(
+        f"/api/orders/{o['id']}/withdrawals", json={"quantity_m3": "1.00", "truck": "T1", "driver": "D1"}
+    )
     assert w.status_code == 201, w.text
     r = cancel(admin_client, p)
     assert (r.status_code, r.json()) == (409, {"detail": "order_has_withdrawals"})

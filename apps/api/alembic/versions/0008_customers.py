@@ -3,6 +3,7 @@
 Revision ID: 0008
 Revises: 0007
 """
+
 from typing import Sequence, Union
 
 from alembic import op
@@ -34,9 +35,7 @@ def upgrade() -> None:
         ),
         sa.PrimaryKeyConstraint("id"),
     )
-    op.create_index(
-        "customer_nif_key", "customer", ["nif"], unique=True, postgresql_where=sa.text("nif is not null")
-    )
+    op.create_index("customer_nif_key", "customer", ["nif"], unique=True, postgresql_where=sa.text("nif is not null"))
 
 
 def downgrade() -> None:

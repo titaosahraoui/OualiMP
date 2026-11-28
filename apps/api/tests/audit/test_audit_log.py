@@ -18,7 +18,12 @@ from oualimp.modules.identity import Plant, Role
 def record(db, n=1, action="plant.created"):
     for i in range(n):
         record_event(
-            db, actor_id=None, actor_name="admin", action=action, entity_type="plant", entity_id=uuid.uuid4(),
+            db,
+            actor_id=None,
+            actor_name="admin",
+            action=action,
+            entity_type="plant",
+            entity_id=uuid.uuid4(),
             data={"code": f"P{i}"},
         )
     db.flush()
@@ -59,7 +64,7 @@ def test_chain_verifies_and_detects_tampering(db):
     assert verify_chain(db) is None
     second = db.scalars(select(AuditEvent).order_by(AuditEvent.seq)).all()[1]
     db.execute(text("alter table audit_event disable trigger user"))
-    db.execute(text("update audit_event set data = '{\"code\": \"P9\"}' where seq = :s"), {"s": second.seq})
+    db.execute(text('update audit_event set data = \'{"code": "P9"}\' where seq = :s'), {"s": second.seq})
     db.execute(text("alter table audit_event enable trigger user"))
     db.expire_all()
     assert verify_chain(db) == second.seq
@@ -112,7 +117,7 @@ def test_cli_audit_verify_checks_the_database_given_by_url(db, other_database, c
     assert f"head: #{copy_head.seq} {copy_head.hash}" in out
 
     with other_database.begin() as conn:
-        conn.execute(text("update audit_event set data = '{\"code\": \"P9\"}' where seq = :s"), {"s": copy_head.seq})
+        conn.execute(text('update audit_event set data = \'{"code": "P9"}\' where seq = :s'), {"s": copy_head.seq})
     assert cli(["audit-verify", "--database-url", url]) == 1
     assert f"audit trail altered at event {copy_head.seq}" in capsys.readouterr().err
 
@@ -213,9 +218,9 @@ def test_filters_by_actor_and_object_type(admin_client, db):
     r = admin_client.get("/api/admin/audit", params={"actor": "manager", "entity_type": "order"})
     assert r.status_code == 200
     assert [(e["actor_name"], e["entity_type"]) for e in r.json()["items"]] == [("manager", "order")]
-    assert {e["actor_name"] for e in admin_client.get("/api/admin/audit", params={"actor": "manager"}).json()["items"]} == {
-        "manager"
-    }
+    assert {
+        e["actor_name"] for e in admin_client.get("/api/admin/audit", params={"actor": "manager"}).json()["items"]
+    } == {"manager"}
 
 
 def test_filters_by_algiers_day_both_ends_inclusive(db, freezer):

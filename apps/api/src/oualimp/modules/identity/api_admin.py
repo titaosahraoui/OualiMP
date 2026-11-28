@@ -128,8 +128,6 @@ def list_role_ceilings(db: Session = Depends(get_db)) -> list[RoleCeilingOut]:
 def update_role_ceiling(
     role: Role, body: RoleCeilingIn, db: Session = Depends(get_db), me: CurrentUser = Depends(get_current_user)
 ) -> RoleCeilingOut:
-    ceiling = ceilings.update_ceiling(
-        db, role, discount_max_pct=body.discount_max_pct, actor=me
-    )
+    ceiling = ceilings.update_ceiling(db, role, discount_max_pct=body.discount_max_pct, actor=me)
     db.commit()
     return ceiling_out(ceiling)

@@ -36,15 +36,12 @@ def create_adjustment(
         raise ConcreteError("withdrawal_not_found")
     ensure_plant_access(actor, withdrawal.plant_id)
     order = lock_order(db, withdrawal.order_id, actor)
-    withdrawal = (
-        db.execute(
-            select(Withdrawal)
-            .where(Withdrawal.id == withdrawal_id)
-            .with_for_update(of=Withdrawal)
-            .execution_options(populate_existing=True)
-        )
-        .scalar_one()
-    )
+    withdrawal = db.execute(
+        select(Withdrawal)
+        .where(Withdrawal.id == withdrawal_id)
+        .with_for_update(of=Withdrawal)
+        .execution_options(populate_existing=True)
+    ).scalar_one()
     if withdrawal.status != WithdrawalStatus.EXITED:
         raise ConcreteError("withdrawal_not_exited")
 
@@ -121,5 +118,9 @@ def create_adjustment(
 
 def list_adjustments(db: Session, order_id: uuid.UUID, actor: CurrentUser) -> list[Adjustment]:
     order = get_order(db, order_id, actor)
-    stmt = select(Adjustment).where(Adjustment.order_id == order.id).order_by(Adjustment.created_at.asc(), Adjustment.id.asc())
+    stmt = (
+        select(Adjustment)
+        .where(Adjustment.order_id == order.id)
+        .order_by(Adjustment.created_at.asc(), Adjustment.id.asc())
+    )
     return list(db.scalars(stmt))

@@ -6,7 +6,9 @@ from oualimp.modules.audit import AuditEvent
 from oualimp.modules.identity import Role
 
 
-def test_manager_raises_discount_beyond_agent_ceiling(agent_client, manager_client, admin_client, db, customer, freezer):
+def test_manager_raises_discount_beyond_agent_ceiling(
+    agent_client, manager_client, admin_client, db, customer, freezer
+):
     freezer.move_to("2026-11-18T09:00:00Z")
     plant, b25, adm = priced_plant(db)
     set_discount_ceiling(db, Role.COMMERCIAL_AGENT, "5.00")

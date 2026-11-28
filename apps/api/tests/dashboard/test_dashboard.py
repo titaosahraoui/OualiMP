@@ -81,7 +81,9 @@ def test_days_cover_the_period(admin_client, agent_client, cashier_client, guard
     }
 
 
-def test_excluded_things(admin_client, agent_client, cashier_client, guard_client, manager_client, db, customer, freezer):
+def test_excluded_things(
+    admin_client, agent_client, cashier_client, guard_client, manager_client, db, customer, freezer
+):
     freezer.move_to("2026-11-18T10:00:00Z")
     o = confirmed_order(agent_client, cashier_client, db, customer)  # 23324.00 for 2.00 m³
     exit_load(agent_client, guard_client, o["id"], "1.00")
@@ -90,10 +92,19 @@ def test_excluded_things(admin_client, agent_client, cashier_client, guard_clien
     ).json()
     agent_client.post(f"/api/withdrawals/{w['id']}/cancel", json={"reason": "Panne"})
     dep = cashier_client.post(
-        "/api/deposits", json={"customer_id": str(customer.id), "method": "cheque", "amount": "500.00", "reference": "CHQ1", "bank": "BNA"}
+        "/api/deposits",
+        json={
+            "customer_id": str(customer.id),
+            "method": "cheque",
+            "amount": "500.00",
+            "reference": "CHQ1",
+            "bank": "BNA",
+        },
     ).json()
     assert cashier_client.post(f"/api/deposits/{dep['id']}/cancel", json={"reason": "Erreur"}).status_code == 200
-    assert manager_client.post(f"/api/orders/{o['id']}/close", json={"reason": "Fin"}).status_code == 200  # holds 11662.00
+    assert (
+        manager_client.post(f"/api/orders/{o['id']}/close", json={"reason": "Fin"}).status_code == 200
+    )  # holds 11662.00
     (dec,) = admin_client.get("/api/refund-decisions").json()
     assert admin_client.post(f"/api/refund-decisions/{dec['id']}/credit").status_code == 200
     d = dash(admin_client)
@@ -108,8 +119,16 @@ def test_internal_order_delivers_without_sales(admin_client, agent_client, cashi
     freezer.move_to("2026-11-18T10:00:00Z")
     plant, b25, _ = priced_plant(db)
     body = {
-        "plant_id": str(plant.id), "kind": "internal", "internal_recipient": "Atelier", "destination": "Centrale",
-        "km": 0, "product_id": str(b25.id), "admixture_id": None, "with_pump": False, "collected": True, "quantity_m3": "2.00",
+        "plant_id": str(plant.id),
+        "kind": "internal",
+        "internal_recipient": "Atelier",
+        "destination": "Centrale",
+        "km": 0,
+        "product_id": str(b25.id),
+        "admixture_id": None,
+        "with_pump": False,
+        "collected": True,
+        "quantity_m3": "2.00",
     }
     o = agent_client.post("/api/orders", json=body).json()
     r = cashier_client.post(f"/api/orders/{o['id']}/payments", json={"method": "internal", "amount": "0.00"})
@@ -156,14 +175,22 @@ def test_attention_lists(admin_client, agent_client, cashier_client, db, custome
     admin_client.post(f"/api/orders/{awaiting['id']}/override", json={"reason": "Client fidèle"})
     o = confirmed_order(agent_client, cashier_client, db, customer)
     agent_client.post(f"/api/orders/{o['id']}/increases", json={"quantity_m3": "1.00"})
-    assert cashier_client.post("/api/cash-closings", json={"counted_cash": "23124.00", "note": "Manque 200"}).status_code == 201  # -200.00
+    assert (
+        cashier_client.post("/api/cash-closings", json={"counted_cash": "23124.00", "note": "Manque 200"}).status_code
+        == 201
+    )  # -200.00
     d = dash(admin_client)
     assert (d["awaiting_payment"], d["pending_increases"]) == (1, 1)
     assert [(r["day"], r["difference"]) for r in d["closing_differences"]] == [("2026-11-18", "-200.00")]
     assert len(d["overrides"]) == 1
     ov = d["overrides"][0]
     assert (ov["order_id"], ov["order_number"], ov["customer_name"], ov["reason"], ov["used"]) == (
-        awaiting["id"], awaiting["number"], "Ali Benali", "Client fidèle", False)
+        awaiting["id"],
+        awaiting["number"],
+        "Ali Benali",
+        "Client fidèle",
+        False,
+    )
 
 
 def test_zero_closing_difference_not_listed(admin_client, cashier_client, db, freezer):
@@ -178,7 +205,9 @@ def test_period_validation(admin_client, freezer):
     assert (r.status_code, r.json()) == (422, {"detail": "range_invalid"})
     r = admin_client.get("/api/dashboard", params={"from": "2025-01-01", "to": "2026-11-18"})
     assert (r.status_code, r.json()) == (422, {"detail": "range_too_long"})
-    assert admin_client.get("/api/dashboard", params={"from": "2025-11-17", "to": "2026-11-17"}).status_code == 200  # 366 days
+    assert (
+        admin_client.get("/api/dashboard", params={"from": "2025-11-17", "to": "2026-11-17"}).status_code == 200
+    )  # 366 days
     assert admin_client.get("/api/dashboard", params={"from": "18/11/2026"}).status_code == 422
 
 
@@ -207,16 +236,32 @@ def test_admin_only(agent_client, cashier_client, manager_client, guard_client):
 def test_big_totals_serialise():
     zero = Decimal("0.00")
     out = DashboardOut(
-        from_day=date(2026, 1, 1), to_day=date(2026, 12, 31),
-        delivered_m3=Decimal("12000.00"), loads=900, sales_ttc=Decimal("1000000000000.00"), credits_ttc=zero,
-        deposits_total=zero, cash_collected=zero, deposits_by_method=[], plants=[], total_debt=zero,
-        customers_in_debt=0, largest_debts=[], awaiting_payment=0, pending_increases=0, unexited_withdrawals=0,
-        closing_differences=[], overrides=[], days=[],
+        from_day=date(2026, 1, 1),
+        to_day=date(2026, 12, 31),
+        delivered_m3=Decimal("12000.00"),
+        loads=900,
+        sales_ttc=Decimal("1000000000000.00"),
+        credits_ttc=zero,
+        deposits_total=zero,
+        cash_collected=zero,
+        deposits_by_method=[],
+        plants=[],
+        total_debt=zero,
+        customers_in_debt=0,
+        largest_debts=[],
+        awaiting_payment=0,
+        pending_increases=0,
+        unexited_withdrawals=0,
+        closing_differences=[],
+        overrides=[],
+        days=[],
     ).model_dump(mode="json")
     assert (out["delivered_m3"], out["sales_ttc"]) == ("12000.00", "1000000000000.00")
 
 
-def test_an_override_voided_by_cancelling_its_order_is_voided_not_expired(admin_client, agent_client, db, customer, freezer):
+def test_an_override_voided_by_cancelling_its_order_is_voided_not_expired(
+    admin_client, agent_client, db, customer, freezer
+):
     freezer.move_to("2026-11-18T10:00:00Z")
     o = make_order(agent_client, db, customer)
     assert admin_client.post(f"/api/orders/{o['id']}/override", json={"reason": "Client fidèle"}).status_code == 201

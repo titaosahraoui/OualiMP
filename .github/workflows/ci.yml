@@ -43,6 +43,7 @@ jobs:
           cache-dependency-glob: apps/api/uv.lock
       - run: uv sync --frozen
       - run: uv run ruff check .
+      - run: uv run ruff format --check .
       - run: uv run pytest -q
 
   web:

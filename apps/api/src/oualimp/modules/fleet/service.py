@@ -233,9 +233,7 @@ def update_vehicle(db: Session, vehicle_id: uuid.UUID, data: VehiclePatch, actor
         vehicle.active = data.active
     _flush_unique(db, vehicle, "plate_taken")
     if was_active and not vehicle.active:
-        _audit(
-            db, actor, "vehicle.deactivated", "vehicle", vehicle.id, _names(vehicle)
-        )
+        _audit(db, actor, "vehicle.deactivated", "vehicle", vehicle.id, _names(vehicle))
     return vehicle
 
 

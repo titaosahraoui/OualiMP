@@ -32,7 +32,9 @@ def _adjust(manager_client, withdrawal_id: str, returned: str, credit: str):
 
 
 # #19-1: adjustment credits are capped in total, not one by one.
-def test_adjustment_credits_capped_cumulatively(agent_client, cashier_client, guard_client, manager_client, admin_client, db, customer, freezer):
+def test_adjustment_credits_capped_cumulatively(
+    agent_client, cashier_client, guard_client, manager_client, admin_client, db, customer, freezer
+):
     freezer.move_to("2026-11-18T10:00:00Z")
     o = confirmed_order(agent_client, cashier_client, db, customer)  # 2.00 m³, 23324.00
     w = _deliver(agent_client, guard_client, o["id"], "2.00")
@@ -43,7 +45,9 @@ def test_adjustment_credits_capped_cumulatively(agent_client, cashier_client, gu
 
 
 # #19-2: a credit cannot pay for returned concrete that close_early refunds again.
-def test_returned_concrete_is_not_refunded_twice(agent_client, cashier_client, guard_client, manager_client, admin_client, db, customer, freezer):
+def test_returned_concrete_is_not_refunded_twice(
+    agent_client, cashier_client, guard_client, manager_client, admin_client, db, customer, freezer
+):
     freezer.move_to("2026-11-18T10:00:00Z")
     o = confirmed_order(agent_client, cashier_client, db, customer)  # 2.00 m³, 23324.00
     w = _deliver(agent_client, guard_client, o["id"], "1.00")
@@ -56,7 +60,9 @@ def test_returned_concrete_is_not_refunded_twice(agent_client, cashier_client, g
 
 
 # #19-2: a later return cannot leave earlier credits above the value of what is still delivered.
-def test_return_after_credit_cannot_exceed_delivered_value(agent_client, cashier_client, guard_client, manager_client, admin_client, db, customer, freezer):
+def test_return_after_credit_cannot_exceed_delivered_value(
+    agent_client, cashier_client, guard_client, manager_client, admin_client, db, customer, freezer
+):
     freezer.move_to("2026-11-18T10:00:00Z")
     o = confirmed_order(agent_client, cashier_client, db, customer)  # 11662.00 per m³
     w = _deliver(agent_client, guard_client, o["id"], "2.00")
@@ -92,18 +98,24 @@ def test_cancelled_increase_voids_its_override(agent_client, cashier_client, adm
 
 
 # #19-6: the order list counts returned concrete like the order page does.
-def test_order_list_matches_order_page_after_return(agent_client, cashier_client, guard_client, manager_client, db, customer, freezer):
+def test_order_list_matches_order_page_after_return(
+    agent_client, cashier_client, guard_client, manager_client, db, customer, freezer
+):
     freezer.move_to("2026-11-18T10:00:00Z")
     o = confirmed_order(agent_client, cashier_client, db, customer)
     w = _deliver(agent_client, guard_client, o["id"], "2.00")
     assert _adjust(manager_client, w["id"], "0.50", "0.00").status_code == 201
     page = agent_client.get(f"/api/orders/{o['id']}").json()
     row = next(r for r in agent_client.get("/api/orders").json() if r["id"] == o["id"])
-    assert (row["withdrawn_m3"], row["remaining_m3"]) == (page["withdrawn_m3"], page["remaining_m3"]) == ("1.50", "0.50")
+    assert (
+        (row["withdrawn_m3"], row["remaining_m3"]) == (page["withdrawn_m3"], page["remaining_m3"]) == ("1.50", "0.50")
+    )
 
 
 # #18-2 / #19-7: closing early with nothing delivered zeroes the order's money totals.
-def test_close_early_with_nothing_withdrawn_zeroes_totals(agent_client, cashier_client, manager_client, admin_client, db, customer, freezer):
+def test_close_early_with_nothing_withdrawn_zeroes_totals(
+    agent_client, cashier_client, manager_client, admin_client, db, customer, freezer
+):
     freezer.move_to("2026-11-18T10:00:00Z")
     o = confirmed_order(agent_client, cashier_client, db, customer)
     closed = manager_client.post(f"/api/orders/{o['id']}/close", json={"reason": "Annulé"}).json()

@@ -43,16 +43,25 @@ def test_parse_excel_semicolon_cp1252():
     assert p.errors == []
     a, b, c = p.rows
     assert (a.line, a.legacy_number, a.kind, a.company_name, a.name, a.phone) == (
-        2, "C001", CustomerKind.BUSINESS, "Sarl Atlas", None, "0550 12 34 56")
+        2,
+        "C001",
+        CustomerKind.BUSINESS,
+        "Sarl Atlas",
+        None,
+        "0550 12 34 56",
+    )
     assert a.opening_balance == Decimal("12500.00")  # the old system's "Dette max" is ignored
     assert (b.kind, b.name, b.company_name, b.opening_balance) == (
-        CustomerKind.INDIVIDUAL, "Amine B.", None, Decimal("-2500.00"))
+        CustomerKind.INDIVIDUAL,
+        "Amine B.",
+        None,
+        Decimal("-2500.00"),
+    )
     assert c.opening_balance == Decimal("0.00")
 
 
 def test_parse_utf8_bom_and_commas():
-    raw = ("﻿numero,nom,entreprise,solde,dette,dette max\n"
-           'C1,Ali,,"12 500.00",0,"1,000.50"\n').encode("utf-8")
+    raw = ('﻿numero,nom,entreprise,solde,dette,dette max\nC1,Ali,,"12 500.00",0,"1,000.50"\n').encode("utf-8")
     p = parse_customer_csv(raw)
     assert p.errors == []
     assert p.rows[0].opening_balance == Decimal("12500.00")
@@ -69,7 +78,9 @@ def test_parse_amount_formats(text, expected):
 
 
 def test_parse_row_errors_name_lines():
-    raw = "numero;nom;solde;dette;dette max\nC1;Ali;-5;;\nC2;Bob;abc;;\nC1;Dup;0;;\n;NoNum;0;;\nC4;Ok;1,234;;\n".encode()
+    raw = (
+        "numero;nom;solde;dette;dette max\nC1;Ali;-5;;\nC2;Bob;abc;;\nC1;Dup;0;;\n;NoNum;0;;\nC4;Ok;1,234;;\n".encode()
+    )
     p = parse_customer_csv(raw)
     assert p.errors == [
         RowError(2, "amount_invalid", "solde"),
@@ -150,7 +161,9 @@ def test_import_creates_customers_and_opening_balances(db, admin_user):
     assert balance(db, atlas.id) == Decimal("12500.00")
     amine = db.scalar(select(Customer).where(Customer.legacy_number == "C002"))
     entries = db.scalars(select(AccountEntry).where(AccountEntry.customer_id == amine.id)).all()
-    assert [(e.kind, e.amount, e.label) for e in entries] == [(EntryKind.OPENING_BALANCE, Decimal("-2500.00"), "ANC-C002")]
+    assert [(e.kind, e.amount, e.label) for e in entries] == [
+        (EntryKind.OPENING_BALANCE, Decimal("-2500.00"), "ANC-C002")
+    ]
     nadia = db.scalar(select(Customer).where(Customer.legacy_number == "C003"))
     assert db.scalars(select(AccountEntry).where(AccountEntry.customer_id == nadia.id)).all() == []
 

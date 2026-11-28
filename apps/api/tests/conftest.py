@@ -171,4 +171,3 @@ def customer(db: Session):
     db.flush()
     db.refresh(c)
     return c
-

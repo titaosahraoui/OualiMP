@@ -31,9 +31,7 @@ def lock_cashier(db: Session, cashier_id: uuid.UUID) -> None:
     cancelling an Order Payment (whoever cancels it) and closing the desk all take it, so no movement
     slips in between computing the expected cash and storing the closing.
     """
-    db.execute(
-        text("select pg_advisory_xact_lock(hashtextextended(:key, 0))"), {"key": f"cashdesk:{cashier_id}"}
-    )
+    db.execute(text("select pg_advisory_xact_lock(hashtextextended(:key, 0))"), {"key": f"cashdesk:{cashier_id}"})
 
 
 @dataclass(frozen=True)

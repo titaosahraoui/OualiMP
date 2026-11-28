@@ -68,8 +68,14 @@ def create_admin(db: Session, *, username: str, full_name: str, password: str) -
     db.flush()
     from oualimp.modules.identity.auditing import audit  # local import: auditing imports deps, which imports this
 
-    audit(db, None, "user.created", "user", user.id,
-          {"username": user.username, "full_name": user.full_name, "role": user.role.value, "plants": []})
+    audit(
+        db,
+        None,
+        "user.created",
+        "user",
+        user.id,
+        {"username": user.username, "full_name": user.full_name, "role": user.role.value, "plants": []},
+    )
     return user
 
 

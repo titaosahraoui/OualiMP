@@ -106,7 +106,7 @@ def test_payload_has_no_amount_and_no_customer_name(
     assert pay.status_code == 201, pay.text
     assert cashier_client.post(f"/api/orders/{o['id']}/override-requests").status_code == 201
 
-    (_, payload), = sent
+    ((_, payload),) = sent
     text = json.dumps(payload, ensure_ascii=False)
     assert customer.name not in text
     for amount in (o["total_ttc"], "13324.00", "13324", "10000", "23324"):
@@ -114,7 +114,9 @@ def test_payload_has_no_amount_and_no_customer_name(
     assert len(text.encode()) <= 4096
 
 
-def test_refund_decision_pushes(db, push_on, sent, admin_client, cashier_client, agent_client, manager_client, customer):
+def test_refund_decision_pushes(
+    db, push_on, sent, admin_client, cashier_client, agent_client, manager_client, customer
+):
     subscribe(db, user(db, "admin"), "https://web.push.apple.com/admin-1")
     o = confirmed_order(agent_client, cashier_client, db, customer)
     assert sent == []
@@ -122,7 +124,7 @@ def test_refund_decision_pushes(db, push_on, sent, admin_client, cashier_client,
     r = manager_client.post(f"/api/orders/{o['id']}/close", json={"reason": "Chantier annulé"})
     assert r.status_code == 200, r.text
 
-    (sub, payload), = sent
+    ((sub, payload),) = sent
     assert sub.endpoint == "https://web.push.apple.com/admin-1"
     assert payload["title"] == "Remboursement à décider"
     assert payload["body"] == f"Commande {o['number']} · Centrale 1"

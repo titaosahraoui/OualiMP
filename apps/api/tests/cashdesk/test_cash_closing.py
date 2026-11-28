@@ -94,9 +94,7 @@ def test_day_is_the_algiers_day(db, freezer):
     assert close(cashier_client).json()["day"] == "2026-11-19"
 
 
-def test_cashier_cannot_cancel_after_closing_manager_can_and_snapshot_stays(
-    cashier_client, manager_client, customer
-):
+def test_cashier_cannot_cancel_after_closing_manager_can_and_snapshot_stays(cashier_client, manager_client, customer):
     d = deposit(cashier_client, customer, amount="1000.00").json()
     closing = close(cashier_client, counted_cash="1000.00").json()
     r = cancel(cashier_client, d, "erreur")
@@ -179,7 +177,10 @@ def test_expected_cash_is_top_ups_plus_order_payments_minus_refunds_cheques_apar
 
     c = close(cashier_client, counted_cash="3900.00").json()
     assert (c["expected_cash"], c["cash_top_ups"], c["cash_order_payments"], c["cash_refunds"]) == (
-        "3900.00", "5000.00", "3000.00", "4100.00"
+        "3900.00",
+        "5000.00",
+        "3000.00",
+        "4100.00",
     )
     assert (c["cheque_total"], c["cheque_count"], c["difference"]) == ("1000.00", 2, "0.00")
     (listed,) = cashier_client.get("/api/cash-closings").json()

@@ -17,9 +17,7 @@ depends_on: Union[str, Sequence[str], None] = None
 
 def upgrade() -> None:
     op.add_column("customer", sa.Column("occasional", sa.Boolean(), server_default="false", nullable=False))
-    op.create_index(
-        "ix_customer_occasional_phone", "customer", ["phone"], postgresql_where=sa.text("occasional")
-    )
+    op.create_index("ix_customer_occasional_phone", "customer", ["phone"], postgresql_where=sa.text("occasional"))
 
 
 def downgrade() -> None:
