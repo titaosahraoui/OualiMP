@@ -1,0 +1,55 @@
+name: E2E (release)
+
+# Releases only (ADR 0006): a push to `prod`, a `v*` tag, or a manual run. Never on pull requests or `main`.
+on:
+  push:
+    branches: [prod]
+    tags: ["v*"]
+  workflow_dispatch: {}
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    name: End-to-end on the production stack
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      COMPOSE_PROJECT_NAME: oualimp-e2e
+      GIT_SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter e2e typecheck
+      - run: pnpm --filter e2e exec playwright install --with-deps chromium
+      - name: Build, start and seed the production stack
+        run: sh e2e/stack.sh up
+      - name: Run the suite (including the new-build check)
+        run: pnpm e2e
+        env:
+          E2E_REBUILD: "1"
+      - name: Stack logs
+        if: always()
+        run: sh e2e/stack.sh logs > e2e/stack.log 2>&1 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-report
+          path: |
+            e2e/playwright-report
+            e2e/test-results
+            e2e/stack.log
+          retention-days: 14
+      - name: Tear down
+        if: always()
+        run: sh e2e/stack.sh down
