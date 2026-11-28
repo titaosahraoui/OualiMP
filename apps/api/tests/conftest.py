@@ -46,6 +46,7 @@ def push_off(monkeypatch: pytest.MonkeyPatch) -> None:
     settings = get_settings()
     monkeypatch.setattr(settings, "vapid_public_key", None)
     monkeypatch.setattr(settings, "vapid_private_key", None)
+    monkeypatch.setattr(settings, "vapid_subject", "mailto:admin@localhost")
 
 
 @pytest.fixture
