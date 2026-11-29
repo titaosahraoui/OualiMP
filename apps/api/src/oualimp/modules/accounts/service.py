@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from oualimp.clock import now_utc
 from oualimp.modules.accounts.models import AccountEntry, EntryKind
 from oualimp.modules.identity import CurrentUser
+from oualimp.pagination import paginate
 
 
 HeldProvider = Callable[[Session, uuid.UUID], Decimal]
@@ -104,9 +105,9 @@ def balance(db: Session, customer_id: uuid.UUID, *, before: int | None = None) -
 
 
 def statement(
-    db: Session, customer_id: uuid.UUID, *, limit: int, before: int | None = None
-) -> tuple[list[StatementLine], int | None]:
-    """Newest first. `before` is a seq cursor; the second value is the cursor for the next page, if any."""
+    db: Session, customer_id: uuid.UUID, *, limit: int, cursor: str | None = None
+) -> tuple[list[StatementLine], str | None]:
+    """Newest first, and the cursor for the next (older) page, if any."""
     running = func.sum(AccountEntry.amount).over(order_by=AccountEntry.seq).label("balance_after")
     # The running balance covers the whole history; paging filters the rows afterwards.
     history = (
@@ -125,9 +126,6 @@ def statement(
         .where(AccountEntry.customer_id == customer_id)
         .subquery()
     )
-    query = select(history).order_by(history.c.seq.desc()).limit(limit + 1)
-    if before is not None:
-        query = query.where(history.c.seq < before)
-    rows = db.execute(query).all()
-    lines = [StatementLine(**row._asdict()) for row in rows[:limit]]
-    return lines, (lines[-1].seq if len(rows) > limit else None)
+    fetch = lambda q: db.execute(q).all()  # noqa: E731 - rows, not entities: the running balance is a column
+    page, next_cursor = paginate(fetch, select(history), (history.c.seq,), cursor=cursor, limit=limit, descending=True)
+    return [StatementLine(**row._asdict()) for row in page], next_cursor

@@ -1,4 +1,4 @@
-import { Alert, Anchor, Select, SimpleGrid, Stack, Table, Text, TextInput, Title } from "@mantine/core";
+import { Alert, Anchor, Button, Select, SimpleGrid, Stack, Table, Text, TextInput, Title } from "@mantine/core";
 import { useDebouncedValue, useMediaQuery } from "@mantine/hooks";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -7,7 +7,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { ApiError, errorMessage } from "../api/errors";
 import { formatDateTime, formatDzd, formatM3 } from "../format";
 import { OrderCardList } from "./OrderCardList";
-import { ORDERS_PAGE, useMyPlants, useOrders, type OrderStatus } from "./queries";
+import { ORDERS_PAGE, useMyPlants, useOrderPages, type OrderStatus } from "./queries";
 import { displayStatus, StatusBadge } from "./StatusBadge";
 
 const STATUSES: OrderStatus[] = ["awaiting_payment", "open", "in_progress", "completed", "closed_early"];
@@ -36,7 +36,8 @@ export function OrdersPage() {
   const [plantId, setPlantId] = useState<string | null>(null);
   const [text, setText] = useState("");
   const [q] = useDebouncedValue(text.trim(), 250);
-  const orders = useOrders({ status, plant_id: plantId, q, limit: ORDERS_PAGE });
+  const orders = useOrderPages({ status, plant_id: plantId, q, limit: ORDERS_PAGE });
+  const rows = orders.data?.pages.flatMap((p) => p.items) ?? [];
   // Read on the first render, so a phone never flashes the wide table before the cards.
   const phone = useMediaQuery("(max-width: 48em)", undefined, { getInitialValueInEffect: false });
 
@@ -67,12 +68,9 @@ export function OrdersPage() {
           {errorMessage(orders.error instanceof ApiError ? orders.error.code : "network")}
         </Alert>
       )}
-      {orders.isSuccess && orders.data.length === 0 && <Text c="dimmed">{t("orders.empty")}</Text>}
-      {orders.data && orders.data.length >= ORDERS_PAGE && (
-        <Text c="dimmed">{t("orders.truncated", { count: ORDERS_PAGE })}</Text>
-      )}
-      {orders.data && orders.data.length > 0 && phone && <OrderCardList orders={orders.data} />}
-      {orders.data && orders.data.length > 0 && !phone && (
+      {orders.isSuccess && rows.length === 0 && <Text c="dimmed">{t("orders.empty")}</Text>}
+      {rows.length > 0 && phone && <OrderCardList orders={rows} />}
+      {rows.length > 0 && !phone && (
         <Table.ScrollContainer minWidth={800}>
           <Table striped>
             <Table.Thead>
@@ -88,7 +86,7 @@ export function OrdersPage() {
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
-              {orders.data.map((o) => (
+              {rows.map((o) => (
                 <Table.Tr key={o.id}>
                   <Table.Td>
                     <Anchor component={Link} to={`/orders/${o.id}`}>
@@ -109,6 +107,11 @@ export function OrdersPage() {
             </Table.Tbody>
           </Table>
         </Table.ScrollContainer>
+      )}
+      {orders.hasNextPage && (
+        <Button variant="light" onClick={() => orders.fetchNextPage()} loading={orders.isFetchingNextPage}>
+          {t("orders.loadMore")}
+        </Button>
       )}
     </Stack>
   );

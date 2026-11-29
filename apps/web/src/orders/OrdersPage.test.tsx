@@ -22,10 +22,12 @@ const ORDER = {
 };
 const INTERNAL = { ...ORDER, id: "o2", number: "CMD-P1-2026-000002", kind: "internal", customer_name: null, internal_recipient: "Sarl Ouali", total_ttc: null };
 
+const page = (items: unknown[], next_cursor: string | null = null) => ({ items, next_cursor });
+
 beforeEach(() => mockMe({ ...AGENT, plants: [P1] }));
 
 it("lists orders with customer or recipient, total and status", async () => {
-  server.use(http.get("*/api/orders", () => HttpResponse.json([ORDER, INTERNAL])));
+  server.use(http.get("*/api/orders", () => HttpResponse.json(page([ORDER, INTERNAL]))));
   renderApp("/orders");
   expect(await screen.findByRole("link", { name: "CMD-P1-2026-000001" })).toHaveAttribute("href", "/orders/o1");
   expect(screen.getByText("Sarl Batir")).toBeInTheDocument();
@@ -39,7 +41,7 @@ it("search by number and status filter are sent to the API", async () => {
   server.use(
     http.get("*/api/orders", ({ request }) => {
       seen.push(new URL(request.url).searchParams);
-      return HttpResponse.json([]);
+      return HttpResponse.json(page([]));
     }),
   );
   const { user } = renderApp("/orders");
@@ -51,29 +53,53 @@ it("search by number and status filter are sent to the API", async () => {
   await waitFor(() => expect(seen.some((p) => p.get("status") === "open")).toBe(true));
 });
 
-it("warns when the list is cut at the page size", async () => {
-  const many = Array.from({ length: 50 }, (_, i) => ({ ...ORDER, id: `o${i}`, number: `CMD-P1-2026-${String(i + 1).padStart(6, "0")}` }));
-  const limits: (string | null)[] = [];
+it("loads the next page on demand, following the cursor", async () => {
+  const second = { ...ORDER, id: "o3", number: "CMD-P1-2026-000003" };
+  const cursors: (string | null)[] = [];
   server.use(
     http.get("*/api/orders", ({ request }) => {
-      limits.push(new URL(request.url).searchParams.get("limit"));
-      return HttpResponse.json(many);
+      const params = new URL(request.url).searchParams;
+      cursors.push(params.get("cursor"));
+      return HttpResponse.json(params.get("cursor") === "c2" ? page([second]) : page([ORDER], "c2"));
     }),
   );
-  renderApp("/orders");
-  expect(await screen.findByText("Seules les 50 premières commandes sont affichées — recherchez par numéro.")).toBeInTheDocument();
-  expect(limits[0]).toBe("50");
+  const { user } = renderApp("/orders");
+  await screen.findByRole("link", { name: "CMD-P1-2026-000001" });
+  await user.click(screen.getByRole("button", { name: "Charger plus" }));
+  expect(await screen.findByRole("link", { name: "CMD-P1-2026-000003" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "CMD-P1-2026-000001" })).toBeInTheDocument();
+  expect(cursors).toEqual([null, "c2"]);
+  expect(screen.queryByRole("button", { name: "Charger plus" })).toBeNull();
 });
 
-it("shows no warning below the page size", async () => {
-  server.use(http.get("*/api/orders", () => HttpResponse.json([ORDER])));
+it("starts again from the first page when a filter changes", async () => {
+  const seen: URLSearchParams[] = [];
+  server.use(
+    http.get("*/api/orders", ({ request }) => {
+      const params = new URL(request.url).searchParams;
+      seen.push(params);
+      return HttpResponse.json(params.get("cursor") ? page([]) : page([ORDER], "c2"));
+    }),
+  );
+  const { user } = renderApp("/orders");
+  await user.click(await screen.findByRole("button", { name: "Charger plus" }));
+  await waitFor(() => expect(seen.some((p) => p.get("cursor") === "c2")).toBe(true));
+  await user.click(screen.getByRole("textbox", { name: "Statut" }));
+  await user.click(await screen.findByRole("option", { name: "Ouverte" }));
+  await waitFor(() => expect(seen.some((p) => p.get("status") === "open")).toBe(true));
+  expect(seen.filter((p) => p.get("status") === "open").every((p) => p.get("cursor") === null)).toBe(true);
+  expect(seen[0].get("limit")).toBe("50");
+});
+
+it("offers no Load more on the last page", async () => {
+  server.use(http.get("*/api/orders", () => HttpResponse.json(page([ORDER]))));
   renderApp("/orders");
   await screen.findByRole("link", { name: "CMD-P1-2026-000001" });
-  expect(screen.queryByText(/premières commandes/)).toBeNull();
+  expect(screen.queryByRole("button", { name: "Charger plus" })).toBeNull();
 });
 
 it("shows quantities with French decimals", async () => {
-  server.use(http.get("*/api/orders", () => HttpResponse.json([ORDER])));
+  server.use(http.get("*/api/orders", () => HttpResponse.json(page([ORDER]))));
   renderApp("/orders");
   expect(await screen.findByText("10,50 m³")).toBeInTheDocument();
 });
@@ -81,10 +107,10 @@ it("shows quantities with French decimals", async () => {
 it("labels an order cancelled before confirmation Annulée, and one closed early Clôturée", async () => {
   server.use(
     http.get("*/api/orders", () =>
-      HttpResponse.json([
+      HttpResponse.json(page([
         { ...ORDER, status: "closed_early", cancel_reason: "Client a reporté" },
         { ...INTERNAL, status: "closed_early", cancel_reason: null },
-      ]),
+      ])),
     ),
   );
   renderApp("/orders");
@@ -98,7 +124,7 @@ it("starts filtered by the status in the address", async () => {
   server.use(
     http.get("*/api/orders", ({ request }) => {
       seen.push(new URL(request.url).searchParams);
-      return HttpResponse.json([]);
+      return HttpResponse.json(page([]));
     }),
   );
   renderApp("/orders?status=in_progress");
@@ -112,7 +138,7 @@ it("ignores an unknown status in the address", async () => {
   server.use(
     http.get("*/api/orders", ({ request }) => {
       seen.push(new URL(request.url).searchParams);
-      return HttpResponse.json([]);
+      return HttpResponse.json(page([]));
     }),
   );
   renderApp("/orders?status=bogus");
@@ -131,7 +157,7 @@ describe("on a phone", () => {
   });
 
   it("shows orders as cards instead of a table", async () => {
-    server.use(http.get("*/api/orders", () => HttpResponse.json([ORDER, INTERNAL])));
+    server.use(http.get("*/api/orders", () => HttpResponse.json(page([ORDER, INTERNAL]))));
     renderApp("/orders");
     const cards = await screen.findAllByRole("article");
     expect(cards).toHaveLength(2);

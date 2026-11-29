@@ -69,7 +69,7 @@ it("a session lost as not_authenticated (cookie gone at 12 h, logout in another 
 
 it("after a session expires, the next login does not show the previous session's cached data", async () => {
   mockMe(MANAGER);
-  server.use(http.get("*/api/orders", () => HttpResponse.json([{ id: "o1" }, { id: "o2" }])));
+  server.use(http.get("*/api/orders", () => HttpResponse.json({ items: [{ id: "o1" }, { id: "o2" }], next_cursor: null })));
   const { user } = renderApp("/");
   const awaiting = async () => (await within(await screen.findByRole("main")).findByText("Commandes en attente de paiement")).closest("a")!;
   await waitFor(async () => expect(within(await awaiting()).getByText("2")).toBeInTheDocument());

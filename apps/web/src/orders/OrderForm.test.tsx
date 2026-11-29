@@ -240,7 +240,7 @@ describe("Customer account beside the form", () => {
     balance: "-100000.00",
     debt: "100000.00",
     entries: [],
-    next_before: null,
+    next_cursor: null,
   };
   const OVER = "Le solde du client ne couvre pas ce total : le reste sera à payer à la caisse.";
 

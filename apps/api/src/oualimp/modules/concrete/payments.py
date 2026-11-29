@@ -153,7 +153,7 @@ class PayableCharge(Charge):
 def list_payable(db: Session, actor: CurrentUser, *, limit: int = 200) -> list[PayableCharge]:
     """The cash desk queue, oldest first: Orders awaiting payment (sales and Internal Orders) and pending
     quantity increases of sales, in the actor's Plants. Read-only and lock-free."""
-    orders = list_orders(db, actor, status=OrderStatus.AWAITING_PAYMENT, oldest_first=True, limit=limit)
+    orders, _ = list_orders(db, actor, status=OrderStatus.AWAITING_PAYMENT, oldest_first=True, limit=limit)
     incs = list_increases(db, actor, status=IncreaseStatus.PENDING, kind=OrderKind.SALE, limit=limit)
     items = [PayableCharge(order=o, amount=_order_amount(o), increase_id=None, since=o.created_at) for o in orders]
     items += [

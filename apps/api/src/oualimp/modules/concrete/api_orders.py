@@ -30,6 +30,7 @@ from oualimp.modules.concrete.schemas import (
     ReduceIn,
 )
 from oualimp.modules.identity import CurrentUser
+from oualimp.pagination import DEFAULT_LIMIT, MAX_LIMIT, Page
 
 router = APIRouter(prefix="/orders", tags=["concrete"])
 
@@ -148,11 +149,12 @@ def list_orders(
     q: str | None = Query(None, max_length=24),
     kind: OrderKind | None = None,
     order: Literal["asc", "desc"] = "desc",
-    limit: int = Query(50, ge=1, le=200),
+    limit: int = Query(DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
+    cursor: str | None = Query(None, max_length=200, description="`next_cursor` of the previous page"),
     db: Session = Depends(get_db),
     me: CurrentUser = DESK,
-) -> list[OrderOut]:
-    rows = service.list_orders(
+) -> Page[OrderOut]:
+    rows, next_cursor = service.list_orders(
         db,
         me,
         status=status,
@@ -162,9 +164,10 @@ def list_orders(
         kind=kind,
         oldest_first=order == "asc",
         limit=limit,
+        cursor=cursor,
     )
     if not rows:
-        return []
+        return Page(items=[], next_cursor=None)
     withdrawn_map = withdrawal_service.withdrawn_m3_many(db, [o.id for o in rows])
     exited_map = withdrawal_service.exited_m3_many(db, [o.id for o in rows])
     stmt_inc = select(OrderIncrease).where(
@@ -182,7 +185,7 @@ def list_orders(
         )
         for inc in db.scalars(stmt_inc)
     }
-    return [
+    items = [
         order_out(
             db,
             o,
@@ -192,6 +195,7 @@ def list_orders(
         )
         for o in rows
     ]
+    return Page(items=items, next_cursor=next_cursor)
 
 
 @router.get("/{order_id}", responses={403: {}, 404: {}})

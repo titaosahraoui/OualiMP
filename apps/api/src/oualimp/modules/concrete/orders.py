@@ -39,6 +39,7 @@ from oualimp.modules.pricing import (
     get_product,
 )
 from oualimp.money import MAX_AMOUNT, to_str
+from oualimp.pagination import paginate
 
 
 def _check_plant(db: Session, plant_id: uuid.UUID, actor: CurrentUser) -> Plant:
@@ -231,6 +232,10 @@ def lock_order(db: Session, order_id: uuid.UUID, actor: CurrentUser) -> Order:
     return order
 
 
+# Unique per Order (numbers are), so paging never skips or repeats an Order created in the same instant.
+ORDER_KEYS = (Order.created_at, Order.number)
+
+
 def list_orders(
     db: Session,
     actor: CurrentUser,
@@ -242,8 +247,10 @@ def list_orders(
     kind: OrderKind | None = None,
     oldest_first: bool = False,
     limit: int = 50,
-) -> list[Order]:
-    """Orders of the actor's Plants (every Plant for an Admin), newest first unless `oldest_first`."""
+    cursor: str | None = None,
+) -> tuple[list[Order], str | None]:
+    """A page of the actor's Plants' Orders (every Plant for an Admin), newest first unless `oldest_first`,
+    and the cursor for the next page, if any."""
     stmt = select(Order)
     if actor.role is not Role.ADMIN:
         stmt = stmt.where(Order.plant_id.in_(actor.plant_ids))
@@ -258,10 +265,7 @@ def list_orders(
         stmt = stmt.where(Order.customer_id == customer_id)
     if q is not None and q.strip():
         stmt = stmt.where(Order.number.startswith(q.strip().upper(), autoescape=True))
-    order = (
-        (Order.created_at.asc(), Order.number.asc()) if oldest_first else (Order.created_at.desc(), Order.number.desc())
-    )
-    return list(db.scalars(stmt.order_by(*order).limit(limit)))
+    return paginate(db.scalars, stmt, ORDER_KEYS, cursor=cursor, limit=limit, descending=not oldest_first)
 
 
 CloseHook = Callable[[Session, Order, CurrentUser], None]

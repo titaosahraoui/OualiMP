@@ -160,17 +160,17 @@ def test_admin_lists_events_newest_first(admin_client, db):
     assert r.status_code == 200
     body = r.json()
     assert [e["data"]["code"] for e in body["items"]] == ["P2", "P1", "P0"]
-    assert body["next_before"] is None
+    assert body["next_cursor"] is None
     first = body["items"][0]
     assert set(first) == {"seq", "at", "actor_name", "action", "entity_type", "entity_id", "data"}
 
 
-def test_pagination_with_before_and_200_max(admin_client, db):
+def test_pagination_with_cursor_and_200_max(admin_client, db):
     record(db, 205)
     page1 = admin_client.get("/api/admin/audit", params={"limit": 200}).json()
-    assert len(page1["items"]) == 200 and page1["next_before"] is not None
-    page2 = admin_client.get("/api/admin/audit", params={"limit": 200, "before": page1["next_before"]}).json()
-    assert len(page2["items"]) == 5 and page2["next_before"] is None
+    assert len(page1["items"]) == 200 and page1["next_cursor"] is not None
+    page2 = admin_client.get("/api/admin/audit", params={"limit": 200, "cursor": page1["next_cursor"]}).json()
+    assert len(page2["items"]) == 5 and page2["next_cursor"] is None
     seqs = [e["seq"] for e in page1["items"] + page2["items"]]
     assert seqs == sorted(seqs, reverse=True) and len(set(seqs)) == 205
 
@@ -186,9 +186,10 @@ def test_limit_out_of_range(admin_client, limit):
     assert (r.status_code, r.json()) == (422, {"detail": "invalid_request"})
 
 
-def test_cursor_beyond_bigint_is_rejected_not_500(admin_client):
-    r = admin_client.get("/api/admin/audit", params={"before": 2**63})
-    assert (r.status_code, r.json()) == (422, {"detail": "invalid_request"})
+@pytest.mark.parametrize("cursor", ["nonsense", "WyJ4Il0", "WzEsMl0", "WzkyMjMzNzIwMzY4NTQ3NzU4MDhd"])
+def test_bad_cursor_is_rejected_not_500(admin_client, cursor):
+    r = admin_client.get("/api/admin/audit", params={"cursor": cursor})
+    assert (r.status_code, r.json()) == (422, {"detail": "invalid_cursor"})
 
 
 @pytest.mark.parametrize("role", [r for r in Role if r is not Role.ADMIN])
@@ -251,11 +252,11 @@ def test_filters_keep_cursor_paging(admin_client, db):
         _event(db, "manager", "order.cancelled", "order")
         _event(db, "other", "order.cancelled", "order")
     page1 = admin_client.get("/api/admin/audit", params={"actor": "manager", "limit": 2}).json()
-    assert len(page1["items"]) == 2 and page1["next_before"] is not None
+    assert len(page1["items"]) == 2 and page1["next_cursor"] is not None
     page2 = admin_client.get(
-        "/api/admin/audit", params={"actor": "manager", "limit": 2, "before": page1["next_before"]}
+        "/api/admin/audit", params={"actor": "manager", "limit": 2, "cursor": page1["next_cursor"]}
     ).json()
-    assert [e["actor_name"] for e in page2["items"]] == ["manager"] and page2["next_before"] is None
+    assert [e["actor_name"] for e in page2["items"]] == ["manager"] and page2["next_cursor"] is None
 
 
 def test_a_bad_day_is_422(admin_client):

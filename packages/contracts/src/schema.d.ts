@@ -1507,8 +1507,8 @@ export interface components {
              * @default 0.00
              */
             held: string;
-            /** Next Before */
-            next_before: number | null;
+            /** Next Cursor */
+            next_cursor: string | null;
         };
         /** AdjustmentIn */
         AdjustmentIn: {
@@ -1641,13 +1641,6 @@ export interface components {
             entity_type: string;
             /** Seq */
             seq: number;
-        };
-        /** AuditPage */
-        AuditPage: {
-            /** Items */
-            items: components["schemas"]["AuditEventOut"][];
-            /** Next Before */
-            next_before: number | null;
         };
         /** CancelIn */
         CancelIn: {
@@ -2858,6 +2851,20 @@ export interface components {
          * @enum {string}
          */
         Ownership: "owned" | "rented";
+        /** Page[AuditEventOut] */
+        Page_AuditEventOut_: {
+            /** Items */
+            items: components["schemas"]["AuditEventOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** Page[OrderOut] */
+        Page_OrderOut_: {
+            /** Items */
+            items: components["schemas"]["OrderOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
         /**
          * PaperWithdrawalIn
          * @description A paper Delivery Note written during an outage, entered afterwards with the exit time on the paper.
@@ -3690,8 +3697,8 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
-                /** @description Return events older than this seq (cursor) */
-                before?: number | null;
+                /** @description `next_cursor` of the previous page */
+                cursor?: string | null;
                 /** @description Exact username of who did it */
                 actor?: string | null;
                 /** @description Kind of object, e.g. order, vehicle */
@@ -3713,7 +3720,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AuditPage"];
+                    "application/json": components["schemas"]["Page_AuditEventOut_"];
                 };
             };
             /** @description Validation Error */
@@ -4585,7 +4592,8 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
-                before?: number | null;
+                /** @description `next_cursor` of the previous page */
+                cursor?: string | null;
             };
             header?: never;
             path: {
@@ -6208,6 +6216,8 @@ export interface operations {
                 kind?: components["schemas"]["OrderKind"] | null;
                 order?: "asc" | "desc";
                 limit?: number;
+                /** @description `next_cursor` of the previous page */
+                cursor?: string | null;
             };
             header?: never;
             path?: never;
@@ -6221,7 +6231,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OrderOut"][];
+                    "application/json": components["schemas"]["Page_OrderOut_"];
                 };
             };
             /** @description Forbidden */

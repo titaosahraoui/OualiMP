@@ -28,6 +28,7 @@ from sqlalchemy.orm import Session
 
 from oualimp.clock import day_bounds_utc
 from oualimp.modules.audit.models import AuditEvent
+from oualimp.pagination import paginate
 
 GENESIS = "0" * 64
 _CHAIN_LOCK = 0x0A0D17  # arbitrary constant key for pg_advisory_xact_lock
@@ -158,19 +159,17 @@ def list_events(
     db: Session,
     *,
     limit: int,
-    before: int | None,
+    cursor: str | None,
     actor: str | None = None,
     entity_type: str | None = None,
     day_from: date | None = None,
     day_to: date | None = None,
-) -> tuple[list[AuditEvent], int | None]:
+) -> tuple[list[AuditEvent], str | None]:
     """Newest first. Returns the page and the cursor for the next (older) page, if any.
 
     `actor` is the exact username; `day_from` / `day_to` are Algiers calendar days, both inclusive.
     """
-    q = select(AuditEvent).order_by(AuditEvent.seq.desc()).limit(limit + 1)
-    if before is not None:
-        q = q.where(AuditEvent.seq < before)
+    q = select(AuditEvent)
     if actor is not None:
         q = q.where(AuditEvent.actor_name == actor)
     if entity_type is not None:
@@ -179,6 +178,4 @@ def list_events(
         q = q.where(AuditEvent.at >= day_bounds_utc(day_from)[0])
     if day_to is not None:
         q = q.where(AuditEvent.at < day_bounds_utc(day_to)[1])
-    rows = list(db.scalars(q))
-    page = rows[:limit]
-    return page, (page[-1].seq if len(rows) > limit else None)
+    return paginate(db.scalars, q, (AuditEvent.seq,), cursor=cursor, limit=limit, descending=True)

@@ -1,5 +1,5 @@
 import { useDebouncedValue } from "@mantine/hooks";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import type { components } from "@oualimp/contracts";
 
@@ -58,26 +58,41 @@ export type OrderFilters = {
 export const ORDERS_PAGE = 50;
 export const ORDERS_MAX = 200;
 
+async function fetchOrders(filters: OrderFilters, cursor?: string) {
+  const { data, error } = await api.GET("/api/orders", {
+    params: {
+      query: {
+        status: filters.status || undefined,
+        plant_id: filters.plant_id || undefined,
+        q: filters.q || undefined,
+        kind: filters.kind,
+        order: filters.order,
+        limit: filters.limit,
+        cursor,
+      },
+    },
+  });
+  if (!data) throw new ApiError(errorCode(error));
+  return data;
+}
+
+/** The first page only (up to `limit` Orders): for counts and short lists. */
 export function useOrders(filters: OrderFilters) {
   return useQuery({
     queryKey: [...ORDERS_KEY, "list", filters],
     retry: false,
-    queryFn: async () => {
-      const { data, error } = await api.GET("/api/orders", {
-        params: {
-          query: {
-            status: filters.status || undefined,
-            plant_id: filters.plant_id || undefined,
-            q: filters.q || undefined,
-            kind: filters.kind,
-            order: filters.order,
-            limit: filters.limit,
-          },
-        },
-      });
-      if (!data) throw new ApiError(errorCode(error));
-      return data;
-    },
+    queryFn: async () => (await fetchOrders(filters)).items,
+  });
+}
+
+/** Every page, fetched on demand. The filters are part of the key: changing one starts again from the first page. */
+export function useOrderPages(filters: OrderFilters) {
+  return useInfiniteQuery({
+    queryKey: [...ORDERS_KEY, "pages", filters],
+    retry: false,
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) => fetchOrders(filters, pageParam),
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
   });
 }
 

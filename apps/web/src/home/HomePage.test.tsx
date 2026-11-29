@@ -13,10 +13,10 @@ function ordersApi(byStatus: Record<string, unknown[]>, internalAwaiting: unknow
     http.get("*/api/orders", ({ request }) => {
       const p = new URL(request.url).searchParams;
       seen.push(p);
-      if (p.get("kind") === "internal") return HttpResponse.json(internalAwaiting);
+      if (p.get("kind") === "internal") return HttpResponse.json({ items: internalAwaiting, next_cursor: null });
       const sales = byStatus[p.get("status") ?? ""] ?? [];
       // Without a kind filter the API returns sales and internal Orders together.
-      return HttpResponse.json(p.get("kind") === "sale" ? sales : [...sales, ...internalAwaiting]);
+      return HttpResponse.json({ items: p.get("kind") === "sale" ? sales : [...sales, ...internalAwaiting], next_cursor: null });
     }),
   );
   return seen;

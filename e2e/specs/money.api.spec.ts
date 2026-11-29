@@ -14,7 +14,7 @@ async function account(customerId: string) {
 /** The Customer Account is a ledger: its balance is the sum of its entries. */
 async function expectLedgerConsistent(customerId: string) {
   const a = await account(customerId);
-  expect(a.next_before).toBeNull(); // one page holds a test customer's whole history
+  expect(a.next_cursor).toBeNull(); // one page holds a test customer's whole history
   const sum = a.entries.reduce((s, e) => s + cents(e.amount), 0);
   expect(sum).toBe(cents(a.balance));
   return a;

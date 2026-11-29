@@ -30,4 +30,4 @@ class AccountOut(BaseModel):
     debt: SignedMoney
     held: Money = Decimal("0.00")
     entries: list[EntryOut]
-    next_before: int | None
+    next_cursor: str | None

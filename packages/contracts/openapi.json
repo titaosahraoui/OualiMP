@@ -28,16 +28,16 @@
             "title": "Held",
             "type": "string"
           },
-          "next_before": {
+          "next_cursor": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Next Before"
+            "title": "Next Cursor"
           }
         },
         "required": [
@@ -45,7 +45,7 @@
           "balance",
           "debt",
           "entries",
-          "next_before"
+          "next_cursor"
         ],
         "title": "AccountOut",
         "type": "object"
@@ -384,34 +384,6 @@
           "data"
         ],
         "title": "AuditEventOut",
-        "type": "object"
-      },
-      "AuditPage": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/AuditEventOut"
-            },
-            "title": "Items",
-            "type": "array"
-          },
-          "next_before": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Next Before"
-          }
-        },
-        "required": [
-          "items",
-          "next_before"
-        ],
-        "title": "AuditPage",
         "type": "object"
       },
       "CancelIn": {
@@ -4098,6 +4070,62 @@
         "title": "Ownership",
         "type": "string"
       },
+      "Page_AuditEventOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AuditEventOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[AuditEventOut]",
+        "type": "object"
+      },
+      "Page_OrderOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OrderOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[OrderOut]",
+        "type": "object"
+      },
       "PaperWithdrawalIn": {
         "description": "A paper Delivery Note written during an outage, entered afterwards with the exit time on the paper.",
         "properties": {
@@ -6510,23 +6538,22 @@
             }
           },
           {
-            "description": "Return events older than this seq (cursor)",
+            "description": "`next_cursor` of the previous page",
             "in": "query",
-            "name": "before",
+            "name": "cursor",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "maximum": 9223372036854775807,
-                  "minimum": 1,
-                  "type": "integer"
+                  "maxLength": 200,
+                  "type": "string"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Return events older than this seq (cursor)",
-              "title": "Before"
+              "description": "`next_cursor` of the previous page",
+              "title": "Cursor"
             }
           },
           {
@@ -6611,7 +6638,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AuditPage"
+                  "$ref": "#/components/schemas/Page_AuditEventOut_"
                 }
               }
             },
@@ -7661,20 +7688,22 @@
             }
           },
           {
+            "description": "`next_cursor` of the previous page",
             "in": "query",
-            "name": "before",
+            "name": "cursor",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "minimum": 1,
-                  "type": "integer"
+                  "maxLength": 200,
+                  "type": "string"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "title": "Before"
+              "description": "`next_cursor` of the previous page",
+              "title": "Cursor"
             }
           }
         ],
@@ -9663,6 +9692,25 @@
               "title": "Limit",
               "type": "integer"
             }
+          },
+          {
+            "description": "`next_cursor` of the previous page",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` of the previous page",
+              "title": "Cursor"
+            }
           }
         ],
         "responses": {
@@ -9670,11 +9718,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/OrderOut"
-                  },
-                  "title": "Response List Orders Api Orders Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/Page_OrderOut_"
                 }
               }
             },

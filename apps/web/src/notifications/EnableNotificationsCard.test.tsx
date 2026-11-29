@@ -8,7 +8,7 @@ import { ADMIN, CASHIER, mockMe, server } from "../test/server";
 const CARD = /Recevez une notification quand une dérogation/;
 
 function cashierHome() {
-  server.use(http.get("*/api/orders", () => HttpResponse.json([])));
+  server.use(http.get("*/api/orders", () => HttpResponse.json({ items: [], next_cursor: null })));
 }
 
 function vapid(key: string | null = "AQID-vv8") {

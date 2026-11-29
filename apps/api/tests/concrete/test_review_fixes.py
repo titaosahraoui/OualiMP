@@ -106,7 +106,7 @@ def test_order_list_matches_order_page_after_return(
     w = _deliver(agent_client, guard_client, o["id"], "2.00")
     assert _adjust(manager_client, w["id"], "0.50", "0.00").status_code == 201
     page = agent_client.get(f"/api/orders/{o['id']}").json()
-    row = next(r for r in agent_client.get("/api/orders").json() if r["id"] == o["id"])
+    row = next(r for r in agent_client.get("/api/orders").json()["items"] if r["id"] == o["id"])
     assert (
         (row["withdrawn_m3"], row["remaining_m3"]) == (page["withdrawn_m3"], page["remaining_m3"]) == ("1.50", "0.50")
     )

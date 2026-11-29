@@ -457,7 +457,7 @@
       "pickCustomer": "Choisir ce client",
       "returning": "Ce client revient ({{name}}) — pensez à l'enregistrer comme client habituel."
     },
-    "truncated": "Seules les {{count}} premières commandes sont affichées — recherchez par numéro.",
+    "loadMore": "Charger plus",
     "title": "Commandes",
     "newTitle": "Nouvelle commande",
     "number": "N°",

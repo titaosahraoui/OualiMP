@@ -9,8 +9,8 @@ def test_statement_has_running_balance_and_pages(agent_client, db, customer):
     first = agent_client.get(f"/api/customers/{customer.id}/account?limit=2").json()
     assert (first["balance"], first["debt"]) == ("120.00", "0.00")
     assert [e["balance_after"] for e in first["entries"]] == ["120.00", "70.00"]
-    rest = agent_client.get(f"/api/customers/{customer.id}/account?limit=2&before={first['next_before']}").json()
-    assert [e["balance_after"] for e in rest["entries"]] == ["100.00"] and rest["next_before"] is None
+    rest = agent_client.get(f"/api/customers/{customer.id}/account?limit=2&cursor={first['next_cursor']}").json()
+    assert [e["balance_after"] for e in rest["entries"]] == ["100.00"] and rest["next_cursor"] is None
 
 
 def test_debt_shown_when_negative(agent_client, db, customer):
@@ -43,3 +43,8 @@ def test_gate_guard_is_refused(guard_client, customer):
 def test_cashier_and_manager_can_view(cashier_client, manager_client, customer):
     assert cashier_client.get(f"/api/customers/{customer.id}/account").status_code == 200
     assert manager_client.get(f"/api/customers/{customer.id}/account").status_code == 200
+
+
+def test_statement_rejects_a_bad_cursor(agent_client, customer):
+    r = agent_client.get(f"/api/customers/{customer.id}/account?cursor=nonsense")
+    assert (r.status_code, r.json()) == (422, {"detail": "invalid_cursor"})

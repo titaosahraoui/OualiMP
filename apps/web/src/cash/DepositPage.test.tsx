@@ -148,7 +148,7 @@ it("shows the Customer's account and the balance after the typed amount", async 
         balance: "-40000.00",
         debt: "40000.00",
         entries: [],
-        next_before: null,
+        next_cursor: null,
       }),
     ),
   );

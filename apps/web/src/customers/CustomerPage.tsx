@@ -68,15 +68,15 @@ export function CustomerPage() {
   const account = useInfiniteQuery({
     queryKey: [...CUSTOMERS_KEY, id, "account"],
     retry: false,
-    initialPageParam: undefined as number | undefined,
+    initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam }) => {
       const { data, error } = await api.GET("/api/customers/{customer_id}/account", {
-        params: { path: { customer_id: id }, query: pageParam ? { before: pageParam } : {} },
+        params: { path: { customer_id: id }, query: pageParam ? { cursor: pageParam } : {} },
       });
       if (!data) throw new ApiError(errorCode(error));
       return data;
     },
-    getNextPageParam: (last) => last.next_before ?? undefined,
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
   });
 
   const queryClient = useQueryClient();
