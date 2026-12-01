@@ -21,13 +21,13 @@ function event(seq: number, over: Partial<Event> = {}): Event {
   };
 }
 
-/** Pages of events; records the `before` cursor of each request. */
-function auditApi(pages: { items: Event[]; next_before: number | null }[]) {
+/** Pages of events; records the `cursor` of each request. */
+function auditApi(pages: { items: Event[]; next_cursor: string | null }[]) {
   const cursors: (string | null)[] = [];
   server.use(
     http.get("*/api/admin/audit", ({ request }) => {
-      const before = new URL(request.url).searchParams.get("before");
-      cursors.push(before);
+      const cursor = new URL(request.url).searchParams.get("cursor");
+      cursors.push(cursor);
       return HttpResponse.json(pages[cursors.length - 1]);
     }),
   );
@@ -45,7 +45,7 @@ beforeEach(() => {
 });
 
 it("lists events with French date, actor, action and item", async () => {
-  auditApi([{ items: [event(2)], next_before: null }]);
+  auditApi([{ items: [event(2)], next_cursor: null }]);
   renderApp("/admin/audit");
   expect(await screen.findByRole("heading", { name: "Journal" })).toBeInTheDocument();
   const row = await screen.findByRole("row", { name: /Site créé/ });
@@ -72,7 +72,7 @@ it("shows changes as before → after in French, never raw codes", async () => {
           },
         }),
       ],
-      next_before: null,
+      next_cursor: null,
     },
   ]);
   renderApp("/admin/audit");
@@ -100,7 +100,7 @@ it("shows ceiling changes as percentages; old Credit Limit ceilings are not show
           },
         }),
       ],
-      next_before: null,
+      next_cursor: null,
     },
   ]);
   renderApp("/admin/audit");
@@ -121,7 +121,7 @@ it("shows Système for actions done from the command line", async () => {
           data: { username: "admin", full_name: "Admin", role: "admin", plants: [] },
         }),
       ],
-      next_before: null,
+      next_cursor: null,
     },
   ]);
   renderApp("/admin/audit");
@@ -132,8 +132,8 @@ it("shows Système for actions done from the command line", async () => {
 
 it("loads older events on demand with the cursor", async () => {
   const cursors = auditApi([
-    { items: [event(3), event(2)], next_before: 2 },
-    { items: [event(1)], next_before: null },
+    { items: [event(3), event(2)], next_cursor: "c2" },
+    { items: [event(1)], next_cursor: null },
   ]);
   const { user } = renderApp("/admin/audit");
   await screen.findByText("Site P3");
@@ -141,7 +141,7 @@ it("loads older events on demand with the cursor", async () => {
   await user.click(screen.getByRole("button", { name: "Charger plus" }));
   expect(await screen.findByText("Site P1")).toBeInTheDocument();
   expect(screen.getByText("Site P3")).toBeInTheDocument();
-  expect(cursors).toEqual([null, "2"]);
+  expect(cursors).toEqual([null, "c2"]);
   expect(screen.queryByRole("button", { name: "Charger plus" })).toBeNull();
 });
 
@@ -173,7 +173,7 @@ it("shows French labels and DZD amounts for customer and cash desk actions", asy
           data: { display_name: "Sarl Batir", kind: "business" },
         }),
       ],
-      next_before: null,
+      next_cursor: null,
     },
   ]);
   renderApp("/admin/audit");
@@ -199,7 +199,7 @@ it("shows French labels and DZD amounts for customer and cash desk actions", asy
 });
 
 it("shows an empty state", async () => {
-  auditApi([{ items: [], next_before: null }]);
+  auditApi([{ items: [], next_cursor: null }]);
   renderApp("/admin/audit");
   expect(await screen.findByText("Aucun événement enregistré")).toBeInTheDocument();
 });
@@ -215,7 +215,7 @@ it("names withdrawals, adjustments, vehicles, drivers and lessors in French", as
         event(5, { action: "driver.deactivated", entity_type: "driver", data: { full_name: "Karim B" } }),
         event(4, { action: "lessor.deactivated", entity_type: "lessor", data: { name: "Transports Amine" } }),
       ],
-      next_before: null,
+      next_cursor: null,
     },
   ]);
   renderApp("/admin/audit");
@@ -254,7 +254,7 @@ describe("Journal filters", () => {
         const items = all.filter(
           (e) => (!p.get("actor") || e.actor_name === p.get("actor")) && (!p.get("entity_type") || e.entity_type === p.get("entity_type")),
         );
-        return HttpResponse.json({ items, next_before: null });
+        return HttpResponse.json({ items, next_cursor: null });
       }),
     );
     return seen;
@@ -294,7 +294,7 @@ describe("Journal filters", () => {
     await pickDay(user, "Au", "2026-11-22");
     await waitFor(() => {
       const last = seen.at(-1)!;
-      expect([last.get("from"), last.get("to"), last.get("before")]).toEqual(["2026-11-20", "2026-11-22", null]);
+      expect([last.get("from"), last.get("to"), last.get("cursor")]).toEqual(["2026-11-20", "2026-11-22", null]);
     });
   });
 });

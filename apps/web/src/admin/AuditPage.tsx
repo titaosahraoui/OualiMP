@@ -124,12 +124,12 @@ export function AuditPage() {
   const events = useInfiniteQuery({
     queryKey: ["admin", "audit", filters],
     retry: false,
-    initialPageParam: undefined as number | undefined,
+    initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam }) => {
       const { data, error } = await api.GET("/api/admin/audit", {
         params: {
           query: {
-            ...(pageParam ? { before: pageParam } : {}),
+            ...(pageParam ? { cursor: pageParam } : {}),
             ...(filters.actor ? { actor: filters.actor } : {}),
             ...(filters.entityType ? { entity_type: filters.entityType } : {}),
             ...(filters.from ? { from: filters.from } : {}),
@@ -140,7 +140,7 @@ export function AuditPage() {
       if (!data) throw new ApiError(errorCode(error));
       return data;
     },
-    getNextPageParam: (last) => last.next_before ?? undefined,
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
   });
 
   const rows = events.data?.pages.flatMap((p) => p.items) ?? [];

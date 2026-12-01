@@ -158,8 +158,8 @@ def test_other_plant_is_forbidden_and_hidden(agent_client, db, customer):
     o2 = o2.json()
     r = agent_client.get(f"/api/orders/{o2['id']}")
     assert (r.status_code, r.json()) == (403, {"detail": "plant_forbidden"})
-    assert [o["id"] for o in agent_client.get("/api/orders").json()] == []
-    assert [o["id"] for o in agent2.get("/api/orders").json()] == [o2["id"]]
+    assert [o["id"] for o in agent_client.get("/api/orders").json()["items"]] == []
+    assert [o["id"] for o in agent2.get("/api/orders").json()["items"]] == [o2["id"]]
     for path in ("/api/orders", "/api/orders/quote"):
         r = agent_client.post(path, json=order_body(p2, b25, customer))
         assert (r.status_code, r.json()) == (403, {"detail": "plant_forbidden"})
@@ -294,17 +294,17 @@ def test_list_filters(agent_client, cashier_client, db, customer):
     a = agent_client.post("/api/orders", json=order_body(plant, b25, customer)).json()
     b = agent_client.post("/api/orders", json=order_body(plant, b25, customer)).json()
     agent_client.post(f"/api/orders/{a['id']}/cancel", json={"reason": "Erreur"})
-    ids = [o["id"] for o in cashier_client.get("/api/orders").json()]
+    ids = [o["id"] for o in cashier_client.get("/api/orders").json()["items"]]
     assert ids == [b["id"], a["id"]]  # newest first
-    r = cashier_client.get("/api/orders?status=awaiting_payment").json()
+    r = cashier_client.get("/api/orders?status=awaiting_payment").json()["items"]
     assert [o["id"] for o in r] == [b["id"]]
-    r = cashier_client.get(f"/api/orders?q={b['number']}").json()
+    r = cashier_client.get(f"/api/orders?q={b['number']}").json()["items"]
     assert [o["id"] for o in r] == [b["id"]]
-    r = cashier_client.get("/api/orders?q=cmd-p1-2026").json()
+    r = cashier_client.get("/api/orders?q=cmd-p1-2026").json()["items"]
     assert len(r) == 2
-    r = cashier_client.get(f"/api/orders?customer_id={plant.id}").json()
+    r = cashier_client.get(f"/api/orders?customer_id={plant.id}").json()["items"]
     assert r == []
-    r = cashier_client.get(f"/api/orders?plant_id={plant.id}&limit=1").json()
+    r = cashier_client.get(f"/api/orders?plant_id={plant.id}&limit=1").json()["items"]
     assert [o["id"] for o in r] == [b["id"]]
     assert cashier_client.get(f"/api/orders/{a['id']}").json()["customer_name"] == "Ali Benali"
 
@@ -337,11 +337,11 @@ def test_list_kind_filter_and_oldest_first(agent_client, cashier_client, db, cus
         "/api/orders", json=order_body(plant, b25, None, kind="internal", internal_recipient="Sarl Ouali")
     ).json()
     b = agent_client.post("/api/orders", json=order_body(plant, b25, customer)).json()
-    sales = cashier_client.get("/api/orders?kind=sale&order=asc").json()
+    sales = cashier_client.get("/api/orders?kind=sale&order=asc").json()["items"]
     assert [o["id"] for o in sales] == [a["id"], b["id"]]
-    assert [o["id"] for o in cashier_client.get("/api/orders?kind=internal").json()] == [i["id"]]
-    assert [o["id"] for o in cashier_client.get("/api/orders?order=asc&limit=2").json()] == [a["id"], i["id"]]
-    assert [o["id"] for o in cashier_client.get("/api/orders").json()] == [b["id"], i["id"], a["id"]]
+    assert [o["id"] for o in cashier_client.get("/api/orders?kind=internal").json()["items"]] == [i["id"]]
+    assert [o["id"] for o in cashier_client.get("/api/orders?order=asc&limit=2").json()["items"]] == [a["id"], i["id"]]
+    assert [o["id"] for o in cashier_client.get("/api/orders").json()["items"]] == [b["id"], i["id"], a["id"]]
     assert cashier_client.get("/api/orders?order=sideways").status_code == 422
 
 
@@ -362,3 +362,61 @@ def test_same_day_price_list_correction_is_used_by_quotes(admin_client, agent_cl
     assert agent_client.post("/api/orders/quote", json=body).json()["unit_price_ht"] != before
     o = agent_client.post("/api/orders", json=body).json()
     assert o["prices"]["product_m3"] == "9999.00"
+
+
+def all_pages(client, url: str) -> list[list[str]]:
+    """Follow `next_cursor` from `url` to the end; the Order ids of each page."""
+    pages, cursor = [], None
+    while True:
+        sep = "&" if "?" in url else "?"
+        body = client.get(url + (f"{sep}cursor={cursor}" if cursor else "")).json()
+        pages.append([o["id"] for o in body["items"]])
+        cursor = body["next_cursor"]
+        if cursor is None:
+            return pages
+
+
+def test_list_pages_through_every_order_once(agent_client, cashier_client, db, customer):
+    plant, b25, _ = priced_plant(db)
+    # One test transaction: every Order gets the same created_at, so the Order number breaks the tie.
+    made = [agent_client.post("/api/orders", json=order_body(plant, b25, customer)).json()["id"] for _ in range(5)]
+    assert all_pages(cashier_client, "/api/orders?limit=2") == [made[4:2:-1], made[2:0:-1], made[:1]]
+    assert all_pages(cashier_client, "/api/orders?limit=2&order=asc") == [made[0:2], made[2:4], made[4:]]
+    assert all_pages(cashier_client, "/api/orders?limit=5") == [made[::-1]]
+
+
+def test_list_pages_keep_filters_and_plant_scope(agent_client, cashier_client, admin_client, db, customer):
+    p1, b25, _ = priced_plant(db)
+    p2, _, _ = priced_plant(db, "P2")
+    mine = []
+    for i in range(4):
+        mine.append(agent_client.post("/api/orders", json=order_body(p1, b25, customer)).json()["id"])
+        admin_client.post("/api/orders", json=order_body(p2, b25, customer))  # not the cashier's Plant
+        if i % 2:
+            agent_client.post(f"/api/orders/{mine[-1]}/cancel", json={"reason": "Erreur"})
+    assert all_pages(cashier_client, "/api/orders?limit=1") == [[o] for o in mine[::-1]]
+    assert all_pages(cashier_client, "/api/orders?limit=1&status=awaiting_payment") == [[mine[2]], [mine[0]]]
+
+
+def test_list_pages_keep_kind_customer_and_search_filters(agent_client, cashier_client, db, customer):
+    plant, b25, _ = priced_plant(db)
+    sales = []
+    for _ in range(3):
+        sales.append(agent_client.post("/api/orders", json=order_body(plant, b25, customer)).json())
+        agent_client.post(
+            "/api/orders", json=order_body(plant, b25, None, kind="internal", internal_recipient="Sarl Ouali")
+        )
+    ids = [o["id"] for o in sales]
+    for query in ("kind=sale", f"customer_id={customer.id}", f"plant_id={plant.id}&kind=sale"):
+        assert all_pages(cashier_client, f"/api/orders?limit=2&order=asc&{query}") == [ids[:2], ids[2:]]
+    prefix = sales[0]["number"][:-1]  # shared by the first few numbers of the year
+    found = sum(all_pages(cashier_client, f"/api/orders?limit=1&q={prefix}"), [])
+    assert set(ids) <= set(found) and len(found) == len(set(found))
+
+
+@pytest.mark.parametrize(
+    "cursor", ["nonsense", "WzFd", "WyJ4IiwiQ01EIl0", "W10", "WyIyMDI2LTExLTAxVDEwOjAwOjAwIiwiQ01EIl0"]
+)
+def test_list_rejects_a_bad_cursor(cashier_client, cursor):
+    r = cashier_client.get(f"/api/orders?cursor={cursor}")
+    assert (r.status_code, r.json()) == (422, {"detail": "invalid_cursor"})

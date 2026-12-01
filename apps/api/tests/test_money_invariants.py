@@ -218,9 +218,9 @@ class MoneyMachine(RuleBasedStateMachine):
         while True:
             page = self.cashier.get(f"/api/customers/{self.customer.id}/account", params=params).json()
             out += page["entries"]
-            if page["next_before"] is None:
+            if page["next_cursor"] is None:
                 return out
-            params["before"] = page["next_before"]
+            params["cursor"] = page["next_cursor"]
 
     def going_back(self) -> list[dict]:
         """Money going back not yet on the ledger: pending Refund Decisions and queued cash Refunds."""

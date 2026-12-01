@@ -11,10 +11,9 @@ from sqlalchemy.orm import Session
 
 from oualimp.db import get_db
 from oualimp.modules.audit.service import list_events
+from oualimp.pagination import DEFAULT_LIMIT, MAX_LIMIT, Page
 
 router = APIRouter(prefix="/audit", tags=["audit"])
-
-MAX_PAGE = 200
 
 
 class AuditEventOut(BaseModel):
@@ -27,25 +26,20 @@ class AuditEventOut(BaseModel):
     data: dict[str, Any]
 
 
-class AuditPage(BaseModel):
-    items: list[AuditEventOut]
-    next_before: int | None
-
-
 @router.get("")
 def audit_events(
-    limit: int = Query(50, ge=1, le=MAX_PAGE),
-    before: int | None = Query(None, ge=1, le=2**63 - 1, description="Return events older than this seq (cursor)"),
+    limit: int = Query(DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
+    cursor: str | None = Query(None, max_length=200, description="`next_cursor` of the previous page"),
     actor: str | None = Query(None, max_length=64, description="Exact username of who did it"),
     entity_type: str | None = Query(None, max_length=32, description="Kind of object, e.g. order, vehicle"),
     day_from: date | None = Query(None, alias="from", description="First Algiers calendar day, inclusive"),
     day_to: date | None = Query(None, alias="to", description="Last Algiers calendar day, inclusive"),
     db: Session = Depends(get_db),
-) -> AuditPage:
-    events, next_before = list_events(
-        db, limit=limit, before=before, actor=actor, entity_type=entity_type, day_from=day_from, day_to=day_to
+) -> Page[AuditEventOut]:
+    events, next_cursor = list_events(
+        db, limit=limit, cursor=cursor, actor=actor, entity_type=entity_type, day_from=day_from, day_to=day_to
     )
-    return AuditPage(
+    return Page(
         items=[
             AuditEventOut(
                 seq=e.seq,
@@ -58,5 +52,5 @@ def audit_events(
             )
             for e in events
         ],
-        next_before=next_before,
+        next_cursor=next_cursor,
     )

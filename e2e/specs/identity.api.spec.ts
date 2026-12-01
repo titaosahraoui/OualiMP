@@ -51,7 +51,7 @@ for (const role of ROLES.filter((r) => r !== "admin")) {
 
 test("agent.orn cannot read a BLD order", async ({ api }) => {
   const { data } = await (await api("agentBld")).GET("/api/orders", { params: { query: {} } });
-  const bld = (data as { id: string; number: string }[]).find((o) => o.number.startsWith("CMD-BLD-"));
+  const bld = data?.items.find((o) => o.number.startsWith("CMD-BLD-"));
   expect(bld).toBeDefined();
   const { response } = await (await api("agentOrn")).GET("/api/orders/{order_id}", {
     params: { path: { order_id: bld!.id } },

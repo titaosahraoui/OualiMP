@@ -30,7 +30,7 @@ const ACCOUNT: Account = {
   balance: "-75.00",
   debt: "75.00",
   held: "0.00",
-  next_before: null,
+  next_cursor: null,
   entries: [
     { seq: 2, at: "2026-11-10T09:00:00Z", kind: "order_charge", amount: "-175.00", balance_after: "-75.00", label: "BC-1", ref_type: "order", ref_id: "o4", note: null, actor_name: "Karim" },
     { seq: 1, at: "2026-11-09T09:00:00Z", kind: "deposit", amount: "100.00", balance_after: "100.00", label: "RC-2026-000001", ref_type: "deposit", ref_id: "d1", note: null, actor_name: "Ali" },
@@ -98,24 +98,24 @@ it.each([AGENT, CASHIER])("$role has no Actif switch in edit", async (me) => {
   expect(screen.queryByLabelText("Actif")).toBeNull();
 });
 
-it("loads older entries with 'Charger plus' using before", async () => {
+it("loads older entries with 'Charger plus' using the cursor", async () => {
   setup(AGENT);
-  const befores: (string | null)[] = [];
+  const cursors: (string | null)[] = [];
   server.use(
     http.get("*/api/customers/:id/account", ({ request }) => {
-      const before = new URL(request.url).searchParams.get("before");
-      befores.push(before);
+      const cursor = new URL(request.url).searchParams.get("cursor");
+      cursors.push(cursor);
       return HttpResponse.json(
-        before
-          ? { ...ACCOUNT, entries: [{ ...ACCOUNT.entries[1], seq: 0, label: "RC-OLD" }], next_before: null }
-          : { ...ACCOUNT, next_before: 1 },
+        cursor
+          ? { ...ACCOUNT, entries: [{ ...ACCOUNT.entries[1], seq: 0, label: "RC-OLD" }], next_cursor: null }
+          : { ...ACCOUNT, next_cursor: "c1" },
       );
     }),
   );
   const { user } = renderApp(`/customers/${CUSTOMER.id}`);
   await user.click(await screen.findByRole("button", { name: "Charger plus" }));
   expect(await screen.findByText("RC-OLD")).toBeInTheDocument();
-  expect(befores).toEqual([null, "1"]);
+  expect(cursors).toEqual([null, "c1"]);
 });
 
 it("statement documents link to their Order and Receipt", async () => {

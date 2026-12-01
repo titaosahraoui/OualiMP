@@ -2,10 +2,10 @@ import { Anchor, Card, Group, Stack, Text } from "@mantine/core";
 import { Link } from "react-router-dom";
 
 import { formatDateTime, formatDzd, formatM3 } from "../format";
-import type { useOrders } from "./queries";
+import type { Order } from "./queries";
 import { displayStatus, StatusBadge } from "./StatusBadge";
 
-export type OrderListItem = NonNullable<ReturnType<typeof useOrders>["data"]>[number];
+export type OrderListItem = Order;
 
 /** The Orders list on a phone: one card per Order, readable without scrolling sideways. */
 export function OrderCardList({ orders }: { orders: OrderListItem[] }) {

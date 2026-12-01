@@ -100,7 +100,7 @@ it("creates an individual customer sending the individual's name", async () => {
         balance: "0.00",
         debt: "0.00",
         entries: [],
-        next_before: null,
+        next_cursor: null,
       }),
     ),
   );
