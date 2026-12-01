@@ -95,7 +95,8 @@ describe("DashboardPage", () => {
       ),
     );
     renderApp("/admin/dashboard");
-    const used = await screen.findByRole("row", { name: /CMD-P1-2026-000007/ });
+    // Wait for the row as this test's response draws it (an earlier render may show the Order without its badge).
+    const used = await screen.findByRole("row", { name: /CMD-P1-2026-000007.*Utilisé/ });
     expect(within(used).getByText("Utilisé")).toBeInTheDocument();
     const expired = screen.getByRole("row", { name: /CMD-P1-2026-000008/ });
     expect(within(expired).getByText("Expiré")).toBeInTheDocument();
