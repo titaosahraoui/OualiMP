@@ -13,8 +13,8 @@ def test_create_business_and_find_it(agent_client):
     c = r.json()
     assert (c["display_name"], c["phone"]) == ("Sarl Batir", "0550123456")
     assert "credit_limit" not in c
-    assert [x["id"] for x in agent_client.get("/api/customers?q=batir").json()] == [c["id"]]
-    assert agent_client.get("/api/customers?q=1234567").json()[0]["id"] == c["id"]
+    assert [x["id"] for x in agent_client.get("/api/customers?q=batir").json()["items"]] == [c["id"]]
+    assert agent_client.get("/api/customers?q=1234567").json()["items"][0]["id"] == c["id"]
 
 
 def test_kind_rules(agent_client):
@@ -43,8 +43,8 @@ def test_bad_identifiers(agent_client, field, value, code):
 def test_only_manager_deactivates(agent_client, manager_client, customer):
     assert agent_client.patch(f"/api/customers/{customer.id}", json={"active": False}).status_code == 403
     assert manager_client.patch(f"/api/customers/{customer.id}", json={"active": False}).json()["active"] is False
-    assert manager_client.get("/api/customers?q=" + customer.name).json() == []
-    assert len(manager_client.get("/api/customers?include_inactive=true").json()) == 1
+    assert manager_client.get("/api/customers?q=" + customer.name).json()["items"] == []
+    assert len(manager_client.get("/api/customers?include_inactive=true").json()["items"]) == 1
 
 
 def test_gate_guard_has_no_access(guard_client):
@@ -58,9 +58,8 @@ def test_empty_query_lists_active_by_display_name(agent_client):
         {"kind": "business", "company_name": "Mid"},
     ):
         agent_client.post("/api/customers", json=body)
-    assert [c["display_name"] for c in agent_client.get("/api/customers").json()] == ["alpha", "Mid", "Zeta"]
-    assert len(agent_client.get("/api/customers?limit=2").json()) == 2
-    assert agent_client.get("/api/customers?limit=101").status_code == 422
+    assert [c["display_name"] for c in agent_client.get("/api/customers").json()["items"]] == ["alpha", "Mid", "Zeta"]
+    assert len(agent_client.get("/api/customers?limit=2").json()["items"]) == 2
 
 
 def test_get_and_not_found(cashier_client, customer):
@@ -108,3 +107,41 @@ def test_create_and_update_are_audited(admin_client, agent_client, customer):
 def test_cashier_can_create(db):
     c = client_as(db, Role.CASHIER, "cash2")
     assert c.post("/api/customers", json={"kind": "individual", "name": "Ali"}).status_code == 201
+
+
+def all_pages(client, url: str) -> list[list[str]]:
+    """Follow `next_cursor` from `url` to the end; the display names of each page."""
+    pages, cursor = [], None
+    while True:
+        sep = "&" if "?" in url else "?"
+        body = client.get(url + (f"{sep}cursor={cursor}" if cursor else "")).json()
+        pages.append([c["display_name"] for c in body["items"]])
+        cursor = body["next_cursor"]
+        if cursor is None:
+            return pages
+
+
+def test_list_pages_through_every_customer_once(agent_client, manager_client):
+    ids = {}
+    for body in (
+        {"kind": "business", "company_name": "Zeta"},
+        {"kind": "individual", "name": "same"},
+        {"kind": "business", "company_name": "Mid"},
+        {"kind": "individual", "name": "Same"},  # ties with "same" once lowered: the id breaks it
+        {"kind": "individual", "name": "alpha"},
+    ):
+        ids[body.get("name") or body["company_name"]] = agent_client.post("/api/customers", json=body).json()["id"]
+    tied = sorted(["same", "Same"], key=lambda n: ids[n])
+    assert all_pages(agent_client, "/api/customers?limit=2") == [["alpha", "Mid"], tied, ["Zeta"]]
+    assert all_pages(agent_client, "/api/customers?limit=5") == [["alpha", "Mid", *tied, "Zeta"]]
+    # Filters hold on every page.
+    manager_client.patch(f"/api/customers/{ids['Mid']}", json={"active": False})
+    assert all_pages(agent_client, "/api/customers?limit=1&q=m") == [[tied[0]], [tied[1]]]
+    assert all_pages(agent_client, "/api/customers?limit=2&q=m&include_inactive=true") == [["Mid", tied[0]], [tied[1]]]
+
+
+def test_list_limit_bounds_and_bad_cursor(agent_client):
+    assert agent_client.get("/api/customers?limit=200").status_code == 200
+    assert agent_client.get("/api/customers?limit=201").status_code == 422
+    r = agent_client.get("/api/customers?cursor=not-a-cursor")
+    assert (r.status_code, r.json()) == (422, {"detail": "invalid_cursor"})

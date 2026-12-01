@@ -136,7 +136,7 @@ it("a Gate Exit attempted offline says nothing was recorded and sends nothing", 
   mockMe({ ...GUARD, plants: [P1] });
   let posts = 0;
   server.use(
-    http.get("*/api/gate/exits", () => HttpResponse.json([])),
+    http.get("*/api/gate/exits", () => HttpResponse.json({ items: [], next_cursor: null })),
     http.post("*/api/gate/exits", () => {
       posts += 1;
       return HttpResponse.json({ detail: "unknown" }, { status: 500 });

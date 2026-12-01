@@ -1,7 +1,7 @@
 from enum import StrEnum
 
-from sqlalchemy import CheckConstraint, Enum, Index, String, text
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import CheckConstraint, Enum, Index, String, case, func, text
+from sqlalchemy.orm import Mapped, column_property, mapped_column
 
 from oualimp.db import Base, Timestamps, UUIDPk
 
@@ -36,6 +36,10 @@ class Customer(UUIDPk, Timestamps, Base):
     active: Mapped[bool] = mapped_column(default=True)
     # A Walk-in Customer: created from a name when an Order is taken; pays in full (no Override) until promoted.
     occasional: Mapped[bool] = mapped_column(default=False, server_default="false")
+    # The display name lowered: lists sort and page on it (never null, by `customer_kind_name`).
+    sort_name: Mapped[str] = column_property(
+        func.lower(case((kind == CustomerKind.BUSINESS, company_name), else_=name), type_=String)
+    )
 
     @property
     def display_name(self) -> str:

@@ -6,8 +6,10 @@ from sqlalchemy.orm import Session
 from oualimp.db import get_db
 from oualimp.modules.concrete import Withdrawal
 from oualimp.modules.gate import service
-from oualimp.modules.gate.schemas import ExitOut, ScanIn
+from oualimp.modules.gate.schemas import ExitOut, ExitSummaryOut, ScanIn
 from oualimp.modules.identity import CurrentUser, Role, require_roles
+from oualimp.money import to_str
+from oualimp.pagination import DEFAULT_LIMIT, MAX_LIMIT, Page
 
 router = APIRouter(prefix="/gate", tags=["gate"])
 
@@ -55,11 +57,23 @@ def lookup_withdrawal(
     return exit_out(w)
 
 
-@router.get("/exits", response_model=list[ExitOut], responses={403: {}, 422: {}})
+@router.get("/exits", responses={403: {}, 422: {}})
 def list_today_exits(
+    day: date | None = Query(None),
+    limit: int = Query(DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
+    cursor: str | None = Query(None, max_length=200, description="`next_cursor` of the previous page"),
+    db: Session = Depends(get_db),
+    me: CurrentUser = GUARD,
+) -> Page[ExitOut]:
+    items, next_cursor = service.list_today_exits(db, me, day=day, limit=limit, cursor=cursor)
+    return Page(items=[exit_out(w) for w in items], next_cursor=next_cursor)
+
+
+@router.get("/exits/summary", responses={403: {}, 422: {}})
+def exits_summary(
     day: date | None = Query(None),
     db: Session = Depends(get_db),
     me: CurrentUser = GUARD,
-) -> list[ExitOut]:
-    items = service.list_today_exits(db, me, day=day)
-    return [exit_out(w) for w in items]
+) -> ExitSummaryOut:
+    count, volume = service.day_totals(db, me, day=day)
+    return ExitSummaryOut(count=count, volume_m3=to_str(volume))

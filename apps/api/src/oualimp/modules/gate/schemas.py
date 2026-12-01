@@ -25,3 +25,10 @@ class ExitOut(BaseModel):
     status: WithdrawalStatus
     exited_at: datetime | None = None
     exited_by_name: str | None = None
+
+
+class ExitSummaryOut(BaseModel):
+    """A day's Gate Exits at a glance: how many Delivery Notes went out, and their volume (2-decimal m³)."""
+
+    count: int
+    volume_m3: str

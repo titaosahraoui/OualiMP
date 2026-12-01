@@ -619,6 +619,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/gate/exits/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Exits Summary */
+        get: operations["exits_summary_api_gate_exits_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/gate/withdrawals/{number}": {
         parameters: {
             query?: never;
@@ -2211,6 +2228,16 @@ export interface components {
             truck: string;
         };
         /**
+         * ExitSummaryOut
+         * @description A day's Gate Exits at a glance: how many Delivery Notes went out, and their volume (2-decimal m³).
+         */
+        ExitSummaryOut: {
+            /** Count */
+            count: number;
+            /** Volume M3 */
+            volume_m3: string;
+        };
+        /**
          * FleetFiguresOut
          * @description Fleet figures over exited Withdrawals in the Algiers days from..to that name a Vehicle.
          *     Estimated km = 2 x the Order km per load. Lists are sorted by m3, largest first.
@@ -2855,6 +2882,20 @@ export interface components {
         Page_AuditEventOut_: {
             /** Items */
             items: components["schemas"]["AuditEventOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** Page[CustomerOut] */
+        Page_CustomerOut_: {
+            /** Items */
+            items: components["schemas"]["CustomerOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** Page[ExitOut] */
+        Page_ExitOut_: {
+            /** Items */
+            items: components["schemas"]["ExitOut"][];
             /** Next Cursor */
             next_cursor: string | null;
         };
@@ -4430,6 +4471,8 @@ export interface operations {
                 q?: string;
                 include_inactive?: boolean;
                 limit?: number;
+                /** @description `next_cursor` of the previous page */
+                cursor?: string | null;
                 occasional?: "exclude" | "include" | "only";
             };
             header?: never;
@@ -4444,17 +4487,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CustomerOut"][];
+                    "application/json": components["schemas"]["Page_CustomerOut_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
+                content?: never;
             };
         };
     };
@@ -5484,6 +5525,9 @@ export interface operations {
         parameters: {
             query?: {
                 day?: string | null;
+                limit?: number;
+                /** @description `next_cursor` of the previous page */
+                cursor?: string | null;
             };
             header?: never;
             path?: never;
@@ -5497,7 +5541,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ExitOut"][];
+                    "application/json": components["schemas"]["Page_ExitOut_"];
                 };
             };
             /** @description Forbidden */
@@ -5554,6 +5598,42 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    exits_summary_api_gate_exits_summary_get: {
+        parameters: {
+            query?: {
+                day?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExitSummaryOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

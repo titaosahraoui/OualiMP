@@ -65,12 +65,12 @@ def test_todays_exits_list(guard_client, agent_client, cashier_client, db, custo
     assert r_exit.status_code == 200
 
     # Querying without day defaults to today in Algiers (2026-11-19)
-    today_list = guard_client.get("/api/gate/exits").json()
+    today_list = guard_client.get("/api/gate/exits").json()["items"]
     assert len(today_list) == 1
     assert today_list[0]["number"] == w["number"]
 
     # Querying 2026-11-18 has 0 exits
-    yesterday_list = guard_client.get("/api/gate/exits?day=2026-11-18").json()
+    yesterday_list = guard_client.get("/api/gate/exits?day=2026-11-18").json()["items"]
     assert len(yesterday_list) == 0
 
 
@@ -82,3 +82,63 @@ def test_only_gate_guard_scans(agent_client, cashier_client, admin_client, db, c
     assert cashier_client.post("/api/gate/exits", json={"number": w["number"]}).status_code == 403
     # Admin can scan
     assert admin_client.post("/api/gate/exits", json={"number": w["number"]}).status_code == 200
+
+
+def all_pages(client, url: str) -> list[list[str]]:
+    """Follow `next_cursor` from `url` to the end; the Delivery Note numbers of each page."""
+    pages, cursor = [], None
+    while True:
+        sep = "&" if "?" in url else "?"
+        r = client.get(url + (f"{sep}cursor={cursor}" if cursor else ""))
+        assert r.status_code == 200, r.text
+        pages.append([x["number"] for x in r.json()["items"]])
+        cursor = r.json()["next_cursor"]
+        if cursor is None:
+            return pages
+
+
+def test_exits_page_through_every_note_once(
+    guard_client, agent_client, cashier_client, admin_client, db, customer, freezer
+):
+    freezer.move_to("2026-11-18T10:00:00Z")
+    notes = []
+    for i in range(5):
+        # Two pairs leave in the same instant: the Delivery Note number breaks the tie.
+        if i in (1, 3):
+            freezer.tick(60)
+        notes.append(make_withdrawal(agent_client, cashier_client, db, customer)["number"])
+        assert guard_client.post("/api/gate/exits", json={"number": notes[-1]}).status_code == 200
+    # Another Plant's exit and yesterday's stay out of every page.
+    p2, _, _ = priced_plant(db, "P2")
+    guard_p2 = client_for_plant(db, p2, "guard_p2", Role.GATE_GUARD)
+    assert all_pages(guard_p2, "/api/gate/exits") == [[]]
+    newest_first = notes[::-1]
+    assert all_pages(guard_client, "/api/gate/exits?limit=2") == [
+        newest_first[0:2],
+        newest_first[2:4],
+        newest_first[4:],
+    ]
+    assert all_pages(guard_client, "/api/gate/exits?day=2026-11-17&limit=2") == [[]]
+    assert all_pages(admin_client, "/api/gate/exits?day=2026-11-18&limit=3") == [newest_first[0:3], newest_first[3:]]
+
+
+def test_exits_limit_bounds_and_bad_cursor(guard_client):
+    assert guard_client.get("/api/gate/exits?limit=200").status_code == 200
+    assert guard_client.get("/api/gate/exits?limit=201").status_code == 422
+    r = guard_client.get("/api/gate/exits?cursor=not-a-cursor")
+    assert (r.status_code, r.json()) == (422, {"detail": "invalid_cursor"})
+
+
+def test_exits_summary_counts_the_whole_day(guard_client, agent_client, cashier_client, db, customer, freezer):
+    freezer.move_to("2026-11-18T10:00:00Z")
+    for qty in ("1.00", "1.50", "0.25"):
+        w = make_withdrawal(agent_client, cashier_client, db, customer, quantity_m3=qty)
+        guard_client.post("/api/gate/exits", json={"number": w["number"]})
+    # Created but not out yet: not counted.
+    make_withdrawal(agent_client, cashier_client, db, customer)
+    assert guard_client.get("/api/gate/exits?limit=1").json()["next_cursor"] is not None
+    assert guard_client.get("/api/gate/exits/summary").json() == {"count": 3, "volume_m3": "2.75"}
+    assert guard_client.get("/api/gate/exits/summary?day=2026-11-17").json() == {"count": 0, "volume_m3": "0.00"}
+    p2, _, _ = priced_plant(db, "P2")
+    guard_p2 = client_for_plant(db, p2, "guard_p2", Role.GATE_GUARD)
+    assert guard_p2.get("/api/gate/exits/summary").json() == {"count": 0, "volume_m3": "0.00"}

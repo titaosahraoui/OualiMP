@@ -35,6 +35,7 @@ from oualimp.modules.concrete.payments import (
 from oualimp.modules.concrete.withdrawals import (
     create_withdrawal,
     exited_m3,
+    exited_totals_between,
     list_exited_between,
     lookup_delivery_note,
     record_gate_exit,
@@ -59,6 +60,7 @@ __all__ = [
     "create_withdrawal",
     "current_charge",
     "exited_m3",
+    "exited_totals_between",
     "get_order",
     "list_exited_between",
     "list_payable",

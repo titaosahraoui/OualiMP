@@ -40,7 +40,7 @@ const RECEIPT: Receipt = {
 
 beforeEach(() => {
   mockMe(CASHIER);
-  server.use(http.get("*/api/customers", () => HttpResponse.json([BATIR])));
+  server.use(http.get("*/api/customers", () => HttpResponse.json({ items: [BATIR], next_cursor: null })));
 });
 
 async function pickCustomer(user: ReturnType<typeof renderApp>["user"]) {
@@ -125,7 +125,7 @@ it("customer picker sends no request for 1 character and one ?q= after the debou
   server.use(
     http.get("*/api/customers", ({ request }) => {
       queries.push(new URL(request.url).searchParams.get("q") ?? "");
-      return HttpResponse.json([BATIR]);
+      return HttpResponse.json({ items: [BATIR], next_cursor: null });
     }),
   );
   const { user } = renderApp("/cash/deposits/new");
@@ -174,7 +174,7 @@ it("the cashier finds a walk-in customer, marked as passage, to record their pay
       const occasional = new URL(request.url).searchParams.get("occasional");
       seen.push(occasional);
       const karim = { ...BATIR, id: "c8", display_name: "Karim", phone: null, occasional: true };
-      return HttpResponse.json(occasional === "include" ? [karim] : []);
+      return HttpResponse.json({ items: occasional === "include" ? [karim] : [], next_cursor: null });
     }),
   );
   const { user } = renderApp("/cash/deposits/new");

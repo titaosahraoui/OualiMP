@@ -2160,6 +2160,25 @@
         "title": "ExitOut",
         "type": "object"
       },
+      "ExitSummaryOut": {
+        "description": "A day's Gate Exits at a glance: how many Delivery Notes went out, and their volume (2-decimal m\u00b3).",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "volume_m3": {
+            "title": "Volume M3",
+            "type": "string"
+          }
+        },
+        "required": [
+          "count",
+          "volume_m3"
+        ],
+        "title": "ExitSummaryOut",
+        "type": "object"
+      },
       "FleetFiguresOut": {
         "description": "Fleet figures over exited Withdrawals in the Algiers days from..to that name a Vehicle.\nEstimated km = 2 x the Order km per load. Lists are sorted by m3, largest first.",
         "properties": {
@@ -4096,6 +4115,62 @@
           "next_cursor"
         ],
         "title": "Page[AuditEventOut]",
+        "type": "object"
+      },
+      "Page_CustomerOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CustomerOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[CustomerOut]",
+        "type": "object"
+      },
+      "Page_ExitOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ExitOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[ExitOut]",
         "type": "object"
       },
       "Page_OrderOut_": {
@@ -7473,10 +7548,29 @@
             "required": false,
             "schema": {
               "default": 50,
-              "maximum": 100,
+              "maximum": 200,
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "description": "`next_cursor` of the previous page",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` of the previous page",
+              "title": "Cursor"
             }
           },
           {
@@ -7500,25 +7594,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/CustomerOut"
-                  },
-                  "title": "Response Search Customers Api Customers Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/Page_CustomerOut_"
                 }
               }
             },
             "description": "Successful Response"
           },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "description": "Unprocessable Content"
           }
         },
         "summary": "Search Customers",
@@ -8812,6 +8895,37 @@
               ],
               "title": "Day"
             }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "`next_cursor` of the previous page",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` of the previous page",
+              "title": "Cursor"
+            }
           }
         ],
         "responses": {
@@ -8819,11 +8933,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/ExitOut"
-                  },
-                  "title": "Response List Today Exits Api Gate Exits Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/Page_ExitOut_"
                 }
               }
             },
@@ -8878,6 +8988,52 @@
           }
         },
         "summary": "Record Exit",
+        "tags": [
+          "gate"
+        ]
+      }
+    },
+    "/api/gate/exits/summary": {
+      "get": {
+        "operationId": "exits_summary_api_gate_exits_summary_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "day",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Day"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExitSummaryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "422": {
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Exits Summary",
         "tags": [
           "gate"
         ]

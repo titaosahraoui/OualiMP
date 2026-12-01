@@ -1,5 +1,5 @@
 import { Box, Button, Group, Paper, SimpleGrid, Stack, Table, Text, TextInput, Title } from "@mantine/core";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -7,13 +7,14 @@ import type { components } from "@oualimp/contracts";
 
 import { api } from "../api/client";
 import { ApiError, errorCode, errorMessage } from "../api/errors";
-import { sumDecimals } from "../cash/cents";
 import { algiersDay, formatDateTime, formatM3, formatTime, todayAlgiers } from "../format";
 import { StatCard } from "../layout/StatCard";
 import { TableScroll } from "../ui/TableScroll";
 import "./gate.css";
 
 export type Exit = components["schemas"]["ExitOut"];
+
+const TODAY_KEY = ["gate", "exits", "today"] as const;
 
 type ScanResult =
   | { status: "success"; exit: Exit }
@@ -106,13 +107,21 @@ export function GatePage() {
     return () => window.removeEventListener("focus", refocus);
   }, []);
 
-  const todayQuery = useQuery({
-    queryKey: ["gate", "exits", "today"],
-    queryFn: async () => {
-      const { data, error } = await api.GET("/api/gate/exits");
-      if (error || !data) return [];
-      return data;
+  // The Algiers day is named explicitly, so a page left open past midnight never pages one day with another's cursor.
+  const day = todayAlgiers();
+  const todayQuery = useInfiniteQuery({
+    queryKey: [...TODAY_KEY, day, "list"],
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam }) => {
+      const { data } = await api.GET("/api/gate/exits", { params: { query: { day, cursor: pageParam } } });
+      return data ?? { items: [], next_cursor: null };
     },
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
+  });
+  // The day's figures come from the server: the list above only holds the pages loaded so far.
+  const summaryQuery = useQuery({
+    queryKey: [...TODAY_KEY, day, "summary"],
+    queryFn: async () => (await api.GET("/api/gate/exits/summary", { params: { query: { day } } })).data ?? null,
   });
 
   async function handleScan(e: FormEvent) {
@@ -131,7 +140,7 @@ export function GatePage() {
 
       if (response.ok && data) {
         setResult({ status: "success", exit: data });
-        qc.invalidateQueries({ queryKey: ["gate", "exits", "today"] });
+        qc.invalidateQueries({ queryKey: TODAY_KEY });
       } else {
         const code = errorCode(error);
         if (code === "already_exited") {
@@ -156,8 +165,8 @@ export function GatePage() {
     }
   }
 
-  const todayExits = todayQuery.data ?? [];
-  const volume = sumDecimals(todayExits.map((x) => x.quantity_m3));
+  const todayExits = todayQuery.data?.pages.flatMap((p) => p.items) ?? [];
+  const summary = summaryQuery.data;
 
   // A tap anywhere that is not a control sends focus back to the scan field.
   function refocusUnlessControl(e: MouseEvent<HTMLDivElement>) {
@@ -194,8 +203,8 @@ export function GatePage() {
       {result && <GateResultBanner result={result} />}
 
       <SimpleGrid cols={{ base: 2 }}>
-        <StatCard label={t("gate.todayCount")} value={String(todayExits.length)} />
-        <StatCard label={t("gate.todayVolume")} value={formatM3(volume)} />
+        <StatCard label={t("gate.todayCount")} value={summary ? String(summary.count) : "—"} />
+        <StatCard label={t("gate.todayVolume")} value={summary ? formatM3(summary.volume_m3) : "—"} />
       </SimpleGrid>
 
       <Stack gap="sm">
@@ -229,6 +238,11 @@ export function GatePage() {
               </Table.Tbody>
             </Table>
           </TableScroll>
+        )}
+        {todayQuery.hasNextPage && (
+          <Button variant="light" onClick={() => todayQuery.fetchNextPage()} loading={todayQuery.isFetchingNextPage}>
+            {t("gate.loadMore")}
+          </Button>
         )}
       </Stack>
     </Stack>

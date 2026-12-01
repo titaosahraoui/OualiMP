@@ -7,7 +7,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { errorMessage } from "../api/errors";
 import { CustomerForm } from "./CustomerForm";
 import { OccasionalBadge } from "./OccasionalBadge";
-import { errorText, useCustomerSearch } from "./queries";
+import { errorText, useCustomerPages } from "./queries";
 import { TableScroll } from "../ui/TableScroll";
 
 export function CustomersPage() {
@@ -17,11 +17,12 @@ export function CustomersPage() {
   const [q] = useDebouncedValue(text.trim(), 250);
   const [creating, setCreating] = useState(false);
   const [occasionalOnly, setOccasionalOnly] = useState(false);
-  const customers = useCustomerSearch(q, {
+  const customers = useCustomerPages(q, {
     includeInactive: true,
     occasional: occasionalOnly ? "only" : "exclude",
     enabled: q.length === 0 || q.length >= 2,
   });
+  const rows = customers.data?.pages.flatMap((p) => p.items) ?? [];
 
   return (
     <Stack>
@@ -48,8 +49,8 @@ export function CustomersPage() {
           {errorText(customers.error, errorMessage)}
         </Alert>
       )}
-      {customers.isSuccess && customers.data.length === 0 && <Text c="dimmed">{t("customers.empty")}</Text>}
-      {customers.data && customers.data.length > 0 && (
+      {customers.isSuccess && rows.length === 0 && <Text c="dimmed">{t("customers.empty")}</Text>}
+      {rows.length > 0 && (
         <TableScroll minWidth={640}>
           <Table striped>
             <Table.Thead>
@@ -61,7 +62,7 @@ export function CustomersPage() {
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
-              {customers.data.map((c) => (
+              {rows.map((c) => (
                 <Table.Tr key={c.id}>
                   <Table.Td>
                     <Group gap="xs" wrap="nowrap">
@@ -89,6 +90,11 @@ export function CustomersPage() {
             </Table.Tbody>
           </Table>
         </TableScroll>
+      )}
+      {customers.hasNextPage && (
+        <Button variant="light" onClick={() => customers.fetchNextPage()} loading={customers.isFetchingNextPage}>
+          {t("customers.loadMore")}
+        </Button>
       )}
       {creating && (
         <CustomerForm onClose={() => setCreating(false)} onSaved={(c) => navigate(`/customers/${c.id}`)} />

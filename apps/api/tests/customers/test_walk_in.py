@@ -65,11 +65,11 @@ def test_search_excludes_occasional_by_default(db, agent_client):
     walk_in(db)
     db.add(Customer(kind=CustomerKind.INDIVIDUAL, name="Karima"))
     db.flush()
-    names = lambda q: [c["display_name"] for c in agent_client.get(f"/api/customers?q=Karim{q}").json()]  # noqa: E731
+    names = lambda q: [c["display_name"] for c in agent_client.get(f"/api/customers?q=Karim{q}").json()["items"]]  # noqa: E731
     assert names("") == ["Karima"]
     assert names("&occasional=include") == ["Karim", "Karima"]
     assert names("&occasional=only") == ["Karim"]
-    found = agent_client.get("/api/customers?q=Karim&occasional=only").json()[0]
+    found = agent_client.get("/api/customers?q=Karim&occasional=only").json()["items"][0]
     assert found["occasional"] is True
 
 
