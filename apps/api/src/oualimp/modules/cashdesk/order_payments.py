@@ -37,6 +37,7 @@ from oualimp.modules.concrete import (
     PendingCharge,
     applied_increase_ids,
     list_payable,
+    get_order,
     lock_paid_charge,
     open_charge,
 )
@@ -201,19 +202,23 @@ def queue(db: Session, actor: CurrentUser, *, limit: int = 200) -> list[QueueIte
 
 
 def get_order_payment(db: Session, payment_id: uuid.UUID, actor: CurrentUser) -> OrderPayment:
-    """A Cashier only sees their own Order Payments' Receipts; another's is reported as not found."""
+    """A Cashier only sees their own Order Payments' Receipts; another's is reported as not found.
+    Everyone but an Admin must also be assigned the Order's Plant (403 plant_forbidden)."""
     payment = db.get(OrderPayment, payment_id)
     if payment is None or (not sees_all(actor) and payment.cashier_id != actor.id):
         raise CashdeskError("order_payment_not_found")
+    get_order(db, payment.order_id, actor)
     return payment
 
 
 def list_order_payments(
     db: Session, actor: CurrentUser, *, day: date | None = None, order_id: uuid.UUID | None = None
 ) -> list[OrderPayment]:
-    """By day (a Cashier sees only their own), or every payment of one Order (anyone at the desk)."""
+    """By day (a Cashier sees only their own), or every payment of one Order (anyone at the desk assigned
+    its Plant: 404 order_not_found / 403 plant_forbidden)."""
     stmt = select(OrderPayment)
     if order_id is not None:
+        get_order(db, order_id, actor)
         stmt = stmt.where(OrderPayment.order_id == order_id)
     else:
         start, end = day_bounds_utc(day or algiers_day(now_utc()))
