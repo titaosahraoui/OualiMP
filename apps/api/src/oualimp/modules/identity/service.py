@@ -11,6 +11,7 @@ from oualimp.modules.identity.passwords import (
     MAX_PASSWORD_LENGTH,
     MIN_PASSWORD_LENGTH,
     hash_password,
+    is_common_password,
     verify_password,
 )
 from oualimp.modules.identity.sessions import now
@@ -43,6 +44,8 @@ def check_password(password: str) -> None:
         raise IdentityError("password_too_short")
     if len(password) > MAX_PASSWORD_LENGTH:
         raise IdentityError("password_too_long")
+    if is_common_password(password):
+        raise IdentityError("password_common")
 
 
 class IdentityError(DomainError):

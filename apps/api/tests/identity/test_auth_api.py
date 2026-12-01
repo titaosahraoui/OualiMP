@@ -1,6 +1,6 @@
 from datetime import timedelta
 
-from conftest import login, make_test_client, make_user
+from conftest import DEFAULT_PASSWORD, login, make_test_client, make_user
 
 from oualimp.config import Settings
 from oualimp.modules.identity import Plant, Role
@@ -141,7 +141,7 @@ def test_user_disabled_after_login_loses_session(client, db):
 
 
 def test_control_characters_in_username_are_rejected_not_500(client):
-    r = client.post("/api/auth/login", json={"username": "ad\u0000min", "password": "password123"})
+    r = client.post("/api/auth/login", json={"username": "ad\u0000min", "password": DEFAULT_PASSWORD})
     assert (r.status_code, r.json()) == (422, {"detail": "invalid_request"})
 
 

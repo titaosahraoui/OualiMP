@@ -4,7 +4,7 @@ import json
 from contextlib import nullcontext
 
 import pytest
-from conftest import login, make_test_client, make_user
+from conftest import DEFAULT_PASSWORD, login, make_test_client, make_user
 from sqlalchemy import select
 
 from oualimp.cli import main as cli
@@ -36,7 +36,7 @@ def user(c, plant_id, **over):
     body = {
         "username": "ali",
         "full_name": "Ali",
-        "password": "password123",
+        "password": DEFAULT_PASSWORD,
         "role": "cashier",
         "plant_ids": [plant_id],
     }
@@ -108,7 +108,7 @@ def test_refused_change_records_nothing(admin_client, db):
         json={
             "username": "ALI",
             "full_name": "X",
-            "password": "password123",
+            "password": DEFAULT_PASSWORD,
             "role": "cashier",
             "plant_ids": [p["id"]],
         },
@@ -120,7 +120,7 @@ def test_refused_change_records_nothing(admin_client, db):
 def test_cli_create_admin_is_recorded_as_system(db):
     assert (
         cli(
-            ["create-admin", "--username", "boss", "--full-name", "Boss", "--password", "password123"],
+            ["create-admin", "--username", "boss", "--full-name", "Boss", "--password", DEFAULT_PASSWORD],
             session_factory=lambda: nullcontext(db),
         )
         == 0

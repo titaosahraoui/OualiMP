@@ -1,5 +1,5 @@
 /** Seeded accounts (apps/api/src/oualimp/seed.py). All share one password. */
-export const PASSWORD = "password123";
+export const PASSWORD = "Ouali-demo-2026";
 
 export const USERS = {
   admin: "directeur",

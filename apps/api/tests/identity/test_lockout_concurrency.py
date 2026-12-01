@@ -4,6 +4,7 @@ fixture would serialise everything on one connection and hide the race."""
 import threading
 
 import pytest
+from conftest import DEFAULT_PASSWORD
 from fastapi import HTTPException
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
@@ -18,7 +19,7 @@ ATTEMPTS = 12
 def racer(engine):
     with Session(engine) as s:
         s.execute(delete(User).where(User.username == "racer"))
-        s.add(User(username="racer", full_name="R", password_hash=hash_password("password123"), role=Role.CASHIER))
+        s.add(User(username="racer", full_name="R", password_hash=hash_password(DEFAULT_PASSWORD), role=Role.CASHIER))
         s.commit()
     yield
     with Session(engine) as s:

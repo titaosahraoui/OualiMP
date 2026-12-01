@@ -31,6 +31,7 @@ MESSAGES = {
     "username_invalid": "error: username must be 2-64 characters: a-z, 0-9, dot, underscore, hyphen",
     "password_too_short": f"error: password must be at least {MIN_PASSWORD_LENGTH} characters",
     "password_too_long": f"error: password must be at most {MAX_PASSWORD_LENGTH} characters",
+    "password_common": "error: password is too common (found in leaked-password lists)",
 }
 
 

@@ -81,7 +81,7 @@ def client(db: Session) -> Iterator[TestClient]:
         yield c
 
 
-DEFAULT_PASSWORD = "password123"
+DEFAULT_PASSWORD = "Ouali-demo-2026"
 
 
 def make_user(
