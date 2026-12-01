@@ -3,7 +3,9 @@ import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ApiError, errorMessage } from "../api/errors";
-import { useCreateLessor, useLessors, useUpdateLessor, type Lessor } from "./queries";
+import { useCanDelete, useCreateLessor, useDeleteLessor, useLessors, useUpdateLessor, type Lessor } from "./queries";
+import { ConfirmDeleteModal } from "../ui/ConfirmDeleteModal";
+import { ShowInactiveSwitch, visible } from "../ui/ShowInactive";
 import { TableScroll } from "../ui/TableScroll";
 
 function LessorForm({ lessor, onClose }: { lessor?: Lessor; onClose: () => void }) {
@@ -58,9 +60,12 @@ function LessorForm({ lessor, onClose }: { lessor?: Lessor; onClose: () => void 
   );
 }
 
-function LessorRow({ lessor, onEdit, onError }: { lessor: Lessor; onEdit: () => void; onError: (message: string | null) => void }) {
+type RowProps = { lessor: Lessor; onEdit: () => void; onDelete: () => void; onError: (message: string | null) => void };
+
+function LessorRow({ lessor, onEdit, onDelete, onError }: RowProps) {
   const { t } = useTranslation();
   const update = useUpdateLessor(lessor.id);
+  const canDelete = useCanDelete()(lessor);
 
   async function toggle() {
     onError(null);
@@ -88,6 +93,11 @@ function LessorRow({ lessor, onEdit, onError }: { lessor: Lessor; onEdit: () => 
           <Button size="xs" variant="subtle" color={lessor.active ? "red" : "green"} loading={update.isPending} onClick={toggle}>
             {lessor.active ? t("fleet.deactivate") : t("fleet.reactivate")}
           </Button>
+          {canDelete && (
+            <Button size="xs" variant="subtle" color="red" onClick={onDelete}>
+              {t("common.delete")}
+            </Button>
+          )}
         </Group>
       </Table.Td>
     </Table.Tr>
@@ -98,7 +108,11 @@ export function LessorsPage() {
   const { t } = useTranslation();
   const lessors = useLessors();
   const [editing, setEditing] = useState<Lessor | "new" | null>(null);
+  const [deleting, setDeleting] = useState<Lessor | null>(null);
+  const [showInactive, setShowInactive] = useState(false);
   const [rowError, setRowError] = useState<string | null>(null);
+  const remove = useDeleteLessor();
+  const shown = visible(lessors.data, showInactive);
 
   return (
     <Stack>
@@ -106,6 +120,7 @@ export function LessorsPage() {
         <Title order={2}>{t("nav.lessors")}</Title>
         <Button onClick={() => setEditing("new")}>{t("fleet.lessors.new")}</Button>
       </Group>
+      <ShowInactiveSwitch label={t("fleet.showInactive")} checked={showInactive} onChange={setShowInactive} />
 
       {lessors.isError && (
         <Alert color="red" role="alert">
@@ -118,8 +133,8 @@ export function LessorsPage() {
         </Alert>
       )}
 
-      {lessors.data?.length === 0 && <Text c="dimmed">{t("fleet.lessors.empty")}</Text>}
-      {lessors.data && lessors.data.length > 0 && (
+      {lessors.data && shown.length === 0 && <Text c="dimmed">{t("fleet.lessors.empty")}</Text>}
+      {shown.length > 0 && (
         <TableScroll minWidth={480}>
           <Table striped highlightOnHover>
             <Table.Thead>
@@ -131,8 +146,14 @@ export function LessorsPage() {
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
-              {lessors.data.map((l) => (
-                <LessorRow key={l.id} lessor={l} onEdit={() => setEditing(l)} onError={setRowError} />
+              {shown.map((l) => (
+                <LessorRow
+                  key={l.id}
+                  lessor={l}
+                  onEdit={() => setEditing(l)}
+                  onDelete={() => setDeleting(l)}
+                  onError={setRowError}
+                />
               ))}
             </Table.Tbody>
           </Table>
@@ -140,6 +161,14 @@ export function LessorsPage() {
       )}
 
       {editing && <LessorForm lessor={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
+      {deleting && (
+        <ConfirmDeleteModal
+          title={t("fleet.deleteTitle", { name: deleting.name })}
+          warning={t("fleet.deleteWarning", { name: deleting.name })}
+          onConfirm={() => remove.mutateAsync(deleting.id)}
+          onClose={() => setDeleting(null)}
+        />
+      )}
     </Stack>
   );
 }

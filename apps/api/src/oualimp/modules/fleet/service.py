@@ -22,6 +22,7 @@ from oualimp.modules.fleet.schemas import (
     VehiclePatch,
 )
 from oualimp.modules.identity import CurrentUser, Plant, ensure_plant_access
+from oualimp.references import is_referenced, referenced_ids
 
 
 class FleetError(DomainError):
@@ -34,6 +35,7 @@ class FleetError(DomainError):
         "already_out_of_service": 409,
         "not_out_of_service": 409,
         "lessor_name_taken": 409,
+        "in_use": 409,
         "forbidden_role": 403,
         # Pick codes, surfaced by the modules that assign a Vehicle or Driver (concrete).
         "vehicle_not_pickable": 409,
@@ -83,6 +85,26 @@ def _check_lessor(db: Session, lessor_id: uuid.UUID | None) -> None:
         raise FleetError("lessor_not_found")
 
 
+def in_use_ids(db: Session, rows: list[Lessor] | list[Vehicle] | list[Driver]) -> set[uuid.UUID]:
+    """Which of `rows` something refers to (they cannot be deleted): one query for the whole list."""
+    if not rows:
+        return set()
+    return referenced_ids(db, type(rows[0]).__tablename__, [r.id for r in rows])
+
+
+def _delete(db: Session, row: Lessor | Vehicle | Driver) -> None:
+    """Hard-delete a row nothing refers to. A reference added meanwhile by another transaction makes
+    the foreign key refuse the delete: same answer, `in_use`."""
+    if is_referenced(db, row.__tablename__, row.id):
+        raise FleetError("in_use")
+    try:
+        with db.begin_nested():
+            db.delete(row)
+            db.flush()
+    except IntegrityError:
+        raise FleetError("in_use") from None
+
+
 # --- Lessors -----------------------------------------------------------------------------------
 
 
@@ -127,6 +149,13 @@ def update_lessor(db: Session, lessor_id: uuid.UUID, data: LessorPatch, actor: C
     if was_active and not lessor.active:
         _audit(db, actor, "lessor.deactivated", "lessor", lessor.id, {"name": lessor.name})
     return lessor
+
+
+def delete_lessor(db: Session, lessor_id: uuid.UUID, actor: CurrentUser) -> None:
+    lessor = get_lessor(db, lessor_id)
+    snapshot = {"name": lessor.name, "phone": lessor.phone, "active": lessor.active}
+    _delete(db, lessor)
+    _audit(db, actor, "lessor.deleted", "lessor", lessor_id, snapshot)
 
 
 # --- Vehicles ----------------------------------------------------------------------------------
@@ -237,6 +266,21 @@ def update_vehicle(db: Session, vehicle_id: uuid.UUID, data: VehiclePatch, actor
     return vehicle
 
 
+def delete_vehicle(db: Session, vehicle_id: uuid.UUID, actor: CurrentUser) -> None:
+    vehicle = get_vehicle(db, vehicle_id)
+    snapshot = {
+        **_names(vehicle),
+        "kind": vehicle.kind.value,
+        "ownership": vehicle.ownership.value,
+        "lessor": vehicle.lessor.name if vehicle.lessor else None,
+        "capacity_m3": str(vehicle.capacity_m3) if vehicle.capacity_m3 is not None else None,
+        "home_plant": vehicle.home_plant.code,
+        "active": vehicle.active,
+    }
+    _delete(db, vehicle)
+    _audit(db, actor, "vehicle.deleted", "vehicle", vehicle_id, snapshot)
+
+
 def _managed_vehicle(db: Session, vehicle_id: uuid.UUID, actor: CurrentUser) -> Vehicle:
     vehicle = get_vehicle(db, vehicle_id)
     ensure_plant_access(actor, vehicle.home_plant_id)
@@ -326,3 +370,16 @@ def update_driver(db: Session, driver_id: uuid.UUID, data: DriverPatch, actor: C
     if was_active and not driver.active:
         _audit(db, actor, "driver.deactivated", "driver", driver.id, {"full_name": driver.full_name})
     return driver
+
+
+def delete_driver(db: Session, driver_id: uuid.UUID, actor: CurrentUser) -> None:
+    driver = get_driver(db, driver_id)
+    snapshot = {
+        "full_name": driver.full_name,
+        "phone": driver.phone,
+        "home_plant": driver.home_plant.code,
+        "lessor": driver.lessor.name if driver.lessor else None,
+        "active": driver.active,
+    }
+    _delete(db, driver)
+    _audit(db, actor, "driver.deleted", "driver", driver_id, snapshot)

@@ -118,7 +118,8 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete?: never;
+        /** Delete User */
+        delete: operations["delete_user_api_admin_users__user_id__delete"];
         options?: never;
         head?: never;
         /** Update User */
@@ -489,7 +490,8 @@ export interface paths {
         get: operations["get_driver_api_fleet_drivers__driver_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** Delete Driver */
+        delete: operations["delete_driver_api_fleet_drivers__driver_id__delete"];
         options?: never;
         head?: never;
         /** Update Driver */
@@ -524,7 +526,8 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete?: never;
+        /** Delete Lessor */
+        delete: operations["delete_lessor_api_fleet_lessors__lessor_id__delete"];
         options?: never;
         head?: never;
         /** Update Lessor */
@@ -560,7 +563,8 @@ export interface paths {
         get: operations["get_vehicle_api_fleet_vehicles__vehicle_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** Delete Vehicle */
+        delete: operations["delete_vehicle_api_fleet_vehicles__vehicle_id__delete"];
         options?: never;
         head?: never;
         /** Update Vehicle */
@@ -2130,6 +2134,8 @@ export interface components {
         DriverOut: {
             /** Active */
             active: boolean;
+            /** Deletable */
+            deletable: boolean;
             /** Full Name */
             full_name: string;
             /** Home Plant Code */
@@ -2358,6 +2364,8 @@ export interface components {
         LessorOut: {
             /** Active */
             active: boolean;
+            /** Deletable */
+            deletable: boolean;
             /**
              * Id
              * Format: uuid
@@ -3496,6 +3504,8 @@ export interface components {
         UserOut: {
             /** Active */
             active: boolean;
+            /** Deletable */
+            deletable: boolean;
             /** Full Name */
             full_name: string;
             /**
@@ -3589,6 +3599,8 @@ export interface components {
             active: boolean;
             /** Capacity M3 */
             capacity_m3: string | null;
+            /** Deletable */
+            deletable: boolean;
             /** Home Plant Code */
             home_plant_code: string;
             /**
@@ -3981,6 +3993,49 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    delete_user_api_admin_users__user_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };
@@ -5086,6 +5141,56 @@ export interface operations {
             };
         };
     };
+    delete_driver_api_fleet_drivers__driver_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                driver_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     update_driver_api_fleet_drivers__driver_id__patch: {
         parameters: {
             query?: never;
@@ -5188,6 +5293,56 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    delete_lessor_api_fleet_lessors__lessor_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lessor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };
@@ -5345,6 +5500,56 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_vehicle_api_fleet_vehicles__vehicle_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

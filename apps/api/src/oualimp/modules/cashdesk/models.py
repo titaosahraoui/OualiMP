@@ -19,6 +19,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from oualimp.db import Base, UUIDPk
 from oualimp.modules.customers import Customer
+from oualimp.references import USERS, refers_to
 
 
 class DepositMethod(StrEnum):
@@ -48,11 +49,11 @@ class Deposit(UUIDPk, Base):
     bank: Mapped[str | None] = mapped_column(String(80))
     note: Mapped[str | None] = mapped_column(String(500))
     # Snapshot of the Cashier; no foreign key so Receipts read the same after renames/deletions.
-    cashier_id: Mapped[uuid.UUID]
+    cashier_id: Mapped[uuid.UUID] = mapped_column(info=refers_to(USERS))
     cashier_name: Mapped[str] = mapped_column(String(120))
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    cancelled_by: Mapped[uuid.UUID | None]
+    cancelled_by: Mapped[uuid.UUID | None] = mapped_column(info=refers_to(USERS))
     cancel_reason: Mapped[str | None] = mapped_column(String(500))
 
     customer: Mapped[Customer] = relationship(lazy="joined")
@@ -97,11 +98,11 @@ class OrderPayment(UUIDPk, Base):
     left_after: Mapped[Decimal] = mapped_column(Numeric(14, 2))
     reference: Mapped[str | None] = mapped_column(String(40))
     bank: Mapped[str | None] = mapped_column(String(80))
-    cashier_id: Mapped[uuid.UUID]
+    cashier_id: Mapped[uuid.UUID] = mapped_column(info=refers_to(USERS))
     cashier_name: Mapped[str] = mapped_column(String(120))
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    cancelled_by: Mapped[uuid.UUID | None]
+    cancelled_by: Mapped[uuid.UUID | None] = mapped_column(info=refers_to(USERS))
     cancel_reason: Mapped[str | None] = mapped_column(String(500))
 
     customer: Mapped[Customer | None] = relationship(lazy="joined")
@@ -118,7 +119,7 @@ class CashClosing(UUIDPk, Base):
     __tablename__ = "cash_closing"
     __table_args__ = (UniqueConstraint("cashier_id", "day", name="cash_closing_cashier_day_key"),)
 
-    cashier_id: Mapped[uuid.UUID]
+    cashier_id: Mapped[uuid.UUID] = mapped_column(info=refers_to(USERS))
     cashier_name: Mapped[str] = mapped_column(String(120))
     day: Mapped[date] = mapped_column(Date)
     expected_cash: Mapped[Decimal] = mapped_column(Numeric(14, 2))
@@ -150,7 +151,7 @@ class Override(UUIDPk, Base):
     order_id: Mapped[uuid.UUID]
     customer_id: Mapped[uuid.UUID]
     # Snapshot of the approver; no foreign key so the record reads the same after renames/deletions.
-    approved_by: Mapped[uuid.UUID]
+    approved_by: Mapped[uuid.UUID] = mapped_column(info=refers_to(USERS))
     approved_by_name: Mapped[str] = mapped_column(String(120))
     reason: Mapped[str] = mapped_column(String(500))
     balance_at_grant: Mapped[Decimal] = mapped_column(Numeric(14, 2))
@@ -198,10 +199,10 @@ class OverrideRequest(UUIDPk, Base):
     status: Mapped[OverrideRequestStatus] = mapped_column(
         Enum(OverrideRequestStatus, name="override_request_status", values_callable=lambda e: [m.value for m in e])
     )
-    requested_by: Mapped[uuid.UUID]
+    requested_by: Mapped[uuid.UUID] = mapped_column(info=refers_to(USERS))
     requested_by_name: Mapped[str] = mapped_column(String(120))
     requested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    decided_by: Mapped[uuid.UUID | None]
+    decided_by: Mapped[uuid.UUID | None] = mapped_column(info=refers_to(USERS))
     decided_by_name: Mapped[str | None] = mapped_column(String(120))
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     decision_reason: Mapped[str | None] = mapped_column(String(500))
@@ -257,10 +258,10 @@ class RefundDecision(UUIDPk, Base):
     status: Mapped[RefundDecisionStatus] = mapped_column(
         Enum(RefundDecisionStatus, name="refund_decision_status", values_callable=lambda e: [m.value for m in e])
     )
-    created_by: Mapped[uuid.UUID]
+    created_by: Mapped[uuid.UUID] = mapped_column(info=refers_to(USERS))
     created_by_name: Mapped[str] = mapped_column(String(120))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    decided_by: Mapped[uuid.UUID | None]
+    decided_by: Mapped[uuid.UUID | None] = mapped_column(info=refers_to(USERS))
     decided_by_name: Mapped[str | None] = mapped_column(String(120))
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
@@ -290,7 +291,7 @@ class Refund(UUIDPk, Base):
     customer_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("customer.id"))
     amount: Mapped[Decimal] = mapped_column(Numeric(14, 2))
     number: Mapped[str | None] = mapped_column(String(20), unique=True)
-    cashier_id: Mapped[uuid.UUID | None]
+    cashier_id: Mapped[uuid.UUID | None] = mapped_column(info=refers_to(USERS))
     cashier_name: Mapped[str | None] = mapped_column(String(120))
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

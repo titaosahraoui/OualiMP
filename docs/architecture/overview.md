@@ -74,7 +74,7 @@ Prisma, `packages/ui`, `packages/config`, `packages/logger` from the first sketc
 
 ## 4. Backend modules
 
-Each module lives in `apps/api/src/oualimp/modules/<name>/`. **Rule:** a module imports another module only through that module's package (`from oualimp.modules.accounts import post_entry`), never its internal files, and never reads another module's tables. An architecture test enforces the import rule. **One exception:** `dashboard` only reads: it queries other modules' tables through their public models (`from oualimp.modules.concrete import Withdrawal`) to compute aggregates, and never writes or audits.
+Each module lives in `apps/api/src/oualimp/modules/<name>/`. **Rule:** a module imports another module only through that module's package (`from oualimp.modules.accounts import post_entry`), never its internal files, and never reads another module's tables. An architecture test enforces the import rule. **One exception:** `dashboard` only reads: it queries other modules' tables through their public models (`from oualimp.modules.concrete import Withdrawal`) to compute aggregates, and never writes or audits. **Second exception:** `oualimp/references.py` (shared, outside `modules/`) asks "does any record still hold this id?" so that a User, Vehicle, Driver or Lessor is hard-deleted only while unreferenced (issue #81). It reads only id columns, found in `Base.metadata`: foreign keys that are not `ON DELETE CASCADE`, plus FK-less columns each owning module tags `info=refers_to(<table>)` (who-did-it snapshots such as `created_by`, `actor_id`). A module adding such a column tags it; `tests/test_references.py` fails if a `*_by` / `actor_id` / `cashier_id` / `manager_id` column is left untagged.
 
 | Module | Owns | Used by |
 |---|---|---|

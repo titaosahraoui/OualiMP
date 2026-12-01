@@ -1,10 +1,10 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 
 import type { components } from "@oualimp/contracts";
 
 import { renderApp } from "../test/render";
-import { MANAGER, mockMe, server } from "../test/server";
+import { ADMIN, MANAGER, mockMe, server } from "../test/server";
 
 type Driver = components["schemas"]["DriverOut"];
 
@@ -18,6 +18,7 @@ const EMPLOYEE: Driver = {
   lessor_id: null,
   lessor_name: null,
   active: true,
+  deletable: false,
 };
 const HIRED: Driver = { ...EMPLOYEE, id: "d-2", full_name: "Said Amrani", lessor_id: "l-1", lessor_name: "Transports Amine" };
 
@@ -25,6 +26,7 @@ function driversApi(initial: Driver[]) {
   const drivers = initial.map((d) => ({ ...d }));
   const patches: unknown[] = [];
   const posts: unknown[] = [];
+  const deletes: string[] = [];
   server.use(
     http.get("*/api/fleet/drivers", () => HttpResponse.json(drivers)),
     http.get("*/api/fleet/lessors", () => HttpResponse.json([{ id: "l-1", name: "Transports Amine", phone: null, active: true }])),
@@ -42,8 +44,13 @@ function driversApi(initial: Driver[]) {
       Object.assign(d, body);
       return HttpResponse.json(d);
     }),
+    http.delete("*/api/fleet/drivers/:id", ({ params }) => {
+      deletes.push(String(params.id));
+      drivers.splice(drivers.findIndex((x) => x.id === params.id), 1);
+      return new HttpResponse(null, { status: 204 });
+    }),
   );
-  return { patches, posts };
+  return { patches, posts, deletes };
 }
 
 beforeEach(() => mockMe({ ...MANAGER, plants: [PLANT] }));
@@ -80,11 +87,37 @@ it("creates an employee driver", async () => {
   expect(posts).toEqual([{ full_name: "Nadia Haddad", phone: null, home_plant_id: PLANT.id, lessor_id: null }]);
 });
 
-it("deactivates a driver", async () => {
+it("deactivates a driver, who then leaves the list until inactive drivers are shown", async () => {
   const { patches } = driversApi([EMPLOYEE]);
   const { user } = renderApp("/fleet/drivers");
   await screen.findByText("Karim Benali");
   await user.click(within(row("Karim Benali")).getByRole("button", { name: "Désactiver" }));
-  expect(await within(row("Karim Benali")).findByText("Inactif")).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByText("Karim Benali")).toBeNull());
   expect(patches).toEqual([{ active: false }]);
+  await user.click(screen.getByRole("switch", { name: "Afficher les inactifs" }));
+  expect(await within(row("Karim Benali")).findByText("Inactif")).toBeInTheDocument();
+});
+
+it("an Admin deletes a driver nothing refers to, after confirming; others show no Supprimer", async () => {
+  mockMe(ADMIN);
+  const { deletes } = driversApi([EMPLOYEE, { ...HIRED, deletable: true }]);
+  const { user } = renderApp("/fleet/drivers");
+  await screen.findByText("Karim Benali");
+  expect(within(row("Karim Benali")).queryByRole("button", { name: "Supprimer" })).toBeNull();
+  await user.click(within(row("Said Amrani")).getByRole("button", { name: "Supprimer" }));
+  const dialog = await screen.findByRole("dialog", { name: "Supprimer Said Amrani ?" });
+  await user.click(within(dialog).getByRole("button", { name: "Supprimer" }));
+  await waitFor(() => expect(screen.queryByText("Said Amrani")).toBeNull());
+  expect(deletes).toEqual(["d-2"]);
+});
+
+it("shows why a driver could not be deleted", async () => {
+  mockMe(ADMIN);
+  driversApi([{ ...EMPLOYEE, deletable: true }]);
+  server.use(http.delete("*/api/fleet/drivers/:id", () => HttpResponse.json({ detail: "in_use" }, { status: 409 })));
+  const { user } = renderApp("/fleet/drivers");
+  await user.click(within(await screen.findByRole("row", { name: /Karim Benali/ })).getByRole("button", { name: "Supprimer" }));
+  const dialog = await screen.findByRole("dialog");
+  await user.click(within(dialog).getByRole("button", { name: "Supprimer" }));
+  expect(await within(dialog).findByRole("alert")).toHaveTextContent("Désactivez-le à la place");
 });

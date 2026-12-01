@@ -4,13 +4,13 @@ import { http, HttpResponse } from "msw";
 import type { components } from "@oualimp/contracts";
 
 import { renderApp } from "../test/render";
-import { MANAGER, mockMe, server } from "../test/server";
+import { ADMIN, MANAGER, mockMe, server } from "../test/server";
 
 type Vehicle = components["schemas"]["VehicleOut"];
 type Lessor = components["schemas"]["LessorOut"];
 
 const PLANT = { id: "00000000-0000-0000-0000-0000000000p1", code: "P1", name: "Centrale 1" };
-const LESSOR: Lessor = { id: "l-1", name: "Transports Amine", phone: null, active: true };
+const LESSOR: Lessor = { id: "l-1", name: "Transports Amine", phone: null, active: true, deletable: false };
 
 const OWNED: Vehicle = {
   id: "v-1",
@@ -27,6 +27,7 @@ const OWNED: Vehicle = {
   out_of_service: false,
   out_of_service_since: null,
   out_of_service_reason: null,
+  deletable: false,
 };
 const RENTED: Vehicle = {
   ...OWNED,
@@ -62,6 +63,11 @@ function fleetApi(initial: Vehicle[]) {
       const v = vehicles.find((x) => x.id === params.id)!;
       Object.assign(v, { out_of_service: true, out_of_service_reason: body.reason, out_of_service_since: "2026-11-21T08:00:00Z" });
       return HttpResponse.json(v);
+    }),
+    http.delete("*/api/fleet/vehicles/:id", ({ params }) => {
+      calls.push(`delete:${String(params.id)}`);
+      vehicles.splice(vehicles.findIndex((x) => x.id === params.id), 1);
+      return new HttpResponse(null, { status: 204 });
     }),
     http.post("*/api/fleet/vehicles/:id/back-in-service", ({ params }) => {
       calls.push(`back:${String(params.id)}`);
@@ -219,4 +225,41 @@ it("vehicles are grouped by Plant, mixer trucks before pumps, then by label", as
     .slice(1)
     .map((r) => within(r).getAllByRole("cell")[0].textContent);
   expect(plates).toEqual(["P1-T2", "P1-T10", "P1-PUMP", "P2-T10", "P2-PUMP"]);
+});
+
+it("hides inactive vehicles until asked", async () => {
+  fleetApi([OWNED, { ...OWNED, id: "v-9", plate: "99999-100-16", label: "Ancienne toupie", active: false }]);
+  const { user } = renderApp("/fleet/vehicles");
+  await screen.findByText("Toupie 1");
+  expect(screen.queryByText("Ancienne toupie")).toBeNull();
+  await user.click(screen.getByRole("switch", { name: "Afficher les inactifs" }));
+  expect(await screen.findByText("Ancienne toupie")).toBeInTheDocument();
+});
+
+it("an Admin deletes a vehicle nothing refers to, after confirming", async () => {
+  mockMe(ADMIN);
+  const { calls } = fleetApi([OWNED, { ...RENTED, deletable: true }]);
+  const { user } = renderApp("/fleet/vehicles");
+  await screen.findByText("Toupie 1");
+  await user.click(within(row("12345-100-16")).getByRole("button", { name: "Autres actions pour Toupie 1" }));
+  expect(await screen.findByRole("menuitem", { name: "Désactiver" })).toBeInTheDocument();
+  expect(screen.queryByRole("menuitem", { name: "Supprimer" })).toBeNull();
+  await user.keyboard("{Escape}");
+
+  await user.click(within(row("22222-100-16")).getByRole("button", { name: "Autres actions pour Toupie louée" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Supprimer" }));
+  const dialog = await screen.findByRole("dialog", { name: "Supprimer Toupie louée ?" });
+  expect(calls).toEqual([]);
+  await user.click(within(dialog).getByRole("button", { name: "Supprimer" }));
+  await waitFor(() => expect(screen.queryByText("Toupie louée")).toBeNull());
+  expect(calls).toEqual(["delete:v-2"]);
+});
+
+it("a Manager is never offered Supprimer", async () => {
+  fleetApi([{ ...OWNED, deletable: true }]);
+  const { user } = renderApp("/fleet/vehicles");
+  await screen.findByText("Toupie 1");
+  await user.click(within(row("12345-100-16")).getByRole("button", { name: "Autres actions pour Toupie 1" }));
+  expect(await screen.findByRole("menuitem", { name: "Désactiver" })).toBeInTheDocument();
+  expect(screen.queryByRole("menuitem", { name: "Supprimer" })).toBeNull();
 });

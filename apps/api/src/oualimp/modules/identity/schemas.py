@@ -55,6 +55,7 @@ class UserOut(BaseModel):
     role: Role
     active: bool
     plants: list[PlantOut]
+    deletable: bool  # never acted on record: may be deleted (otherwise deactivate it)
 
 
 class UserCreateIn(BaseModel):

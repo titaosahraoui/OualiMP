@@ -33,6 +33,7 @@ class LessorOut(BaseModel):
     name: str
     phone: str | None
     active: bool
+    deletable: bool  # nothing refers to it: an Admin may delete it (otherwise deactivate it)
 
 
 class VehicleIn(BaseModel):
@@ -73,6 +74,7 @@ class VehicleOut(BaseModel):
     out_of_service: bool
     out_of_service_since: datetime | None
     out_of_service_reason: str | None
+    deletable: bool
 
 
 class OutOfServiceIn(BaseModel):
@@ -103,3 +105,4 @@ class DriverOut(BaseModel):
     lessor_id: uuid.UUID | None
     lessor_name: str | None
     active: bool
+    deletable: bool

@@ -24,6 +24,12 @@ export function useCanManage(): (homePlantId: string) => boolean {
     user?.role === "admin" || (user?.role === "manager" && user.plants.some((p) => p.id === homePlantId));
 }
 
+/** Only an Admin hard-deletes, and only rows nothing refers to (`deletable`); others deactivate. */
+export function useCanDelete(): (row: { deletable: boolean }) => boolean {
+  const { user } = useAuth();
+  return (row) => user?.role === "admin" && row.deletable;
+}
+
 export const FLEET_KEY = ["fleet"] as const;
 const VEHICLES_KEY = [...FLEET_KEY, "vehicles"] as const;
 const DRIVERS_KEY = [...FLEET_KEY, "drivers"] as const;
@@ -68,6 +74,17 @@ export function useUpdateLessor(id: string) {
     },
     // Vehicle and Driver rows show the Lessor's name.
     onSuccess: () => queryClient.invalidateQueries({ queryKey: FLEET_KEY }),
+  });
+}
+
+export function useDeleteLessor() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error, response } = await api.DELETE("/api/fleet/lessors/{lessor_id}", { params: { path: { lessor_id: id } } });
+      if (!response.ok) fail(error);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: LESSORS_KEY }),
   });
 }
 
@@ -137,6 +154,17 @@ export function useBackInService(id: string) {
   });
 }
 
+export function useDeleteVehicle() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error, response } = await api.DELETE("/api/fleet/vehicles/{vehicle_id}", { params: { path: { vehicle_id: id } } });
+      if (!response.ok) fail(error);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: VEHICLES_KEY }),
+  });
+}
+
 // Drivers
 
 export function useDrivers(filter: DriverFilter = {}) {
@@ -170,6 +198,17 @@ export function useUpdateDriver(id: string) {
     mutationFn: async (body: DriverPatch) => {
       const { data, error } = await api.PATCH("/api/fleet/drivers/{driver_id}", { params: { path: { driver_id: id } }, body });
       return data ?? fail(error);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: DRIVERS_KEY }),
+  });
+}
+
+export function useDeleteDriver() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error, response } = await api.DELETE("/api/fleet/drivers/{driver_id}", { params: { path: { driver_id: id } } });
+      if (!response.ok) fail(error);
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: DRIVERS_KEY }),
   });

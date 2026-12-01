@@ -22,6 +22,7 @@ from oualimp.modules.customers import Customer
 from oualimp.modules.fleet import Vehicle
 from oualimp.modules.identity import Plant
 from oualimp.modules.pricing import Admixture, Product
+from oualimp.references import USERS, refers_to
 
 
 class OrderKind(StrEnum):
@@ -104,13 +105,13 @@ class Order(UUIDPk, Base):
     vat_rate: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
     status: Mapped[OrderStatus] = mapped_column(Enum(OrderStatus, name="order_status", values_callable=_values))
     # Snapshots of who acted; no foreign keys so Orders read the same after renames/deletions.
-    created_by: Mapped[uuid.UUID]
+    created_by: Mapped[uuid.UUID] = mapped_column(info=refers_to(USERS))
     created_by_name: Mapped[str] = mapped_column(String(120))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-    confirmed_by: Mapped[uuid.UUID | None]
+    confirmed_by: Mapped[uuid.UUID | None] = mapped_column(info=refers_to(USERS))
     confirmed_by_name: Mapped[str | None] = mapped_column(String(120))
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    cancelled_by: Mapped[uuid.UUID | None]
+    cancelled_by: Mapped[uuid.UUID | None] = mapped_column(info=refers_to(USERS))
     cancel_reason: Mapped[str | None] = mapped_column(String(500))
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
@@ -144,14 +145,14 @@ class Withdrawal(UUIDPk, Base):
     status: Mapped[WithdrawalStatus] = mapped_column(
         Enum(WithdrawalStatus, name="withdrawal_status", values_callable=_values)
     )
-    created_by: Mapped[uuid.UUID]
+    created_by: Mapped[uuid.UUID] = mapped_column(info=refers_to(USERS))
     created_by_name: Mapped[str] = mapped_column(String(120))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     exited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    exited_by: Mapped[uuid.UUID | None]
+    exited_by: Mapped[uuid.UUID | None] = mapped_column(info=refers_to(USERS))
     exited_by_name: Mapped[str | None] = mapped_column(String(120))
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    cancelled_by: Mapped[uuid.UUID | None]
+    cancelled_by: Mapped[uuid.UUID | None] = mapped_column(info=refers_to(USERS))
     cancel_reason: Mapped[str | None] = mapped_column(String(500))
     # A pre-printed paper Delivery Note (BLP-<PLANT>-NNNNNN) entered after an outage, created already exited.
     paper: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
@@ -181,10 +182,10 @@ class OrderIncrease(UUIDPk, Base):
     new_quantity_m3: Mapped[Decimal] = mapped_column(Numeric(8, 2))
     amount_ttc: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
     status: Mapped[str] = mapped_column(String(12))
-    requested_by: Mapped[uuid.UUID]
+    requested_by: Mapped[uuid.UUID] = mapped_column(info=refers_to(USERS))
     requested_by_name: Mapped[str] = mapped_column(String(120))
     requested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-    decided_by: Mapped[uuid.UUID | None]
+    decided_by: Mapped[uuid.UUID | None] = mapped_column(info=refers_to(USERS))
     decided_by_name: Mapped[str | None] = mapped_column(String(120))
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
@@ -208,7 +209,7 @@ class Adjustment(UUIDPk, Base):
     quantity_returned_m3: Mapped[Decimal] = mapped_column(Numeric(8, 2), default=Decimal(0), server_default="0")
     credit_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal(0), server_default="0")
     reason: Mapped[str] = mapped_column(String(500))
-    manager_id: Mapped[uuid.UUID]
+    manager_id: Mapped[uuid.UUID] = mapped_column(info=refers_to(USERS))
     manager_name: Mapped[str] = mapped_column(String(120))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
