@@ -86,7 +86,7 @@ Each module lives in `apps/api/src/oualimp/modules/<name>/`. **Rule:** a module 
 | `cashdesk` | Account Top-ups (`deposit`), Order Payments, Receipts, Overrides and Override requests (À valider), Refund Decisions and Refunds, Cash Closing | — |
 | `pricing` | Price Lists per Plant, Unit Price calculation, discount ceilings | concrete |
 | `concrete` | Orders, Internal Orders, Withdrawals, Delivery Notes, Adjustments | gate, cashdesk |
-| `gate` | Exit scan API; the Gate Exit transition itself (`record_gate_exit`) lives in `concrete` | — |
+| `gate` | Exit scan API, the day's Gate Exits (paged) and their count and volume; the Gate Exit transition itself (`record_gate_exit`) lives in `concrete` | — |
 | `dashboard` | Read-only aggregates for the Admin dashboard (`GET /api/dashboard`) and the fleet figures (`GET /api/dashboard/fleet`, Manager + Admin) | — |
 | `fleet` | Lessors, Vehicles, Drivers, Out of Service | concrete, dashboard |
 | `notifications` | Push subscriptions; Web Push sent after commit to Admins ([ADR 0005](../adr/0005-web-push-notifications.md)) | cashdesk |

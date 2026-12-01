@@ -31,7 +31,7 @@ it("searching customers queries the API with q and lists the match", async () =>
     http.get("*/api/customers", ({ request }) => {
       const q = new URL(request.url).searchParams.get("q") ?? "";
       queries.push(q);
-      return HttpResponse.json(q === "bat" ? [BATIR] : []);
+      return HttpResponse.json({ items: q === "bat" ? [BATIR] : [], next_cursor: null });
     }),
   );
   const { user } = renderApp("/customers");
@@ -49,7 +49,7 @@ it("asks for inactive customers too and shows the Inactif badge", async () => {
   server.use(
     http.get("*/api/customers", ({ request }) => {
       flags.push(new URL(request.url).searchParams.get("include_inactive"));
-      return HttpResponse.json([{ ...BATIR, active: false }]);
+      return HttpResponse.json({ items: [{ ...BATIR, active: false }], next_cursor: null });
     }),
   );
   renderApp("/customers");
@@ -62,7 +62,7 @@ it("does not query for a single character", async () => {
   server.use(
     http.get("*/api/customers", ({ request }) => {
       queries.push(new URL(request.url).searchParams.get("q") ?? "");
-      return HttpResponse.json([]);
+      return HttpResponse.json({ items: [], next_cursor: null });
     }),
   );
   const { user } = renderApp("/customers");
@@ -73,7 +73,7 @@ it("does not query for a single character", async () => {
 
 it("creating a business without company name shows the French server error", async () => {
   server.use(
-    http.get("*/api/customers", () => HttpResponse.json([])),
+    http.get("*/api/customers", () => HttpResponse.json({ items: [], next_cursor: null })),
     http.post("*/api/customers", () => HttpResponse.json({ detail: "company_name_required" }, { status: 422 })),
   );
   const { user } = renderApp("/customers");
@@ -85,7 +85,7 @@ it("creating a business without company name shows the French server error", asy
 it("creates an individual customer sending the individual's name", async () => {
   const sent: unknown[] = [];
   server.use(
-    http.get("*/api/customers", () => HttpResponse.json([])),
+    http.get("*/api/customers", () => HttpResponse.json({ items: [], next_cursor: null })),
     http.post("*/api/customers", async ({ request }) => {
       sent.push(await request.json());
       return HttpResponse.json(
@@ -119,7 +119,7 @@ it("the Occasionnels switch lists only walk-in customers", async () => {
     http.get("*/api/customers", ({ request }) => {
       const occasional = new URL(request.url).searchParams.get("occasional");
       seen.push(occasional);
-      return HttpResponse.json(occasional === "only" ? [{ ...BATIR, display_name: "Karim", occasional: true }] : [BATIR]);
+      return HttpResponse.json({ items: occasional === "only" ? [{ ...BATIR, display_name: "Karim", occasional: true }] : [BATIR], next_cursor: null });
     }),
   );
   const { user } = renderApp("/customers");
@@ -129,4 +129,44 @@ it("the Occasionnels switch lists only walk-in customers", async () => {
   expect(await screen.findByText("Karim")).toBeInTheDocument();
   expect(screen.getByText("passage")).toBeInTheDocument();
   expect(seen).toContain("only");
+});
+
+it("loads the next page on demand, following the cursor", async () => {
+  const cursors: (string | null)[] = [];
+  server.use(
+    http.get("*/api/customers", ({ request }) => {
+      const cursor = new URL(request.url).searchParams.get("cursor");
+      cursors.push(cursor);
+      return HttpResponse.json(
+        cursor === "c2"
+          ? { items: [{ ...BATIR, id: "c2", display_name: "Zeta BTP" }], next_cursor: null }
+          : { items: [BATIR], next_cursor: "c2" },
+      );
+    }),
+  );
+  const { user } = renderApp("/customers");
+  await screen.findByText("Sarl Batir");
+  await user.click(screen.getByRole("button", { name: "Charger plus" }));
+  expect(await screen.findByText("Zeta BTP")).toBeInTheDocument();
+  expect(screen.getByText("Sarl Batir")).toBeInTheDocument();
+  expect(cursors).toEqual([null, "c2"]);
+  expect(screen.queryByRole("button", { name: "Charger plus" })).toBeNull();
+});
+
+it("starts again from the first page when the search changes", async () => {
+  const seen: URLSearchParams[] = [];
+  server.use(
+    http.get("*/api/customers", ({ request }) => {
+      const params = new URL(request.url).searchParams;
+      seen.push(params);
+      return HttpResponse.json(params.get("cursor") ? { items: [], next_cursor: null } : { items: [BATIR], next_cursor: "c2" });
+    }),
+  );
+  const { user } = renderApp("/customers");
+  await user.click(await screen.findByRole("button", { name: "Charger plus" }));
+  await waitFor(() => expect(seen.some((p) => p.get("cursor") === "c2")).toBe(true));
+  await user.type(screen.getByLabelText("Rechercher un client"), "bat");
+  await waitFor(() => expect(seen.some((p) => p.get("q") === "bat")).toBe(true));
+  expect(seen.filter((p) => p.get("q") === "bat").every((p) => p.get("cursor") === null)).toBe(true);
+  expect(seen[0].get("limit")).toBe("50");
 });

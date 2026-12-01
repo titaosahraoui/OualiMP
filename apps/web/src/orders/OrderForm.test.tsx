@@ -36,7 +36,7 @@ function mockApi(opts: { quote?: () => Response } = {}) {
   server.use(
     http.get("*/api/plants/:id/price-list/current", () => HttpResponse.json(PRICE_LIST)),
     http.get("*/api/customers", () =>
-      HttpResponse.json([{ id: "c1", display_name: "Sarl Batir", phone: "0555", active: true }]),
+      HttpResponse.json({ items: [{ id: "c1", display_name: "Sarl Batir", phone: "0555", active: true }], next_cursor: null }),
     ),
     http.post("*/api/orders/quote", async ({ request }) => {
       quotes.push((await request.json()) as Record<string, unknown>);
@@ -454,7 +454,7 @@ function mockPhoneSearch(found: Record<string, unknown>[]) {
     http.get("*/api/customers", ({ request }) => {
       const params = new URL(request.url).searchParams;
       searches.push(params);
-      return HttpResponse.json(params.get("occasional") === "include" ? found : []);
+      return HttpResponse.json({ items: params.get("occasional") === "include" ? found : [], next_cursor: null });
     }),
     http.get("*/api/customers/:id/account", () => new HttpResponse(null, { status: 404 })),
   );

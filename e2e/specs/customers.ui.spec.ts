@@ -14,7 +14,7 @@ async function pick(page: Page, label: string, option: string | RegExp) {
 
 async function findCustomer(name: string) {
   const list = await ok(apiAs("agentBld").GET("/api/customers", { params: { query: { q: name, occasional: "include" } } }));
-  return list.find((c) => c.display_name === name);
+  return list.items.find((c) => c.display_name === name);
 }
 
 test("agent creates an individual customer", async ({ pageAs }) => {

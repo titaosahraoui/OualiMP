@@ -235,5 +235,5 @@ def test_dry_run_sees_customers_already_imported(db, admin_user):
 def test_search_matches_legacy_number(db, admin_user):
     import_customers(db, _rows(), admin_user)
     agent = client_as(db, Role.COMMERCIAL_AGENT)
-    found = agent.get("/api/customers?q=c00").json()
+    found = agent.get("/api/customers?q=c00").json()["items"]
     assert sorted(c["legacy_number"] for c in found) == ["C001", "C002", "C003"]

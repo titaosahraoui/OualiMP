@@ -3,7 +3,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -16,6 +16,7 @@ from oualimp.modules.fleet import pick_driver, pick_truck
 from oualimp.modules.identity import CurrentUser, Role, ensure_plant_access
 from oualimp.modules.numbering import next_number
 from oualimp.money import to_str
+from oualimp.pagination import paginate
 
 
 def withdrawn_m3_many(db: Session, order_ids: list[uuid.UUID]) -> dict[uuid.UUID, Decimal]:
@@ -359,19 +360,43 @@ def record_gate_exit(db: Session, number: str, actor: CurrentUser) -> Withdrawal
     return w
 
 
+def _exited_between(actor: CurrentUser, start: datetime, end: datetime) -> list[ColumnElement[bool]]:
+    """The conditions picking the Withdrawals that left in [start, end) from the actor's Plants (every
+    Plant for an Admin)."""
+    conditions = [
+        Withdrawal.status == WithdrawalStatus.EXITED,
+        Withdrawal.exited_at >= start,
+        Withdrawal.exited_at < end,
+    ]
+    if actor.role is not Role.ADMIN:
+        conditions.append(Withdrawal.plant_id.in_(actor.plant_ids))
+    return conditions
+
+
+# Unique per Withdrawal (Delivery Note numbers are), so paging never skips or repeats a note that left in
+# the same instant as another.
+EXIT_KEYS = (Withdrawal.exited_at, Withdrawal.number)
+
+
 def list_exited_between(
     db: Session,
     actor: CurrentUser,
     *,
     start: datetime,
     end: datetime,
-) -> list[Withdrawal]:
-    stmt = select(Withdrawal).where(
-        Withdrawal.status == WithdrawalStatus.EXITED,
-        Withdrawal.exited_at >= start,
-        Withdrawal.exited_at < end,
-    )
-    if actor.role is not Role.ADMIN:
-        stmt = stmt.where(Withdrawal.plant_id.in_(actor.plant_ids))
-    stmt = stmt.order_by(Withdrawal.exited_at.desc())
-    return list(db.scalars(stmt))
+    limit: int,
+    cursor: str | None = None,
+) -> tuple[list[Withdrawal], str | None]:
+    """A page of the Withdrawals that left in [start, end), latest first, and the cursor for the next page."""
+    stmt = select(Withdrawal).where(*_exited_between(actor, start, end))
+    return paginate(db.scalars, stmt, EXIT_KEYS, cursor=cursor, limit=limit, descending=True)
+
+
+def exited_totals_between(db: Session, actor: CurrentUser, *, start: datetime, end: datetime) -> tuple[int, Decimal]:
+    """How many Withdrawals left in [start, end), and their volume in m³."""
+    count, volume = db.execute(
+        select(func.count(), func.coalesce(func.sum(Withdrawal.quantity_m3), 0)).where(
+            *_exited_between(actor, start, end)
+        )
+    ).one()
+    return count, Decimal(volume)

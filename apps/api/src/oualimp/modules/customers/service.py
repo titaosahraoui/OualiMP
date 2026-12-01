@@ -4,7 +4,7 @@ import re
 import uuid
 from typing import Any, Literal
 
-from sqlalchemy import case, func, or_, select
+from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -13,6 +13,7 @@ from oualimp.modules.audit import changes, record_event
 from oualimp.modules.customers.models import Customer, CustomerKind
 from oualimp.modules.customers.schemas import CustomerIn, CustomerPatch, WalkInIn
 from oualimp.modules.identity import CurrentUser, Role
+from oualimp.pagination import paginate
 
 PHONE_STRIP = re.compile(r"[\s.\-]")
 PHONE_OK = re.compile(r"\+?\d{9,15}")
@@ -87,11 +88,22 @@ def get_customer(db: Session, customer_id: uuid.UUID) -> Customer:
     return customer
 
 
+# Unique per Customer (the id breaks ties on the name), so paging never skips or repeats one.
+CUSTOMER_KEYS = (Customer.sort_name, Customer.id)
+
+
 def search_customers(
-    db: Session, q: str, *, include_inactive: bool, limit: int, occasional: Occasional = "exclude"
-) -> list[Customer]:
-    """Case-insensitive match on name, company name, phone, NIF or legacy number; ordered by display name.
-    Walk-in Customers are left out unless `occasional` asks for them."""
+    db: Session,
+    q: str,
+    *,
+    include_inactive: bool,
+    limit: int,
+    occasional: Occasional = "exclude",
+    cursor: str | None = None,
+) -> tuple[list[Customer], str | None]:
+    """A page of Customers matching `q` case-insensitively on name, company name, phone, NIF or legacy
+    number, ordered by display name, and the cursor for the next page, if any. Walk-in Customers are
+    left out unless `occasional` asks for them."""
     stmt = select(Customer)
     if occasional == "exclude":
         stmt = stmt.where(Customer.occasional.is_(False))
@@ -104,8 +116,7 @@ def search_customers(
         pattern = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
         columns = (Customer.name, Customer.company_name, Customer.phone, Customer.nif, Customer.legacy_number)
         stmt = stmt.where(or_(*(col.ilike(pattern, escape="\\") for col in columns)))
-    sort = func.lower(case((Customer.kind == CustomerKind.BUSINESS, Customer.company_name), else_=Customer.name))
-    return list(db.scalars(stmt.order_by(sort, Customer.id).limit(limit)))
+    return paginate(db.scalars, stmt, CUSTOMER_KEYS, cursor=cursor, limit=limit, descending=False)
 
 
 def _nif_free(db: Session, nif: str | None, own_id: uuid.UUID | None) -> None:

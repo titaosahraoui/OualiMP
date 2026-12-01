@@ -28,7 +28,7 @@ describe("GatePage", () => {
   it("Enter submits the scanned number and shows the green card", async () => {
     mockMe({ ...GUARD, plants: [P1] });
     server.use(
-      http.get("*/api/gate/exits", () => HttpResponse.json([])),
+      http.get("*/api/gate/exits", () => HttpResponse.json({ items: [], next_cursor: null })),
       http.post("*/api/gate/exits", () => HttpResponse.json(EXIT_RECORD)),
     );
 
@@ -60,7 +60,7 @@ describe("GatePage", () => {
     async function scanTwice(exitedAt: string) {
       mockMe({ ...GUARD, plants: [P1] });
       server.use(
-        http.get("*/api/gate/exits", () => HttpResponse.json([])),
+        http.get("*/api/gate/exits", () => HttpResponse.json({ items: [], next_cursor: null })),
         http.post("*/api/gate/exits", () => HttpResponse.json({ detail: "already_exited" }, { status: 409 })),
         http.get("*/api/gate/withdrawals/BL-P1-2026-000001", () => HttpResponse.json({ ...EXIT_RECORD, exited_at: exitedAt })),
       );
@@ -91,7 +91,7 @@ describe("GatePage", () => {
   it("an unknown delivery note says what to do next", async () => {
     mockMe({ ...GUARD, plants: [P1] });
     server.use(
-      http.get("*/api/gate/exits", () => HttpResponse.json([])),
+      http.get("*/api/gate/exits", () => HttpResponse.json({ items: [], next_cursor: null })),
       http.post("*/api/gate/exits", () => HttpResponse.json({ detail: "withdrawal_not_found" }, { status: 404 })),
     );
     const user = userEvent.setup();
@@ -107,7 +107,7 @@ describe("GatePage", () => {
   it("cancelled delivery note shows the French error", async () => {
     mockMe({ ...GUARD, plants: [P1] });
     server.use(
-      http.get("*/api/gate/exits", () => HttpResponse.json([])),
+      http.get("*/api/gate/exits", () => HttpResponse.json({ items: [], next_cursor: null })),
       http.post("*/api/gate/exits", () =>
         HttpResponse.json({ detail: "withdrawal_cancelled" }, { status: 409 }),
       ),
@@ -125,7 +125,7 @@ describe("GatePage", () => {
 
   it("a tap elsewhere on the page sends focus back to the scan field", async () => {
     mockMe({ ...GUARD, plants: [P1] });
-    server.use(http.get("*/api/gate/exits", () => HttpResponse.json([])));
+    server.use(http.get("*/api/gate/exits", () => HttpResponse.json({ items: [], next_cursor: null })));
     const user = userEvent.setup();
     renderApp("/gate");
     const input = await screen.findByLabelText("Scanner le bon de livraison");
@@ -138,7 +138,7 @@ describe("GatePage", () => {
   it("input is cleared and focused after each scan", async () => {
     mockMe({ ...GUARD, plants: [P1] });
     server.use(
-      http.get("*/api/gate/exits", () => HttpResponse.json([])),
+      http.get("*/api/gate/exits", () => HttpResponse.json({ items: [], next_cursor: null })),
       http.post("*/api/gate/exits", () => HttpResponse.json(EXIT_RECORD)),
     );
 
@@ -158,7 +158,7 @@ describe("GatePage", () => {
     mockMe({ ...GUARD, plants: [P1] });
     let second = false;
     server.use(
-      http.get("*/api/gate/exits", () => HttpResponse.json([])),
+      http.get("*/api/gate/exits", () => HttpResponse.json({ items: [], next_cursor: null })),
       http.post("*/api/gate/exits", () => {
         if (second) return HttpResponse.json({ detail: "already_exited" }, { status: 409 });
         second = true;
@@ -179,23 +179,69 @@ describe("GatePage", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
-  it("shows today's exit count and volume", async () => {
+  it("shows the whole day's exit count and volume, not just the loaded page", async () => {
     mockMe({ ...GUARD, plants: [P1] });
     server.use(
-      http.get("*/api/gate/exits", () =>
-        HttpResponse.json([EXIT_RECORD, { ...EXIT_RECORD, number: "BL-P1-2026-000002", quantity_m3: "7.50" }]),
-      ),
+      http.get("*/api/gate/exits", () => HttpResponse.json({ items: [EXIT_RECORD], next_cursor: "c2" })),
+      http.get("*/api/gate/exits/summary", () => HttpResponse.json({ count: 63, volume_m3: "412.50" })),
     );
     renderApp("/gate");
     const count = await screen.findByRole("group", { name: "Sorties aujourd'hui" });
-    expect(await within(count).findByText("2")).toBeInTheDocument();
+    expect(await within(count).findByText("63")).toBeInTheDocument();
     const volume = screen.getByRole("group", { name: "Volume sorti" });
-    expect(within(volume).getByText("12,50 m³")).toBeInTheDocument();
+    expect(within(volume).getByText("412,50 m³")).toBeInTheDocument();
+  });
+
+  it("loads earlier exits on demand, following the cursor", async () => {
+    mockMe({ ...GUARD, plants: [P1] });
+    const cursors: (string | null)[] = [];
+    server.use(
+      http.get("*/api/gate/exits", ({ request }) => {
+        const cursor = new URL(request.url).searchParams.get("cursor");
+        cursors.push(cursor);
+        return HttpResponse.json(
+          cursor === "c2"
+            ? { items: [{ ...EXIT_RECORD, number: "BL-P1-2026-000002" }], next_cursor: null }
+            : { items: [EXIT_RECORD], next_cursor: "c2" },
+        );
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp("/gate");
+    expect(await screen.findByText("BL-P1-2026-000001")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Charger plus" }));
+    expect(await screen.findByText("BL-P1-2026-000002")).toBeInTheDocument();
+    expect(screen.getByText("BL-P1-2026-000001")).toBeInTheDocument();
+    expect(cursors).toEqual([null, "c2"]);
+    expect(screen.queryByRole("button", { name: "Charger plus" })).toBeNull();
+  });
+
+  it("a scan refreshes the list and the day's figures", async () => {
+    mockMe({ ...GUARD, plants: [P1] });
+    let scanned = false;
+    server.use(
+      http.get("*/api/gate/exits", () =>
+        HttpResponse.json({ items: scanned ? [EXIT_RECORD] : [], next_cursor: null }),
+      ),
+      http.get("*/api/gate/exits/summary", () =>
+        HttpResponse.json(scanned ? { count: 1, volume_m3: "5.00" } : { count: 0, volume_m3: "0.00" }),
+      ),
+      http.post("*/api/gate/exits", () => {
+        scanned = true;
+        return HttpResponse.json(EXIT_RECORD);
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp("/gate");
+    await user.type(await screen.findByLabelText("Scanner le bon de livraison"), "BL-P1-2026-000001{enter}");
+    const volume = screen.getByRole("group", { name: "Volume sorti" });
+    expect(await within(volume).findByText("5,00 m³")).toBeInTheDocument();
+    expect(await screen.findByRole("cell", { name: "BL-P1-2026-000001" })).toBeInTheDocument();
   });
 
   it("gate guard menu shows Sortie and home goes to /gate", async () => {
     mockMe({ ...GUARD, plants: [P1] });
-    server.use(http.get("*/api/gate/exits", () => HttpResponse.json([])));
+    server.use(http.get("*/api/gate/exits", () => HttpResponse.json({ items: [], next_cursor: null })));
 
     renderApp("/");
 

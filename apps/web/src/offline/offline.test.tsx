@@ -136,7 +136,7 @@ it("a Gate Exit attempted offline says nothing was recorded and sends nothing", 
   mockMe({ ...GUARD, plants: [P1] });
   let posts = 0;
   server.use(
-    http.get("*/api/gate/exits", () => HttpResponse.json([])),
+    http.get("*/api/gate/exits", () => HttpResponse.json({ items: [], next_cursor: null })),
     http.post("*/api/gate/exits", () => {
       posts += 1;
       return HttpResponse.json({ detail: "unknown" }, { status: 500 });
@@ -153,7 +153,10 @@ it("a Gate Exit attempted offline says nothing was recorded and sends nothing", 
 it("another page offline shows the retry screen, and Réessayer loads it once the network is back", async () => {
   let down = true;
   // The whole network is down, the shell's own badges included; a late success elsewhere would flip the app back online.
-  server.use(http.get("*/api/*", () => (down ? HttpResponse.error() : HttpResponse.json([]))));
+  server.use(
+    http.get("*/api/customers", () => (down ? HttpResponse.error() : HttpResponse.json({ items: [], next_cursor: null }))),
+    http.get("*/api/*", () => (down ? HttpResponse.error() : HttpResponse.json([]))),
+  );
   mockMe(ADMIN);
   const { user } = renderApp("/customers");
   expect(await screen.findByText("Hors ligne")).toBeInTheDocument();

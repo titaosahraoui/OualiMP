@@ -8,6 +8,7 @@ cursor for the next page. Clients pass the cursor back unchanged; one that does 
 import base64
 import binascii
 import json
+import uuid
 from collections.abc import Callable, Iterable, Sequence
 from datetime import datetime
 from typing import Any, Generic, TypeVar
@@ -33,7 +34,7 @@ class Page(BaseModel, Generic[T]):
 
 
 def encode_cursor(values: Sequence[Any]) -> str:
-    plain = [v.isoformat() if isinstance(v, datetime) else v for v in values]
+    plain = [v.isoformat() if isinstance(v, datetime) else str(v) if isinstance(v, uuid.UUID) else v for v in values]
     return base64.urlsafe_b64encode(json.dumps(plain, separators=(",", ":")).encode()).decode().rstrip("=")
 
 
@@ -51,6 +52,8 @@ def decode_cursor(cursor: str, keys: Sequence[ColumnElement]) -> list[Any]:
                 values.append(value)
             elif expected is str and isinstance(value, str):
                 values.append(value)
+            elif expected is uuid.UUID and isinstance(value, str):
+                values.append(uuid.UUID(value))
             else:
                 raise ValueError
         return values
