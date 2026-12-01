@@ -21,17 +21,17 @@ function event(seq: number, over: Partial<Event> = {}): Event {
   };
 }
 
-/** Pages of events; records the `cursor` of each request. */
-function auditApi(pages: { items: Event[]; next_cursor: string | null }[]) {
-  const cursors: (string | null)[] = [];
+/** Numbered pages of events (page 1 first); records the `page` asked for by each request. */
+function auditApi(pages: Event[][], total = pages.flat().length) {
+  const asked: (string | null)[] = [];
   server.use(
     http.get("*/api/admin/audit", ({ request }) => {
-      const cursor = new URL(request.url).searchParams.get("cursor");
-      cursors.push(cursor);
-      return HttpResponse.json(pages[cursors.length - 1]);
+      const page = new URL(request.url).searchParams.get("page");
+      asked.push(page);
+      return HttpResponse.json({ items: pages[Number(page ?? 1) - 1] ?? [], total });
     }),
   );
-  return cursors;
+  return asked;
 }
 
 const USERS = [
@@ -45,7 +45,7 @@ beforeEach(() => {
 });
 
 it("lists events with French date, actor, action and item", async () => {
-  auditApi([{ items: [event(2)], next_cursor: null }]);
+  auditApi([[event(2)]]);
   renderApp("/admin/audit");
   expect(await screen.findByRole("heading", { name: "Journal" })).toBeInTheDocument();
   const row = await screen.findByRole("row", { name: /Site créé/ });
@@ -57,8 +57,7 @@ it("lists events with French date, actor, action and item", async () => {
 
 it("shows changes as before → after in French, never raw codes", async () => {
   auditApi([
-    {
-      items: [
+    [
         event(5, {
           action: "user.updated",
           entity_type: "user",
@@ -72,8 +71,6 @@ it("shows changes as before → after in French, never raw codes", async () => {
           },
         }),
       ],
-      next_cursor: null,
-    },
   ]);
   renderApp("/admin/audit");
   const row = await screen.findByRole("row", { name: /Utilisateur modifié/ });
@@ -85,8 +82,7 @@ it("shows changes as before → after in French, never raw codes", async () => {
 
 it("shows ceiling changes as percentages; old Credit Limit ceilings are not shown (ADR 0004)", async () => {
   auditApi([
-    {
-      items: [
+    [
         event(7, {
           action: "role_ceiling.updated",
           entity_type: "role_ceiling",
@@ -100,8 +96,6 @@ it("shows ceiling changes as percentages; old Credit Limit ceilings are not show
           },
         }),
       ],
-      next_cursor: null,
-    },
   ]);
   renderApp("/admin/audit");
   const row = await screen.findByRole("row", { name: /Plafond modifié/ });
@@ -112,8 +106,7 @@ it("shows ceiling changes as percentages; old Credit Limit ceilings are not show
 
 it("shows Système for actions done from the command line", async () => {
   auditApi([
-    {
-      items: [
+    [
         event(1, {
           actor_name: null,
           action: "user.created",
@@ -121,8 +114,6 @@ it("shows Système for actions done from the command line", async () => {
           data: { username: "admin", full_name: "Admin", role: "admin", plants: [] },
         }),
       ],
-      next_cursor: null,
-    },
   ]);
   renderApp("/admin/audit");
   const row = await screen.findByRole("row", { name: /Utilisateur créé/ });
@@ -130,25 +121,28 @@ it("shows Système for actions done from the command line", async () => {
   expect(within(row).getByText("Rôle : Administrateur")).toBeInTheDocument();
 });
 
-it("loads older events on demand with the cursor", async () => {
-  const cursors = auditApi([
-    { items: [event(3), event(2)], next_cursor: "c2" },
-    { items: [event(1)], next_cursor: null },
-  ]);
+it("shows numbered pages and opens an older one", async () => {
+  const asked = auditApi([[event(3), event(2)], [event(1)]], 51);
   const { user } = renderApp("/admin/audit");
   await screen.findByText("Site P3");
   expect(screen.queryByText("Site P1")).toBeNull();
-  await user.click(screen.getByRole("button", { name: "Charger plus" }));
+  expect(screen.getByText("51 événements")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "2" }));
   expect(await screen.findByText("Site P1")).toBeInTheDocument();
-  expect(screen.getByText("Site P3")).toBeInTheDocument();
-  expect(cursors).toEqual([null, "c2"]);
-  expect(screen.queryByRole("button", { name: "Charger plus" })).toBeNull();
+  expect(screen.queryByText("Site P3")).toBeNull();
+  expect(asked).toEqual([null, "2"]);
+});
+
+it("hides the page numbers when everything fits on one page", async () => {
+  auditApi([[event(3), event(2)]]);
+  renderApp("/admin/audit");
+  await screen.findByText("Site P3");
+  expect(screen.queryByRole("button", { name: "2" })).toBeNull();
 });
 
 it("shows French labels and DZD amounts for customer and cash desk actions", async () => {
   auditApi([
-    {
-      items: [
+    [
         event(14, {
           action: "cash_closing.created",
           entity_type: "cash_closing",
@@ -173,8 +167,6 @@ it("shows French labels and DZD amounts for customer and cash desk actions", asy
           data: { display_name: "Sarl Batir", kind: "business" },
         }),
       ],
-      next_cursor: null,
-    },
   ]);
   renderApp("/admin/audit");
   const closing = await screen.findByRole("row", { name: /Caisse clôturée/ });
@@ -199,15 +191,14 @@ it("shows French labels and DZD amounts for customer and cash desk actions", asy
 });
 
 it("shows an empty state", async () => {
-  auditApi([{ items: [], next_cursor: null }]);
+  auditApi([[]]);
   renderApp("/admin/audit");
   expect(await screen.findByText("Aucun événement enregistré")).toBeInTheDocument();
 });
 
 it("names withdrawals, adjustments, vehicles, drivers and lessors in French", async () => {
   auditApi([
-    {
-      items: [
+    [
         event(9, { action: "withdrawal.paper_entered", entity_type: "withdrawal", data: { number: "BLP-ORN-000001", order_number: "CMD-P1-2026-000001" } }),
         event(8, { action: "adjustment.created", entity_type: "adjustment", data: { order_number: "CMD-P1-2026-000001", withdrawal_number: "BL-P1-2026-000004" } }),
         event(7, { action: "vehicle.out_of_service", entity_type: "vehicle", data: { plate: "10236-317-09", label: "Toupie 3", reason: "Panne" } }),
@@ -215,8 +206,6 @@ it("names withdrawals, adjustments, vehicles, drivers and lessors in French", as
         event(5, { action: "driver.deactivated", entity_type: "driver", data: { full_name: "Karim B" } }),
         event(4, { action: "lessor.deactivated", entity_type: "lessor", data: { name: "Transports Amine" } }),
       ],
-      next_cursor: null,
-    },
   ]);
   renderApp("/admin/audit");
   const table = await screen.findByRole("table");
@@ -254,7 +243,7 @@ describe("Journal filters", () => {
         const items = all.filter(
           (e) => (!p.get("actor") || e.actor_name === p.get("actor")) && (!p.get("entity_type") || e.entity_type === p.get("entity_type")),
         );
-        return HttpResponse.json({ items, next_cursor: null });
+        return HttpResponse.json({ items, total: items.length });
       }),
     );
     return seen;
@@ -287,14 +276,25 @@ describe("Journal filters", () => {
   });
 
   it("filters by day and restarts from the first page", async () => {
-    const seen = filteringApi(EVENTS);
+    const seen: URLSearchParams[] = [];
+    const many = Array.from({ length: 60 }, (_, i) => event(60 - i));
+    server.use(
+      http.get("*/api/admin/audit", ({ request }) => {
+        const p = new URL(request.url).searchParams;
+        seen.push(p);
+        const page = Number(p.get("page") ?? 1);
+        return HttpResponse.json({ items: many.slice((page - 1) * 50, page * 50), total: many.length });
+      }),
+    );
     const { user } = renderApp("/admin/audit");
-    await screen.findByText("Site créé");
+    await screen.findByText("Site P60");
+    await user.click(screen.getByRole("button", { name: "2" }));
+    await screen.findByText("Site P10");
     await pickDay(user, "Du", "2026-11-20");
     await pickDay(user, "Au", "2026-11-22");
     await waitFor(() => {
       const last = seen.at(-1)!;
-      expect([last.get("from"), last.get("to"), last.get("cursor")]).toEqual(["2026-11-20", "2026-11-22", null]);
+      expect([last.get("from"), last.get("to"), last.get("page")]).toEqual(["2026-11-20", "2026-11-22", null]);
     });
   });
 });

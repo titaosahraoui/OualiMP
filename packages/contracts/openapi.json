@@ -386,6 +386,27 @@
         "title": "AuditEventOut",
         "type": "object"
       },
+      "AuditEventPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AuditEventOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "AuditEventPage",
+        "type": "object"
+      },
       "CancelIn": {
         "properties": {
           "reason": {
@@ -4099,34 +4120,6 @@
         "title": "Ownership",
         "type": "string"
       },
-      "Page_AuditEventOut_": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/AuditEventOut"
-            },
-            "title": "Items",
-            "type": "array"
-          },
-          "next_cursor": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Next Cursor"
-          }
-        },
-        "required": [
-          "items",
-          "next_cursor"
-        ],
-        "title": "Page[AuditEventOut]",
-        "type": "object"
-      },
       "Page_CustomerOut_": {
         "properties": {
           "items": {
@@ -6633,22 +6626,17 @@
             }
           },
           {
-            "description": "`next_cursor` of the previous page",
+            "description": "Page number, 1 = newest events",
             "in": "query",
-            "name": "cursor",
+            "name": "page",
             "required": false,
             "schema": {
-              "anyOf": [
-                {
-                  "maxLength": 200,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "`next_cursor` of the previous page",
-              "title": "Cursor"
+              "default": 1,
+              "description": "Page number, 1 = newest events",
+              "maximum": 1000000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
             }
           },
           {
@@ -6733,7 +6721,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page_AuditEventOut_"
+                  "$ref": "#/components/schemas/AuditEventPage"
                 }
               }
             },

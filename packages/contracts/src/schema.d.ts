@@ -1663,6 +1663,13 @@ export interface components {
             /** Seq */
             seq: number;
         };
+        /** AuditEventPage */
+        AuditEventPage: {
+            /** Items */
+            items: components["schemas"]["AuditEventOut"][];
+            /** Total */
+            total: number;
+        };
         /** CancelIn */
         CancelIn: {
             /** Reason */
@@ -2886,13 +2893,6 @@ export interface components {
          * @enum {string}
          */
         Ownership: "owned" | "rented";
-        /** Page[AuditEventOut] */
-        Page_AuditEventOut_: {
-            /** Items */
-            items: components["schemas"]["AuditEventOut"][];
-            /** Next Cursor */
-            next_cursor: string | null;
-        };
         /** Page[CustomerOut] */
         Page_CustomerOut_: {
             /** Items */
@@ -3750,8 +3750,8 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
-                /** @description `next_cursor` of the previous page */
-                cursor?: string | null;
+                /** @description Page number, 1 = newest events */
+                page?: number;
                 /** @description Exact username of who did it */
                 actor?: string | null;
                 /** @description Kind of object, e.g. order, vehicle */
@@ -3773,7 +3773,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Page_AuditEventOut_"];
+                    "application/json": components["schemas"]["AuditEventPage"];
                 };
             };
             /** @description Validation Error */

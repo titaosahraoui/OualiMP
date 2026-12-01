@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from oualimp.db import get_db
 from oualimp.modules.audit.service import list_events
-from oualimp.pagination import DEFAULT_LIMIT, MAX_LIMIT, Page
+from oualimp.pagination import DEFAULT_LIMIT, MAX_LIMIT
 
 router = APIRouter(prefix="/audit", tags=["audit"])
 
@@ -26,20 +26,25 @@ class AuditEventOut(BaseModel):
     data: dict[str, Any]
 
 
+class AuditEventPage(BaseModel):
+    items: list[AuditEventOut]
+    total: int
+
+
 @router.get("")
 def audit_events(
     limit: int = Query(DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
-    cursor: str | None = Query(None, max_length=200, description="`next_cursor` of the previous page"),
+    page: int = Query(1, ge=1, le=1_000_000, description="Page number, 1 = newest events"),
     actor: str | None = Query(None, max_length=64, description="Exact username of who did it"),
     entity_type: str | None = Query(None, max_length=32, description="Kind of object, e.g. order, vehicle"),
     day_from: date | None = Query(None, alias="from", description="First Algiers calendar day, inclusive"),
     day_to: date | None = Query(None, alias="to", description="Last Algiers calendar day, inclusive"),
     db: Session = Depends(get_db),
-) -> Page[AuditEventOut]:
-    events, next_cursor = list_events(
-        db, limit=limit, cursor=cursor, actor=actor, entity_type=entity_type, day_from=day_from, day_to=day_to
+) -> AuditEventPage:
+    events, total = list_events(
+        db, limit=limit, page=page, actor=actor, entity_type=entity_type, day_from=day_from, day_to=day_to
     )
-    return Page(
+    return AuditEventPage(
         items=[
             AuditEventOut(
                 seq=e.seq,
@@ -52,5 +57,5 @@ def audit_events(
             )
             for e in events
         ],
-        next_cursor=next_cursor,
+        total=total,
     )

@@ -1,5 +1,5 @@
-import { Alert, Button, Group, Select, Stack, Table, Text, Title } from "@mantine/core";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { Alert, Button, Group, Pagination, Select, Stack, Table, Text, Title } from "@mantine/core";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -18,6 +18,8 @@ type Change = { from: unknown; to: unknown };
 type Filters = { actor: string | null; entityType: string | null; from: string; to: string };
 
 const NO_FILTERS: Filters = { actor: null, entityType: null, from: "", to: "" };
+/** Events per page; the API's default. */
+const PAGE_SIZE = 50;
 
 function isFiltered(f: Filters): boolean {
   return f.actor !== null || f.entityType !== null || f.from !== "" || f.to !== "";
@@ -118,18 +120,25 @@ function details(t: TFunction, e: Event): string[] {
 export function AuditPage() {
   const { t } = useTranslation();
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
-  const set = (patch: Partial<Filters>) => setFilters((f) => ({ ...f, ...patch }));
+  const [page, setPage] = useState(1);
+  // A new filter starts again from the newest page.
+  const changeFilters = (next: Filters) => {
+    setFilters(next);
+    setPage(1);
+  };
+  const set = (patch: Partial<Filters>) => changeFilters({ ...filters, ...patch });
   const users = useUsers();
-  // The filters are part of the key: changing one starts again from the newest page.
-  const events = useInfiniteQuery({
-    queryKey: ["admin", "audit", filters],
+  const events = useQuery({
+    queryKey: ["admin", "audit", filters, page],
     retry: false,
-    initialPageParam: undefined as string | undefined,
-    queryFn: async ({ pageParam }) => {
+    // Keep the current page on screen while the next one loads.
+    placeholderData: keepPreviousData,
+    queryFn: async () => {
       const { data, error } = await api.GET("/api/admin/audit", {
         params: {
           query: {
-            ...(pageParam ? { cursor: pageParam } : {}),
+            limit: PAGE_SIZE,
+            ...(page > 1 ? { page } : {}),
             ...(filters.actor ? { actor: filters.actor } : {}),
             ...(filters.entityType ? { entity_type: filters.entityType } : {}),
             ...(filters.from ? { from: filters.from } : {}),
@@ -140,10 +149,11 @@ export function AuditPage() {
       if (!data) throw new ApiError(errorCode(error));
       return data;
     },
-    getNextPageParam: (last) => last.next_cursor ?? undefined,
   });
 
-  const rows = events.data?.pages.flatMap((p) => p.items) ?? [];
+  const rows = events.data?.items ?? [];
+  const total = events.data?.total ?? 0;
+  const pageCount = Math.ceil(total / PAGE_SIZE);
 
   return (
     <Stack>
@@ -171,7 +181,7 @@ export function AuditPage() {
         <DayInput label={t("audit.filter.from")} value={filters.from} max={filters.to || undefined} onChange={(from) => set({ from })} maw={160} />
         <DayInput label={t("audit.filter.to")} value={filters.to} min={filters.from || undefined} onChange={(to) => set({ to })} maw={160} />
         {isFiltered(filters) && (
-          <Button variant="subtle" onClick={() => setFilters(NO_FILTERS)}>
+          <Button variant="subtle" onClick={() => changeFilters(NO_FILTERS)}>
             {t("audit.filter.reset")}
           </Button>
         )}
@@ -222,10 +232,13 @@ export function AuditPage() {
           </Table>
         </TableScroll>
       )}
-      {events.hasNextPage && (
-        <Button variant="light" onClick={() => events.fetchNextPage()} loading={events.isFetchingNextPage}>
-          {t("audit.loadMore")}
-        </Button>
+      {total > 0 && (
+        <Group justify="space-between" wrap="wrap">
+          <Text size="sm" c="dimmed">
+            {t("audit.total", { count: total })}
+          </Text>
+          {pageCount > 1 && <Pagination total={pageCount} value={page} onChange={setPage} disabled={events.isFetching} />}
+        </Group>
       )}
     </Stack>
   );

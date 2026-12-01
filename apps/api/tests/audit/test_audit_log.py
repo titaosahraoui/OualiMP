@@ -160,19 +160,25 @@ def test_admin_lists_events_newest_first(admin_client, db):
     assert r.status_code == 200
     body = r.json()
     assert [e["data"]["code"] for e in body["items"]] == ["P2", "P1", "P0"]
-    assert body["next_cursor"] is None
+    assert body["total"] == 3
     first = body["items"][0]
     assert set(first) == {"seq", "at", "actor_name", "action", "entity_type", "entity_id", "data"}
 
 
-def test_pagination_with_cursor_and_200_max(admin_client, db):
+def test_numbered_pages_with_a_total_and_200_max(admin_client, db):
     record(db, 205)
     page1 = admin_client.get("/api/admin/audit", params={"limit": 200}).json()
-    assert len(page1["items"]) == 200 and page1["next_cursor"] is not None
-    page2 = admin_client.get("/api/admin/audit", params={"limit": 200, "cursor": page1["next_cursor"]}).json()
-    assert len(page2["items"]) == 5 and page2["next_cursor"] is None
+    assert len(page1["items"]) == 200 and page1["total"] == 205
+    page2 = admin_client.get("/api/admin/audit", params={"limit": 200, "page": 2}).json()
+    assert len(page2["items"]) == 5 and page2["total"] == 205
     seqs = [e["seq"] for e in page1["items"] + page2["items"]]
     assert seqs == sorted(seqs, reverse=True) and len(set(seqs)) == 205
+
+
+def test_a_page_past_the_end_is_empty(admin_client, db):
+    record(db, 3)
+    body = admin_client.get("/api/admin/audit", params={"page": 2}).json()
+    assert body == {"items": [], "total": 3}
 
 
 def test_default_page_size_is_50(admin_client, db):
@@ -180,16 +186,10 @@ def test_default_page_size_is_50(admin_client, db):
     assert len(admin_client.get("/api/admin/audit").json()["items"]) == 50
 
 
-@pytest.mark.parametrize("limit", [0, 201])
-def test_limit_out_of_range(admin_client, limit):
-    r = admin_client.get("/api/admin/audit", params={"limit": limit})
+@pytest.mark.parametrize("params", [{"limit": 0}, {"limit": 201}, {"page": 0}, {"page": "x"}])
+def test_limit_or_page_out_of_range(admin_client, params):
+    r = admin_client.get("/api/admin/audit", params=params)
     assert (r.status_code, r.json()) == (422, {"detail": "invalid_request"})
-
-
-@pytest.mark.parametrize("cursor", ["nonsense", "WyJ4Il0", "WzEsMl0", "WzkyMjMzNzIwMzY4NTQ3NzU4MDhd"])
-def test_bad_cursor_is_rejected_not_500(admin_client, cursor):
-    r = admin_client.get("/api/admin/audit", params={"cursor": cursor})
-    assert (r.status_code, r.json()) == (422, {"detail": "invalid_cursor"})
 
 
 @pytest.mark.parametrize("role", [r for r in Role if r is not Role.ADMIN])
@@ -247,16 +247,14 @@ def test_filters_by_algiers_day_both_ends_inclusive(db, freezer):
         assert actions(to="2026-11-21") == ["order.cancelled"]
 
 
-def test_filters_keep_cursor_paging(admin_client, db):
+def test_filters_keep_numbered_paging(admin_client, db):
     for _ in range(3):
         _event(db, "manager", "order.cancelled", "order")
         _event(db, "other", "order.cancelled", "order")
     page1 = admin_client.get("/api/admin/audit", params={"actor": "manager", "limit": 2}).json()
-    assert len(page1["items"]) == 2 and page1["next_cursor"] is not None
-    page2 = admin_client.get(
-        "/api/admin/audit", params={"actor": "manager", "limit": 2, "cursor": page1["next_cursor"]}
-    ).json()
-    assert [e["actor_name"] for e in page2["items"]] == ["manager"] and page2["next_cursor"] is None
+    assert len(page1["items"]) == 2 and page1["total"] == 3
+    page2 = admin_client.get("/api/admin/audit", params={"actor": "manager", "limit": 2, "page": 2}).json()
+    assert [e["actor_name"] for e in page2["items"]] == ["manager"] and page2["total"] == 3
 
 
 def test_a_bad_day_is_422(admin_client):
