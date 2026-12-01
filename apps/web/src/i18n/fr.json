@@ -293,6 +293,8 @@
     "individual": "Particulier",
     "companyName": "Raison sociale",
     "name": "Nom",
+    "contactName": "Nom du responsable",
+    "contactPhone": "Téléphone du responsable",
     "phone": "Téléphone",
     "nif": "NIF",
     "rc": "RC",

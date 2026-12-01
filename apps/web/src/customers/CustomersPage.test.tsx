@@ -113,6 +113,31 @@ it("creates an individual customer sending the individual's name", async () => {
   expect(sent[0]).toMatchObject({ kind: "individual", name: "Omar Z" });
 });
 
+it("creates a business with its responsable and phone, asking no NIF or RC", async () => {
+  const sent: Record<string, unknown>[] = [];
+  server.use(
+    http.get("*/api/customers", () => HttpResponse.json({ items: [], next_cursor: null })),
+    http.post("*/api/customers", async ({ request }) => {
+      sent.push((await request.json()) as Record<string, unknown>);
+      return HttpResponse.json({ ...BATIR, name: "Karim B" }, { status: 201 });
+    }),
+    http.get("*/api/customers/:id", () => HttpResponse.json(BATIR)),
+    http.get("*/api/customers/:id/account", () =>
+      HttpResponse.json({ customer_id: BATIR.id, balance: "0.00", debt: "0.00", entries: [], next_cursor: null }),
+    ),
+  );
+  const { user } = renderApp("/customers");
+  await user.click(await screen.findByRole("button", { name: "Nouveau client" }));
+  expect(screen.queryByLabelText("NIF")).toBeNull();
+  expect(screen.queryByLabelText("RC")).toBeNull();
+  await user.type(screen.getByLabelText("Raison sociale"), "Sarl Batir");
+  await user.type(screen.getByLabelText("Nom du responsable"), "Karim B");
+  await user.type(screen.getByLabelText("Téléphone du responsable"), "0550123456");
+  await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+  await waitFor(() => expect(sent).toHaveLength(1));
+  expect(sent[0]).toEqual({ kind: "business", company_name: "Sarl Batir", name: "Karim B", phone: "0550123456" });
+});
+
 it("the Occasionnels switch lists only walk-in customers", async () => {
   const seen: (string | null)[] = [];
   server.use(
