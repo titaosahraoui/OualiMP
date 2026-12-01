@@ -3,7 +3,9 @@
 A list orders its rows by a fixed tuple of key columns that is unique per row (e.g. `(created_at,
 number)`), fetches `limit + 1` rows after the cursor, and hands back the last row's keys as an opaque
 cursor for the next page. Clients pass the cursor back unchanged; one that does not decode answers
-422 `invalid_cursor`. No total count: lists that keep growing stay cheap at any depth."""
+422 `invalid_cursor`. No total count: lists that keep growing stay cheap at any depth.
+
+The one exception is the audit Journal, browsed by numbered page with a total (`audit.list_events`)."""
 
 import base64
 import binascii

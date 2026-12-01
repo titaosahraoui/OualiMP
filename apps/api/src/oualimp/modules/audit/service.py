@@ -28,7 +28,6 @@ from sqlalchemy.orm import Session
 
 from oualimp.clock import day_bounds_utc
 from oualimp.modules.audit.models import AuditEvent
-from oualimp.pagination import paginate
 
 GENESIS = "0" * 64
 _CHAIN_LOCK = 0x0A0D17  # arbitrary constant key for pg_advisory_xact_lock
@@ -159,14 +158,16 @@ def list_events(
     db: Session,
     *,
     limit: int,
-    cursor: str | None,
+    page: int,
     actor: str | None = None,
     entity_type: str | None = None,
     day_from: date | None = None,
     day_to: date | None = None,
-) -> tuple[list[AuditEvent], str | None]:
-    """Newest first. Returns the page and the cursor for the next (older) page, if any.
+) -> tuple[list[AuditEvent], int]:
+    """Newest first. Returns page `page` (1-based, `limit` events each) and how many events match.
 
+    Numbered pages, unlike the keyset paging of the other growing lists: the Journal is browsed by
+    page number, and the log only ever grows at the front, so offsets stay stable while reading.
     `actor` is the exact username; `day_from` / `day_to` are Algiers calendar days, both inclusive.
     """
     q = select(AuditEvent)
@@ -178,4 +179,6 @@ def list_events(
         q = q.where(AuditEvent.at >= day_bounds_utc(day_from)[0])
     if day_to is not None:
         q = q.where(AuditEvent.at < day_bounds_utc(day_to)[1])
-    return paginate(db.scalars, q, (AuditEvent.seq,), cursor=cursor, limit=limit, descending=True)
+    total = db.scalar(select(func.count()).select_from(q.subquery())) or 0
+    events = db.scalars(q.order_by(AuditEvent.seq.desc()).offset((page - 1) * limit).limit(limit))
+    return list(events), total

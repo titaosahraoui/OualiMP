@@ -657,7 +657,8 @@
     "details": "Détails",
     "system": "Système",
     "empty": "Aucun événement enregistré",
-    "loadMore": "Charger plus",
+    "total_one": "{{count}} événement",
+    "total_other": "{{count}} événements",
     "item": {
       "header": "Élément",
       "plant": "Site {{code}}",
