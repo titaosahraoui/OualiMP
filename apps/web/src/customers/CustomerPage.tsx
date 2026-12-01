@@ -134,15 +134,24 @@ export function CustomerPage() {
             </Group>
           </Group>
           <SimpleGrid cols={{ base: 1, sm: 3 }}>
+            {c.kind === "business" && (
+              <Text>
+                {t("customers.contactName")} : {c.name ?? "—"}
+              </Text>
+            )}
             <Text>
-              {t("customers.phone")} : {c.phone ?? "—"}
+              {c.kind === "business" ? t("customers.contactPhone") : t("customers.phone")} : {c.phone ?? "—"}
             </Text>
-            <Text>
-              {t("customers.nif")} : {c.nif ?? "—"}
-            </Text>
-            <Text>
-              {t("customers.rc")} : {c.rc ?? "—"}
-            </Text>
+            {c.nif && (
+              <Text>
+                {t("customers.nif")} : {c.nif}
+              </Text>
+            )}
+            {c.rc && (
+              <Text>
+                {t("customers.rc")} : {c.rc}
+              </Text>
+            )}
             {c.legacy_number && (
               <Text>
                 {t("customers.legacyNumber")} : {c.legacy_number}

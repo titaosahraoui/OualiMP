@@ -29,20 +29,17 @@ export function CustomerForm({
   const [companyName, setCompanyName] = useState(customer?.company_name ?? "");
   const [name, setName] = useState(customer?.name ?? "");
   const [phone, setPhone] = useState(customer?.phone ?? "");
-  const [nif, setNif] = useState(customer?.nif ?? "");
-  const [rc, setRc] = useState(customer?.rc ?? "");
   const [active, setActive] = useState(customer?.active ?? true);
   const canToggleActive = !!customer && (user?.role === "manager" || user?.role === "admin");
 
   const save = useMutation({
     mutationFn: async () => {
+      // For a business, `name` holds its responsable (the person to call); NIF and RC are not asked here.
       const fields = {
         kind,
         company_name: kind === "business" ? orNull(companyName) : null,
-        name: kind === "individual" ? orNull(name) : null,
+        name: orNull(name),
         phone: orNull(phone),
-        nif: orNull(nif),
-        rc: orNull(rc),
       };
       if (customer) {
         const { data, error } = await api.PATCH("/api/customers/{customer_id}", {
@@ -89,13 +86,16 @@ export function CustomerForm({
             </Group>
           </Radio.Group>
           {kind === "business" ? (
-            <TextInput
-              label={t("customers.companyName")}
-              description={t("customers.hintCompany")}
-              value={companyName}
-              onChange={(e) => setCompanyName(e.currentTarget.value)}
-              data-autofocus
-            />
+            <>
+              <TextInput
+                label={t("customers.companyName")}
+                description={t("customers.hintCompany")}
+                value={companyName}
+                onChange={(e) => setCompanyName(e.currentTarget.value)}
+                data-autofocus
+              />
+              <TextInput label={t("customers.contactName")} value={name} onChange={(e) => setName(e.currentTarget.value)} />
+            </>
           ) : (
             <TextInput
               label={t("customers.name")}
@@ -106,14 +106,12 @@ export function CustomerForm({
             />
           )}
           <TextInput
-            label={t("customers.phone")}
+            label={kind === "business" ? t("customers.contactPhone") : t("customers.phone")}
             inputMode="tel"
             autoComplete="tel"
             value={phone}
             onChange={(e) => setPhone(e.currentTarget.value)}
           />
-          <TextInput label={t("customers.nif")} inputMode="numeric" value={nif} onChange={(e) => setNif(e.currentTarget.value)} />
-          <TextInput label={t("customers.rc")} value={rc} onChange={(e) => setRc(e.currentTarget.value)} />
           {canToggleActive && (
             <Switch label={t("customers.active")} checked={active} onChange={(e) => setActive(e.currentTarget.checked)} />
           )}
