@@ -1807,6 +1807,10 @@
             "title": "Active",
             "type": "boolean"
           },
+          "deletable": {
+            "title": "Deletable",
+            "type": "boolean"
+          },
           "full_name": {
             "title": "Full Name",
             "type": "string"
@@ -1868,7 +1872,8 @@
           "home_plant_code",
           "lessor_id",
           "lessor_name",
-          "active"
+          "active",
+          "deletable"
         ],
         "title": "DriverOut",
         "type": "object"
@@ -2499,6 +2504,10 @@
             "title": "Active",
             "type": "boolean"
           },
+          "deletable": {
+            "title": "Deletable",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -2524,7 +2533,8 @@
           "id",
           "name",
           "phone",
-          "active"
+          "active",
+          "deletable"
         ],
         "title": "LessorOut",
         "type": "object"
@@ -5785,6 +5795,10 @@
             "title": "Active",
             "type": "boolean"
           },
+          "deletable": {
+            "title": "Deletable",
+            "type": "boolean"
+          },
           "full_name": {
             "title": "Full Name",
             "type": "string"
@@ -5815,7 +5829,8 @@
           "full_name",
           "role",
           "active",
-          "plants"
+          "plants",
+          "deletable"
         ],
         "title": "UserOut",
         "type": "object"
@@ -6086,6 +6101,10 @@
             ],
             "title": "Capacity M3"
           },
+          "deletable": {
+            "title": "Deletable",
+            "type": "boolean"
+          },
           "home_plant_code": {
             "title": "Home Plant Code",
             "type": "string"
@@ -6179,7 +6198,8 @@
           "active",
           "out_of_service",
           "out_of_service_since",
-          "out_of_service_reason"
+          "out_of_service_reason",
+          "deletable"
         ],
         "title": "VehicleOut",
         "type": "object"
@@ -6975,6 +6995,46 @@
       }
     },
     "/api/admin/users/{user_id}": {
+      "delete": {
+        "operationId": "delete_user_api_admin_users__user_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete User",
+        "tags": [
+          "admin"
+        ]
+      },
       "patch": {
         "operationId": "update_user_api_admin_users__user_id__patch",
         "parameters": [
@@ -8341,6 +8401,49 @@
       }
     },
     "/api/fleet/drivers/{driver_id}": {
+      "delete": {
+        "operationId": "delete_driver_api_fleet_drivers__driver_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "driver_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Driver Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Driver",
+        "tags": [
+          "fleet"
+        ]
+      },
       "get": {
         "operationId": "get_driver_api_fleet_drivers__driver_id__get",
         "parameters": [
@@ -8497,6 +8600,49 @@
       }
     },
     "/api/fleet/lessors/{lessor_id}": {
+      "delete": {
+        "operationId": "delete_lessor_api_fleet_lessors__lessor_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lessor_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Lessor Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Lessor",
+        "tags": [
+          "fleet"
+        ]
+      },
       "patch": {
         "operationId": "update_lessor_api_fleet_lessors__lessor_id__patch",
         "parameters": [
@@ -8670,6 +8816,49 @@
       }
     },
     "/api/fleet/vehicles/{vehicle_id}": {
+      "delete": {
+        "operationId": "delete_vehicle_api_fleet_vehicles__vehicle_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "vehicle_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Vehicle Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Vehicle",
+        "tags": [
+          "fleet"
+        ]
+      },
       "get": {
         "operationId": "get_vehicle_api_fleet_vehicles__vehicle_id__get",
         "parameters": [

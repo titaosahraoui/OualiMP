@@ -7,6 +7,7 @@ from sqlalchemy import CheckConstraint, Date, ForeignKey, Index, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from oualimp.db import Base, Timestamps, UUIDPk
+from oualimp.references import USERS, refers_to
 
 
 class PriceKind(StrEnum):
@@ -43,7 +44,7 @@ class PriceList(UUIDPk, Timestamps, Base):
     plant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("plant.id"))
     valid_from: Mapped[date] = mapped_column(Date)
     # Snapshot of the creator; no foreign key so lists read the same after renames/deletions.
-    created_by: Mapped[uuid.UUID]
+    created_by: Mapped[uuid.UUID] = mapped_column(info=refers_to(USERS))
     created_by_name: Mapped[str] = mapped_column(String(120))
 
 

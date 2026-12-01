@@ -57,7 +57,7 @@ def update_plant(
     return plant_out(plant)
 
 
-def user_out(u: User) -> UserOut:
+def user_out(u: User, deletable: bool) -> UserOut:
     return UserOut(
         id=u.id,
         username=u.username,
@@ -65,12 +65,20 @@ def user_out(u: User) -> UserOut:
         role=u.role,
         active=u.active,
         plants=[PlantOut(id=p.id, code=p.code, name=p.name) for p in u.plants],
+        deletable=deletable,
     )
 
 
+def _undeletable(db: Session, listed: list[User], me: CurrentUser) -> set[uuid.UUID]:
+    """Accounts that acted on record, plus your own: nobody deletes their own account."""
+    return users.in_use_ids(db, listed) | {me.id}
+
+
 @router.get("/users")
-def list_users(db: Session = Depends(get_db)) -> list[UserOut]:
-    return [user_out(u) for u in users.list_users(db)]
+def list_users(db: Session = Depends(get_db), me: CurrentUser = Depends(get_current_user)) -> list[UserOut]:
+    listed = users.list_users(db)
+    kept = _undeletable(db, listed, me)
+    return [user_out(u, deletable=u.id not in kept) for u in listed]
 
 
 @router.post("/users", status_code=201, responses={409: {}, 422: {}})
@@ -87,7 +95,7 @@ def create_user(
         actor=me,
     )
     db.commit()
-    return user_out(user)
+    return user_out(user, deletable=True)
 
 
 @router.patch("/users/{user_id}", responses={404: {}, 409: {}, 422: {}})
@@ -101,7 +109,13 @@ def update_user(
         db, user_id, full_name=body.full_name, role=body.role, plant_ids=body.plant_ids, active=body.active, actor=me
     )
     db.commit()
-    return user_out(user)
+    return user_out(user, deletable=user.id not in _undeletable(db, [user], me))
+
+
+@router.delete("/users/{user_id}", status_code=204, responses={404: {}, 409: {}})
+def delete_user(user_id: uuid.UUID, db: Session = Depends(get_db), me: CurrentUser = Depends(get_current_user)) -> None:
+    users.delete_user(db, user_id, actor=me)
+    db.commit()
 
 
 @router.post("/users/{user_id}/reset-password", status_code=204, responses={404: {}, 422: {}})

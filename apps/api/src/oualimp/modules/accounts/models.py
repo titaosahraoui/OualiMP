@@ -7,6 +7,7 @@ from sqlalchemy import BigInteger, CheckConstraint, DateTime, Enum, ForeignKey, 
 from sqlalchemy.orm import Mapped, mapped_column
 
 from oualimp.db import Base, UUIDPk
+from oualimp.references import USERS, refers_to
 
 
 class EntryKind(StrEnum):
@@ -45,6 +46,6 @@ class AccountEntry(UUIDPk, Base):
     ref_type: Mapped[str | None] = mapped_column(String(32))
     ref_id: Mapped[uuid.UUID | None]
     # Snapshot of who acted; no foreign key so the ledger reads the same after renames/deletions.
-    actor_id: Mapped[uuid.UUID | None]
+    actor_id: Mapped[uuid.UUID | None] = mapped_column(info=refers_to(USERS))
     actor_name: Mapped[str | None] = mapped_column(String(64))
     note: Mapped[str | None] = mapped_column(String(500))

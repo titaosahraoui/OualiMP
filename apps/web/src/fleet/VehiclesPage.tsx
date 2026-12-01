@@ -5,8 +5,19 @@ import { useTranslation } from "react-i18next";
 import { ApiError, errorMessage } from "../api/errors";
 import { formatM3 } from "../format";
 import { IconDots } from "../icons";
-import { useBackInService, useCanManage, useSetOutOfService, useUpdateVehicle, useVehicles, type Vehicle } from "./queries";
+import {
+  useBackInService,
+  useCanDelete,
+  useCanManage,
+  useDeleteVehicle,
+  useSetOutOfService,
+  useUpdateVehicle,
+  useVehicles,
+  type Vehicle,
+} from "./queries";
 import { VehicleForm } from "./VehicleForm";
+import { ConfirmDeleteModal } from "../ui/ConfirmDeleteModal";
+import { ShowInactiveSwitch, visible } from "../ui/ShowInactive";
 import { TableScroll } from "../ui/TableScroll";
 
 function OutOfServiceModal({ vehicle, onClose }: { vehicle: Vehicle; onClose: () => void }) {
@@ -83,15 +94,17 @@ type RowProps = {
   vehicle: Vehicle;
   onEdit: () => void;
   onOutOfService: () => void;
+  onDelete: () => void;
   onError: (message: string | null) => void;
 };
 
-function VehicleRow({ vehicle, onEdit, onOutOfService, onError }: RowProps) {
+function VehicleRow({ vehicle, onEdit, onOutOfService, onDelete, onError }: RowProps) {
   const { t } = useTranslation();
   const update = useUpdateVehicle(vehicle.id);
   const back = useBackInService(vehicle.id);
   const busy = update.isPending || back.isPending;
   const canManage = useCanManage()(vehicle.home_plant_id);
+  const canDelete = useCanDelete()(vehicle);
 
   async function run(action: () => Promise<unknown>) {
     onError(null);
@@ -163,6 +176,11 @@ function VehicleRow({ vehicle, onEdit, onOutOfService, onError }: RowProps) {
               >
                 {vehicle.active ? t("fleet.deactivate") : t("fleet.reactivate")}
               </Menu.Item>
+              {canDelete && (
+                <Menu.Item color="red" onClick={onDelete}>
+                  {t("common.delete")}
+                </Menu.Item>
+              )}
             </Menu.Dropdown>
           </Menu>
         </Group>
@@ -177,7 +195,11 @@ export function VehiclesPage() {
   const vehicles = useVehicles();
   const [editing, setEditing] = useState<Vehicle | "new" | null>(null);
   const [outOfService, setOutOfService] = useState<Vehicle | null>(null);
+  const [deleting, setDeleting] = useState<Vehicle | null>(null);
+  const [showInactive, setShowInactive] = useState(false);
   const [rowError, setRowError] = useState<string | null>(null);
+  const remove = useDeleteVehicle();
+  const shown = visible(vehicles.data, showInactive);
 
   return (
     <Stack>
@@ -185,6 +207,7 @@ export function VehiclesPage() {
         <Title order={2}>{t("nav.vehicles")}</Title>
         <Button onClick={() => setEditing("new")}>{t("fleet.vehicles.new")}</Button>
       </Group>
+      <ShowInactiveSwitch label={t("fleet.showInactive")} checked={showInactive} onChange={setShowInactive} />
 
       {vehicles.isError && (
         <Alert color="red" role="alert">
@@ -197,8 +220,8 @@ export function VehiclesPage() {
         </Alert>
       )}
 
-      {vehicles.data?.length === 0 && <Text c="dimmed">{t("fleet.vehicles.empty")}</Text>}
-      {vehicles.data && vehicles.data.length > 0 && (
+      {vehicles.data && shown.length === 0 && <Text c="dimmed">{t("fleet.vehicles.empty")}</Text>}
+      {shown.length > 0 && (
         <TableScroll minWidth={760}>
           <Table striped highlightOnHover>
             <Table.Thead>
@@ -213,8 +236,15 @@ export function VehiclesPage() {
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
-              {sortVehicles(vehicles.data).map((v) => (
-                <VehicleRow key={v.id} vehicle={v} onEdit={() => setEditing(v)} onOutOfService={() => setOutOfService(v)} onError={setRowError} />
+              {sortVehicles(shown).map((v) => (
+                <VehicleRow
+                  key={v.id}
+                  vehicle={v}
+                  onEdit={() => setEditing(v)}
+                  onOutOfService={() => setOutOfService(v)}
+                  onDelete={() => setDeleting(v)}
+                  onError={setRowError}
+                />
               ))}
             </Table.Tbody>
           </Table>
@@ -228,6 +258,14 @@ export function VehiclesPage() {
         onSaved={() => undefined}
       />
       {outOfService && <OutOfServiceModal vehicle={outOfService} onClose={() => setOutOfService(null)} />}
+      {deleting && (
+        <ConfirmDeleteModal
+          title={t("fleet.deleteTitle", { name: deleting.label })}
+          warning={t("fleet.deleteWarning", { name: `${deleting.label} (${deleting.plate})` })}
+          onConfirm={() => remove.mutateAsync(deleting.id)}
+          onClose={() => setDeleting(null)}
+        />
+      )}
     </Stack>
   );
 }

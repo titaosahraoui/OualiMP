@@ -22,6 +22,8 @@ import type { components } from "@oualimp/contracts";
 
 import { api } from "../api/client";
 import { ApiError, errorCode, errorMessage } from "../api/errors";
+import { ConfirmDeleteModal } from "../ui/ConfirmDeleteModal";
+import { ShowInactiveSwitch, visible } from "../ui/ShowInactive";
 import { TableScroll } from "../ui/TableScroll";
 
 type User = components["schemas"]["UserOut"];
@@ -52,6 +54,18 @@ function usePlants() {
       if (!data) throw new ApiError(errorCode(error));
       return data;
     },
+  });
+}
+
+/** Only an account that never acted on record can be deleted (`deletable`); others are deactivated. */
+function useDeleteUser() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error, response } = await api.DELETE("/api/admin/users/{user_id}", { params: { path: { user_id: id } } });
+      if (!response.ok) throw new ApiError(errorCode(error));
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: USERS_KEY }),
   });
 }
 
@@ -242,7 +256,11 @@ export function UsersPage() {
   const users = useUsers();
   const [editing, setEditing] = useState<User | "new" | null>(null);
   const [resetting, setResetting] = useState<User | null>(null);
+  const [deleting, setDeleting] = useState<User | null>(null);
+  const [showInactive, setShowInactive] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const remove = useDeleteUser();
+  const shown = visible(users.data, showInactive);
 
   function open(action: () => void) {
     setNotice(null);
@@ -255,6 +273,7 @@ export function UsersPage() {
         <Title order={2}>{t("nav.users")}</Title>
         <Button onClick={() => open(() => setEditing("new"))}>{t("users.new")}</Button>
       </Group>
+      <ShowInactiveSwitch label={t("users.showInactive")} checked={showInactive} onChange={setShowInactive} />
 
       {notice && (
         <Alert color="green" withCloseButton closeButtonLabel={t("common.close")} onClose={() => setNotice(null)}>
@@ -281,7 +300,7 @@ export function UsersPage() {
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
-              {users.data.map((u) => (
+              {shown.map((u) => (
                 <Table.Tr key={u.id}>
                   <Table.Td>
                     <Text ff="monospace">{u.username}</Text>
@@ -316,6 +335,11 @@ export function UsersPage() {
                       <Button size="xs" variant="subtle" onClick={() => open(() => setResetting(u))}>
                         {t("users.resetPassword")}
                       </Button>
+                      {u.deletable && (
+                        <Button size="xs" variant="subtle" color="red" onClick={() => open(() => setDeleting(u))}>
+                          {t("common.delete")}
+                        </Button>
+                      )}
                     </Group>
                   </Table.Td>
                 </Table.Tr>
@@ -326,6 +350,17 @@ export function UsersPage() {
       )}
 
       {editing && <UserForm user={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
+      {deleting && (
+        <ConfirmDeleteModal
+          title={t("users.deleteTitle", { username: deleting.username })}
+          warning={t("users.deleteWarning", { username: deleting.username })}
+          onConfirm={async () => {
+            await remove.mutateAsync(deleting.id);
+            setNotice(t("users.deleted", { username: deleting.username }));
+          }}
+          onClose={() => setDeleting(null)}
+        />
+      )}
       {resetting && (
         <ResetPasswordForm
           user={resetting}

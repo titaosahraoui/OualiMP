@@ -54,6 +54,8 @@ class IdentityError(DomainError):
         "plant_code_taken": 409,
         "username_taken": 409,
         "last_admin": 409,
+        "in_use": 409,
+        "cannot_delete_self": 409,
     }
 
 

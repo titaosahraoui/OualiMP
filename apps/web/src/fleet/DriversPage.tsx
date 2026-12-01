@@ -4,13 +4,18 @@ import { useTranslation } from "react-i18next";
 
 import { ApiError, errorMessage } from "../api/errors";
 import { DriverForm } from "./DriverForm";
-import { useCanManage, useDrivers, useUpdateDriver, type Driver } from "./queries";
+import { useCanDelete, useCanManage, useDeleteDriver, useDrivers, useUpdateDriver, type Driver } from "./queries";
+import { ConfirmDeleteModal } from "../ui/ConfirmDeleteModal";
+import { ShowInactiveSwitch, visible } from "../ui/ShowInactive";
 import { TableScroll } from "../ui/TableScroll";
 
-function DriverRow({ driver, onEdit, onError }: { driver: Driver; onEdit: () => void; onError: (message: string | null) => void }) {
+type RowProps = { driver: Driver; onEdit: () => void; onDelete: () => void; onError: (message: string | null) => void };
+
+function DriverRow({ driver, onEdit, onDelete, onError }: RowProps) {
   const { t } = useTranslation();
   const update = useUpdateDriver(driver.id);
   const canManage = useCanManage()(driver.home_plant_id);
+  const canDelete = useCanDelete()(driver);
 
   async function toggle() {
     onError(null);
@@ -41,6 +46,11 @@ function DriverRow({ driver, onEdit, onError }: { driver: Driver; onEdit: () => 
           <Button size="xs" variant="subtle" color={driver.active ? "red" : "green"} loading={update.isPending} onClick={toggle}>
             {driver.active ? t("fleet.deactivate") : t("fleet.reactivate")}
           </Button>
+          {canDelete && (
+            <Button size="xs" variant="subtle" color="red" onClick={onDelete}>
+              {t("common.delete")}
+            </Button>
+          )}
         </Group>
         )}
       </Table.Td>
@@ -52,7 +62,11 @@ export function DriversPage() {
   const { t } = useTranslation();
   const drivers = useDrivers();
   const [editing, setEditing] = useState<Driver | "new" | null>(null);
+  const [deleting, setDeleting] = useState<Driver | null>(null);
+  const [showInactive, setShowInactive] = useState(false);
   const [rowError, setRowError] = useState<string | null>(null);
+  const remove = useDeleteDriver();
+  const shown = visible(drivers.data, showInactive);
 
   return (
     <Stack>
@@ -60,6 +74,7 @@ export function DriversPage() {
         <Title order={2}>{t("nav.drivers")}</Title>
         <Button onClick={() => setEditing("new")}>{t("fleet.drivers.new")}</Button>
       </Group>
+      <ShowInactiveSwitch label={t("fleet.showInactive")} checked={showInactive} onChange={setShowInactive} />
 
       {drivers.isError && (
         <Alert color="red" role="alert">
@@ -72,8 +87,8 @@ export function DriversPage() {
         </Alert>
       )}
 
-      {drivers.data?.length === 0 && <Text c="dimmed">{t("fleet.drivers.empty")}</Text>}
-      {drivers.data && drivers.data.length > 0 && (
+      {drivers.data && shown.length === 0 && <Text c="dimmed">{t("fleet.drivers.empty")}</Text>}
+      {shown.length > 0 && (
         <TableScroll minWidth={640}>
           <Table striped highlightOnHover>
             <Table.Thead>
@@ -87,8 +102,14 @@ export function DriversPage() {
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
-              {drivers.data.map((d) => (
-                <DriverRow key={d.id} driver={d} onEdit={() => setEditing(d)} onError={setRowError} />
+              {shown.map((d) => (
+                <DriverRow
+                  key={d.id}
+                  driver={d}
+                  onEdit={() => setEditing(d)}
+                  onDelete={() => setDeleting(d)}
+                  onError={setRowError}
+                />
               ))}
             </Table.Tbody>
           </Table>
@@ -101,6 +122,14 @@ export function DriversPage() {
         onClose={() => setEditing(null)}
         onSaved={() => undefined}
       />
+      {deleting && (
+        <ConfirmDeleteModal
+          title={t("fleet.deleteTitle", { name: deleting.full_name })}
+          warning={t("fleet.deleteWarning", { name: deleting.full_name })}
+          onConfirm={() => remove.mutateAsync(deleting.id)}
+          onClose={() => setDeleting(null)}
+        />
+      )}
     </Stack>
   );
 }

@@ -14,6 +14,7 @@ from oualimp.modules.identity.models import Plant, Role, User
 from oualimp.modules.identity.passwords import hash_password
 from oualimp.modules.identity.service import IdentityError, check_password, validate_username
 from oualimp.modules.identity.sessions import revoke_user_sessions
+from oualimp.references import USERS, is_referenced, referenced_ids
 
 
 def list_users(db: Session) -> list[User]:
@@ -150,3 +151,24 @@ def reset_password(db: Session, user_id: uuid.UUID, password: str, *, actor: Cur
     db.flush()
     revoke_user_sessions(db, user.id)
     audit(db, actor, "user.password_reset", "user", user.id, {"username": user.username})
+
+
+def in_use_ids(db: Session, users: Sequence[User]) -> set[uuid.UUID]:
+    """Which of `users` acted on record (journal, Orders, payments...): one query for the whole list."""
+    return referenced_ids(db, USERS, [u.id for u in users])
+
+
+def delete_user(db: Session, user_id: uuid.UUID, *, actor: CurrentUser) -> None:
+    """Hard-delete an account that never did anything on record; otherwise it is deactivated instead.
+    Its sessions and push subscriptions go with it (ON DELETE CASCADE)."""
+    if user_id == actor.id:
+        raise IdentityError("cannot_delete_self")
+    user = _load_for_access_change(db, user_id)
+    if user.role is Role.ADMIN and user.active and not _another_active_admin_exists(db, user):
+        raise IdentityError("last_admin")
+    if is_referenced(db, USERS, user.id):
+        raise IdentityError("in_use")
+    snapshot = {"username": user.username, **_snapshot(user)}
+    db.delete(user)
+    db.flush()
+    audit(db, actor, "user.deleted", "user", user_id, snapshot)

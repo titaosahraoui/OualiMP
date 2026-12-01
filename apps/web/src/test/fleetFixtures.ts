@@ -22,6 +22,7 @@ export const TRUCK: Vehicle = {
   out_of_service: false,
   out_of_service_since: null,
   out_of_service_reason: null,
+  deletable: false,
 };
 export const RENTED_TRUCK: Vehicle = {
   ...TRUCK,
@@ -45,6 +46,7 @@ export const DRIVER: Driver = {
   home_plant_id: "pl1",
   home_plant_code: "P1",
   active: true,
+  deletable: false,
 };
 export const INACTIVE_DRIVER: Driver = { ...DRIVER, id: "d-2", full_name: "Ancien Chauffeur", active: false };
 
