@@ -14,10 +14,12 @@ from oualimp.modules.identity.passwords import (
 )
 from oualimp.modules.identity.plants import get_plant
 from oualimp.modules.identity.service import IdentityError, acting_admin, create_admin, normalize_username
+from oualimp.modules.identity.sessions import COOKIE_NAME as SESSION_COOKIE
 from oualimp.modules.identity.sessions import UserSession, revoke_user_sessions
 
 __all__ = [
     "MAX_PASSWORD_LENGTH",
+    "SESSION_COOKIE",
     "MIN_PASSWORD_LENGTH",
     "CurrentUser",
     "IdentityError",

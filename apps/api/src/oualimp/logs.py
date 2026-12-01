@@ -21,7 +21,8 @@ REQUEST_ID_HEADER = "X-Request-ID"
 # An ID sent by the client (or a proxy) is kept only if it is short and harmless to log.
 _VALID_REQUEST_ID = re.compile(r"[A-Za-z0-9._-]{1,128}")
 # Health checks run every few seconds: logged only when they fail.
-_QUIET_PATHS = ("/api/health",)
+HEALTH_PATH_PREFIX = "/api/health"
+_QUIET_PATHS = (HEALTH_PATH_PREFIX,)
 
 request_id_var: contextvars.ContextVar[str | None] = contextvars.ContextVar("request_id", default=None)
 

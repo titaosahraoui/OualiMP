@@ -23,6 +23,7 @@ it("unauthenticated user is sent to the login page", async () => {
 it.each([
   [401, "invalid_credentials", "Nom d'utilisateur ou mot de passe incorrect"],
   [423, "account_locked", "Compte bloqué pendant 15 minutes après 5 tentatives échouées"],
+  [429, "rate_limited", "Trop de requêtes, réessayez dans une minute"],
   [422, "invalid_request", "Requête invalide, vérifiez les champs"],
   [500, "something_new", "Une erreur inattendue s'est produite"],
 ])("shows the French message for %s %s", async (status, detail, message) => {

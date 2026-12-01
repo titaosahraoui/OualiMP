@@ -15,6 +15,11 @@ class Settings(BaseSettings):
     company_name: str = "OualiMP"  # printed on Receipts
     log_level: str = "INFO"
 
+    # Requests per minute (issue #89): login per client IP; reads and writes per session.
+    rate_limit_login_per_minute: int = 10
+    rate_limit_reads_per_minute: int = 600
+    rate_limit_writes_per_minute: int = 120
+
     # Web Push to the Admins (ADR 0005). Push is off (nothing sent, one log line) while the keys are unset.
     vapid_public_key: str | None = None
     vapid_private_key: str | None = None
