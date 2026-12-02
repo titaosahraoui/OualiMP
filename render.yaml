@@ -51,9 +51,14 @@ services:
   - type: web
     name: oualimp
     runtime: static
-    buildCommand: corepack enable && pnpm install --frozen-lockfile && VITE_BUILD_ID=$RENDER_GIT_COMMIT pnpm --filter web build
+    # No `corepack enable`: Render's build image has a read-only /usr/bin. Render already installs with
+    # the pnpm named in package.json; the install here only re-checks the lockfile.
+    buildCommand: pnpm install --frozen-lockfile && VITE_BUILD_ID=$RENDER_GIT_COMMIT pnpm --filter web build
     staticPublishPath: ./apps/web/dist
     branch: Prod
+    envVars:
+      - key: NODE_VERSION  # CI's major version (.github/workflows/ci.yml)
+        value: "22"
     autoDeployTrigger: "off"
     # In order. Existing files (/assets/*, /sw.js, ...) are served before any rule applies.
     routes:
