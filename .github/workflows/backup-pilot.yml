@@ -2,7 +2,8 @@ name: backup-pilot
 
 # Nightly backup of the pilot's Neon database (ADR 0007, runbook §9): the audit head and a pg_dump,
 # both encrypted with age to BACKUP_AGE_RECIPIENT (a public key), kept 30 days as this run's artifact.
-# A red run means no backup that night: GitHub e-mails the repository admins.
+# A red run means no backup that night. GitHub e-mails it to whoever last changed the cron line (runbook §9).
+# As the owner, like the migrations: the application role cannot read alembic_version.
 on:
   schedule:
     - cron: "30 0 * * *"  # 01:30 in Algiers (UTC+1, no daylight saving)

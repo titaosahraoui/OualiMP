@@ -65,3 +65,21 @@ def test_the_cap_is_a_setting(db):
     with make_test_client(db, Settings(max_body_bytes=100)) as c:
         r = c.post("/api/auth/login", content=json_body(101), headers={"Content-Type": "application/json"})
         assert (r.status_code, r.json()) == TOO_LARGE
+
+
+def test_an_oversize_body_spends_no_rate_limit_budget(db):
+    """Mounted outside the rate limit: refusing a huge body costs the client's login budget nothing."""
+    from fastapi.testclient import TestClient
+
+    from oualimp.config import Settings
+    from oualimp.db import get_db
+    from oualimp.main import create_app
+
+    app = create_app(Settings(rate_limit_login_per_minute=2))
+    app.dependency_overrides[get_db] = lambda: db
+    c = TestClient(app, client=("203.0.113.7", 50000))
+    for _ in range(5):
+        r = c.post("/api/auth/login", content=b"x" * (MIB + 1), headers={"Content-Type": "application/json"})
+        assert (r.status_code, r.json()) == TOO_LARGE
+    r = c.post("/api/auth/login", json={"username": "nobody", "password": "wrong"})
+    assert (r.status_code, r.json()) == (401, {"detail": "invalid_credentials"})

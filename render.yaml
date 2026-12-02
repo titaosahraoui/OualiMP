@@ -40,12 +40,6 @@ services:
         sync: false
       - key: OUALIMP_LOG_LEVEL
         value: INFO
-      - key: OUALIMP_RATE_LIMIT_LOGIN_PER_MINUTE
-        value: "10"
-      - key: OUALIMP_RATE_LIMIT_READS_PER_MINUTE
-        value: "600"
-      - key: OUALIMP_RATE_LIMIT_WRITES_PER_MINUTE
-        value: "120"
       - key: OUALIMP_VAPID_PUBLIC_KEY
         sync: false
       - key: OUALIMP_VAPID_PRIVATE_KEY

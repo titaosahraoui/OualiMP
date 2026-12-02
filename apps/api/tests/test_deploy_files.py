@@ -196,3 +196,10 @@ def test_the_web_app_caches_like_caddy():
     for path in ("/sw.js", "/manifest.webmanifest", "/registerSW.js"):
         assert static_headers(path) == {"Cache-Control": "no-cache"}, path
     assert static_headers("/assets/*") == {"Cache-Control": "public, max-age=31536000, immutable"}
+
+
+def test_a_failed_pilot_deploy_fails_its_job():
+    """The deploy step pipes through tee: without pipefail (the default shell has none) a failure ends green."""
+    workflow = yaml.safe_load((REPO / ".github" / "workflows" / "deploy-pilot.yml").read_text(encoding="utf-8"))
+    (step,) = [s for s in workflow["jobs"]["deploy"]["steps"] if "deploy-pilot.sh" in s.get("run", "")]
+    assert step["shell"] == "bash"  # GitHub runs an explicit `bash` with -eo pipefail

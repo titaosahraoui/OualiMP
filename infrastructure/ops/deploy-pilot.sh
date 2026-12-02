@@ -28,20 +28,20 @@ fail() { echo "error: $*" >&2; exit 1; }
 
 echo "== migrating the database"
 (cd "$repo/apps/api" && sh "$repo/infrastructure/docker/api-migrate.sh") || fail "migration failed: nothing deployed"
-head="$(cd "$repo/apps/api" && alembic current 2> /dev/null | tail -1)" || head="unknown"
-echo "migration head: $head"
+migration_head="$(cd "$repo/apps/api" && alembic current 2> /dev/null | tail -1)"
+echo "migration head: ${migration_head:-unknown}"
 
 echo "== deploying the API"
-answer="$(curl -fsS -X POST "$RENDER_API_DEPLOY_HOOK&ref=$DEPLOY_SHA")" || fail "the API deploy hook failed"
-deploy_id="$(printf '%s' "$answer" | sed -n 's/.*"id" *: *"\(dep-[^"]*\)".*/\1/p')"
+hook_reply="$(curl -fsS -X POST "$RENDER_API_DEPLOY_HOOK&ref=$DEPLOY_SHA")" || fail "the API deploy hook failed"
+deploy_id="$(printf '%s' "$hook_reply" | sed -n 's/.*"id" *: *"\(dep-[^"]*\)".*/\1/p')"
 [ -n "$deploy_id" ] || fail "the API deploy hook did not answer with a deploy id"
 echo "API deploy $deploy_id started"
 
 waited=0
 while :; do
-  answer="$(curl -fsS -H "Authorization: Bearer $RENDER_API_KEY" -H "Accept: application/json" \
-    "https://api.render.com/v1/services/$RENDER_API_SERVICE_ID/deploys/$deploy_id")" || answer=""
-  status="$(printf '%s' "$answer" | sed -n 's/.*"status" *: *"\([a-z_]*\)".*/\1/p')"
+  deploy_json="$(curl -fsS -H "Authorization: Bearer $RENDER_API_KEY" -H "Accept: application/json" \
+    "https://api.render.com/v1/services/$RENDER_API_SERVICE_ID/deploys/$deploy_id")" || deploy_json=""
+  status="$(printf '%s' "$deploy_json" | sed -n 's/.*"status" *: *"\([a-z_]*\)".*/\1/p')"
   case "$status" in
     live) break ;;
     *failed | canceled | deactivated) fail "API deploy $deploy_id ended $status: the web app was not deployed" ;;
@@ -58,4 +58,4 @@ echo "$SITE_URL/api/health ok"
 
 echo "== deploying the web app"
 curl -fsS -X POST "$RENDER_WEB_DEPLOY_HOOK&ref=$DEPLOY_SHA" > /dev/null || fail "the web app deploy hook failed"
-echo "deployed $DEPLOY_SHA: migration head $head; web app deploy started"
+echo "deployed $DEPLOY_SHA: migration head ${migration_head:-unknown}; web app deploy started"

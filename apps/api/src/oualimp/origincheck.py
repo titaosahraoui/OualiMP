@@ -52,14 +52,14 @@ class OriginCheckMiddleware:
         self.app = app
         self.allowed = {normalised_origin(o) for o in allowed_origins}  # checked when Settings load
 
-    def _allowed(self, origin: str, host: str) -> bool:
+    def _passes(self, origin: str, host: str) -> bool:
         return _same_origin(origin, host) or (origin != "null" and normalised_origin(origin) in self.allowed)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] == "http" and scope["method"] not in SAFE_METHODS and scope["path"].startswith("/api/"):
             headers = Headers(scope=scope)
             origin = headers.get("origin")
-            if origin is not None and not self._allowed(origin, headers.get("host", "")):
+            if origin is not None and not self._passes(origin, headers.get("host", "")):
                 await JSONResponse({"detail": "origin_forbidden"}, status_code=403)(scope, receive, send)
                 return
         await self.app(scope, receive, send)

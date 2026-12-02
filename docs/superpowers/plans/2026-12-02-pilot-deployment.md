@@ -79,7 +79,7 @@ Throwaway, on Render free with a throwaway Neon database; nothing is merged exce
 - [x] `Settings.db_sslmode: str | None = None`; when set, passed as `query={"sslmode": ...}` in both URLs built from parts. Test: `require` appears in `database_url` and `migration_database_url`; unset → URLs unchanged.
 - [x] `render.yaml`:
   - `oualimp-api`: `type: web`, `runtime: docker`, `dockerfilePath: ./infrastructure/docker/api.Dockerfile`, `dockerContext: .`, `plan: free`, `region: frankfurt`, `healthCheckPath: /api/health`, auto-deploy **off** (check the field name in Render's current Blueprint spec: `autoDeployTrigger: off` or `autoDeploy: false`). Env: `OUALIMP_DB_HOST`, `OUALIMP_DB_USER=oualimp_app`, `OUALIMP_DB_PASSWORD` (`sync: false`), `OUALIMP_DB_NAME=oualimp`, `OUALIMP_DB_SSLMODE=require`, `OUALIMP_COOKIE_SECURE=true`, `OUALIMP_API_DOCS=false`, `OUALIMP_ALLOWED_ORIGINS=["https://oualimp.onrender.com"]`, `OUALIMP_COMPANY_NAME`, rate limits, `OUALIMP_VAPID_*` (`sync: false`). Render injects `PORT`: make the entrypoint use `--port ${PORT:-8000}`.
-  - `oualimp` (static): `runtime: static`, `region: frankfurt`, `buildCommand: corepack enable && pnpm install --frozen-lockfile && VITE_BUILD_ID=$RENDER_GIT_COMMIT pnpm --filter web build`, `staticPublishPath: apps/web/dist`, auto-deploy off.
+  - `oualimp` (static): `runtime: static` (no `region`: static sites are served from Render's CDN), `buildCommand: corepack enable && pnpm install --frozen-lockfile && VITE_BUILD_ID=$RENDER_GIT_COMMIT pnpm --filter web build`, `staticPublishPath: apps/web/dist`, auto-deploy off.
   - Routes, in order: rewrite `/api/*` → `https://oualimp-api.onrender.com/api/*`; rewrite `/*` → `/index.html` (existing files win before rules, so `/assets/*`, `/sw.js` are served as files).
   - Headers, copied from the Caddyfile: on `/*` — `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Content-Security-Policy-Report-Only` (same value), `Permissions-Policy`, `Strict-Transport-Security`; `Cache-Control: no-cache` on `/sw.js`, `/manifest.webmanifest`, `/registerSW.js`; `Cache-Control: public, max-age=31536000, immutable` on `/assets/*`.
 - [x] `test_deploy_files.py`: parse `render.yaml`; no `MIGRATION`/owner variable and no `POSTGRES_PASSWORD` on any service; `OUALIMP_DB_USER` is `oualimp_app`; the static headers' CSP equals the Caddyfile's (one source of truth checked by test); the API rewrite comes before the SPA fallback.
@@ -113,6 +113,8 @@ Throwaway, on Render free with a throwaway Neon database; nothing is merged exce
 - [ ] Record in the password manager: Neon owner + app passwords, `age` private key, VAPID private key, account logins.
 
 ### Task 9: First deploy and first data
+
+> **Blocked until Task 1 has run and Task 3 is closed** (done or written off by Task 1's findings): the login throttle's key may be forgeable through Render's proxy until then.
 
 - [ ] Run *deploy-pilot* by hand (`workflow_dispatch`). Check: migration head printed; `GET https://oualimp.onrender.com/api/health` 200; `/docs` 404.
 - [ ] From a PC, with a temporary `apps/api/.env` (`OUALIMP_DB_HOST`, `OUALIMP_DB_SSLMODE=require`, `OUALIMP_DB_USER=oualimp_app`, `OUALIMP_DB_PASSWORD`): `uv run oualimp create-admin --username … --full-name …`; then `uv run oualimp import-customers <file.csv> --by <admin>` **without** `--commit`, read the report, then with `--commit`. Delete the `.env`.
