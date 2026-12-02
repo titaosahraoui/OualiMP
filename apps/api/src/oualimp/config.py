@@ -14,6 +14,9 @@ class Settings(BaseSettings):
     cookie_secure: bool = False
     company_name: str = "OualiMP"  # printed on Receipts
     log_level: str = "INFO"
+    # /docs, /redoc and /openapi.json (issue #93): on in dev, off in production (compose.prod.yml).
+    # `export_openapi` / `pnpm gen:contracts` build the schema in-process and work either way.
+    api_docs: bool = True
 
     # Requests per minute (issue #89): login per client IP; reads and writes per session.
     rate_limit_login_per_minute: int = 10

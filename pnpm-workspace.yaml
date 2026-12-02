@@ -6,3 +6,10 @@ allowBuilds:
   esbuild: true
   msw: false
   sharp: true
+
+# `pnpm audit --prod --audit-level high` in CI (issue #94). Each entry: date added, why it is safe for now, and the way out.
+auditConfig:
+  ignoreGhsas:
+    # 2026-12-02 react-router <7.18.3 ReDoS in matchPath: client-side only, so a crafted URL can at worst
+    # hang the tab that opened it. No 6.x fix; remove once the web app is on react-router 7 (issue #103).
+    - GHSA-x8j4-g9rr-8j87

@@ -78,3 +78,21 @@ def test_caddy_sends_the_agreed_csp_report_only_and_permissions_policy():
     caddy = (DOCKER / "Caddyfile").read_text(encoding="utf-8")
     assert f'Content-Security-Policy-Report-Only "{CSP}"' in caddy
     assert 'Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"' in caddy
+
+
+def test_production_serves_no_api_docs():
+    """Issue #93: no /docs, /redoc or /openapi.json in production; fixed here, not left to .env."""
+    assert compose()["services"]["api"]["environment"]["OUALIMP_API_DOCS"] == "false"
+
+
+def test_caddy_caps_api_request_bodies_at_1mb():
+    """Issue #93: an oversize body is refused (413) before it reaches the API."""
+    caddy = (DOCKER / "Caddyfile").read_text(encoding="utf-8")
+    api_block = caddy.split("handle /api/* {", 1)[1].split("reverse_proxy", 1)[0]  # the /api block, before the proxy
+    assert "request_body {" in api_block and "max_size 1MB" in api_block
+
+
+def test_smoke_test_checks_the_body_cap():
+    """Issue #93: the cap is also checked against the running stack, not only read from the Caddyfile."""
+    smoke = (DOCKER / "smoke.sh").read_text(encoding="utf-8")
+    assert "head -c 2000000" in smoke and '"$status" = "413"' in smoke

@@ -42,6 +42,8 @@ jobs:
           enable-cache: true
           cache-dependency-glob: apps/api/uv.lock
       - run: uv sync --frozen
+      # Known advisories in the locked dependencies fail the build (issue #94). The app itself is not on PyPI.
+      - run: uv run pip-audit --skip-editable
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       # One test database per xdist worker (tests/conftest.py); a file stays on one worker.
@@ -58,6 +60,9 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # Issue #94: a high or critical advisory in what ships fails the build. Dev-only tools (vitest,
+      # Playwright, the PWA build plugins) are left to Dependabot; dated ignores: pnpm-workspace.yaml.
+      - run: pnpm audit --prod --audit-level high
       - run: pnpm --filter web typecheck
       - run: pnpm --filter web test
 
