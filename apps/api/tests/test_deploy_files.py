@@ -226,3 +226,12 @@ def test_the_pilot_deploys_from_the_prod_branch():
     assert deploy[True]["workflow_run"]["branches"] == ["Prod"]
     (checkout,) = [s for s in deploy["jobs"]["deploy"]["steps"] if s.get("uses", "").startswith("actions/checkout")]
     assert checkout["with"]["ref"].endswith("|| 'Prod' }}")  # a manual run without a ref deploys Prod's head
+
+
+def test_the_restore_check_picks_the_newest_backup_from_the_plain_run_list():
+    """`gh run list --status success` uses GitHub's lagging search: it returned the previous backup."""
+    steps = yaml.safe_load((REPO / ".github/workflows/restore-check-pilot.yml").read_text(encoding="utf-8"))["jobs"]
+    script = next(st["run"] for job in steps.values() for st in job["steps"] if st.get("name") == "Download the backup")
+    command = " ".join(line for line in script.splitlines() if not line.lstrip().startswith("#"))
+    assert "--status" not in command
+    assert 'select(.conclusion == "success")' in script
