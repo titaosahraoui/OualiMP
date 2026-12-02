@@ -1,3 +1,4 @@
+import pytest
 from conftest import client_as
 from concrete.helpers import make_order
 from helpers import cancel, deposit
@@ -157,3 +158,26 @@ def test_only_an_admin_may_cancel_a_top_up_that_went_against_a_debt(
     assert cancel(cashier_client, d, "Erreur de saisie").json() == {"detail": "top_up_in_use"}
     assert cancel(manager_client, d, "Erreur de saisie").json() == {"detail": "top_up_in_use"}
     assert balance_of(cashier_client, customer) == "-18324.00"
+
+
+@pytest.mark.parametrize("decided_cash", [False, True], ids=["decision_pending", "cash_refund_queued"])
+def test_an_admin_cannot_cancel_a_top_up_held_for_a_refund(
+    agent_client, cashier_client, admin_client, db, customer, decided_cash
+):
+    """Issue #101. The top-up was spent by an Account Debit on an Order that was then cancelled: all that
+    was paid toward it is held for the Customer (a pending Refund Decision, or a cash Refund queued at the
+    desk). Taking the top-up back would leave the Account below what the company owes back."""
+    d = deposit(cashier_client, customer, amount="1000.00").json()
+    o = make_order(agent_client, db, customer)  # total 23 324.00, awaiting payment
+    pay = f"/api/orders/{o['id']}/payments"
+    assert cashier_client.post(pay, json={"method": "cash", "amount": "10000.00"}).status_code == 201
+    assert cashier_client.post(pay, json={"method": "account_debit", "amount": "1000.00"}).status_code == 201
+    r = agent_client.post(f"/api/orders/{o['id']}/cancel", json={"reason": "Abandon du client"})
+    assert r.status_code == 200, r.json()
+    (decision,) = admin_client.get("/api/refund-decisions").json()
+    assert (decision["source"], decision["amount"]) == ("cancellation", "11000.00")
+    if decided_cash:
+        assert admin_client.post(f"/api/refund-decisions/{decision['id']}/cash").status_code == 200
+
+    assert cancel(admin_client, d, "Erreur de saisie").json() == {"detail": "top_up_in_use"}
+    assert balance_of(cashier_client, customer) == "11000.00"
