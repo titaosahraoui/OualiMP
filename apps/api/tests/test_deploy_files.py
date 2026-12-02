@@ -185,6 +185,16 @@ def test_the_web_app_is_built_with_the_deployed_commit_as_build_id():
     assert web["staticPublishPath"] == "./apps/web/dist"
 
 
+def test_the_web_app_builds_on_renders_image_with_cis_node():
+    """Render's build image has a read-only /usr/bin, so `corepack enable` fails there; Render already
+    installs with the pnpm named in package.json. Node is pinned to CI's major version."""
+    web = blueprint()["oualimp"]
+    assert "corepack" not in web["buildCommand"]
+    env = {v["key"]: v.get("value") for v in web["envVars"]}
+    ci = (REPO / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    assert env["NODE_VERSION"] == "22" and "node-version: 22" in ci
+
+
 def test_the_web_app_sends_the_caddyfile_security_headers():
     """One source of truth: the Caddyfile. The CSP (Report-Only, issue #92) must not drift between the two."""
     caddy = caddy_site_headers()
