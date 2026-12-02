@@ -11,6 +11,7 @@ from oualimp.config import Settings, get_settings
 from oualimp.db import get_db, get_sessionmaker
 from oualimp.errors import DomainError
 from oualimp.logs import RequestContextMiddleware, configure_logging
+from oualimp.origincheck import OriginCheckMiddleware
 from oualimp.ratelimit import RateLimitMiddleware, RateLimits
 
 from oualimp.modules.accounts import router as accounts_router
@@ -42,6 +43,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         reads=settings.rate_limit_reads_per_minute,
         writes=settings.rate_limit_writes_per_minute,
     )
+    app.add_middleware(OriginCheckMiddleware)  # issue #91; runs after the rate limit
     app.add_middleware(RateLimitMiddleware, limits=limits)
     app.add_middleware(RequestContextMiddleware)
 
