@@ -23,7 +23,7 @@ jobs:
     environment: pilot
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install pg_dump 16 and age
         run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends postgresql-client-16 age
       - name: Back up
