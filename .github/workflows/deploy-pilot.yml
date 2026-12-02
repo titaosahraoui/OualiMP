@@ -1,17 +1,17 @@
 name: deploy-pilot
 
-# The pilot on Render + Neon (ADR 0007, runbook §9). After CI passes on main, or by hand to redeploy a
-# commit: migrate Neon as the owner, then the API, then the web app (infrastructure/ops/deploy-pilot.sh).
+# The pilot on Render + Neon (ADR 0007, runbook §9). After CI passes on Prod (a release is a merge of main
+# into Prod), or by hand to redeploy a commit: migrate Neon as the owner, then the API, then the web app (infrastructure/ops/deploy-pilot.sh).
 # The owner password exists only here and in Neon, never in Render (ADR 0003).
 on:
   workflow_run:
     workflows: [CI]
     types: [completed]
-    branches: [main]
+    branches: [Prod]
   workflow_dispatch:
     inputs:
       ref:
-        description: Commit to deploy (default the head of main). An older commit than the database's migrations fails at the migration step and deploys nothing.
+        description: Commit to deploy (default the head of Prod). An older commit than the database's migrations fails at the migration step and deploys nothing.
         required: false
 
 # One deploy at a time and never cancelled midway: two merges in a row cannot interleave migrations.
@@ -36,7 +36,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           # The commit CI tested, not whatever main points to now.
-          ref: ${{ inputs.ref || github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ inputs.ref || github.event.workflow_run.head_sha || 'Prod' }}
       - uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true

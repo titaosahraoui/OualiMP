@@ -3,7 +3,7 @@
 #
 # - Never rename `oualimp`: its name is the app's permanent address (https://oualimp.onrender.com);
 #   installed apps and push subscriptions are tied to it.
-# - Auto-deploy is off on both: the GitHub Actions workflow deploy-pilot migrates Neon first (as the
+# - Both follow the Prod branch (a release merges main into Prod). Auto-deploy is off on both: the GitHub Actions workflow deploy-pilot migrates Neon first (as the
 #   owner, a password Render never gets: ADR 0003), then calls the deploy hooks.
 # - `sync: false` values are entered in the Render dashboard, never written here.
 services:
@@ -14,6 +14,7 @@ services:
     region: frankfurt
     dockerfilePath: ./infrastructure/docker/api.Dockerfile
     dockerContext: .
+    branch: Prod
     healthCheckPath: /api/health
     autoDeployTrigger: "off"
     envVars:
@@ -52,6 +53,7 @@ services:
     runtime: static
     buildCommand: corepack enable && pnpm install --frozen-lockfile && VITE_BUILD_ID=$RENDER_GIT_COMMIT pnpm --filter web build
     staticPublishPath: ./apps/web/dist
+    branch: Prod
     autoDeployTrigger: "off"
     # In order. Existing files (/assets/*, /sw.js, ...) are served before any rule applies.
     routes:

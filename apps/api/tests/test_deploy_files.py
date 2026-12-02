@@ -203,3 +203,16 @@ def test_a_failed_pilot_deploy_fails_its_job():
     workflow = yaml.safe_load((REPO / ".github" / "workflows" / "deploy-pilot.yml").read_text(encoding="utf-8"))
     (step,) = [s for s in workflow["jobs"]["deploy"]["steps"] if "deploy-pilot.sh" in s.get("run", "")]
     assert step["shell"] == "bash"  # GitHub runs an explicit `bash` with -eo pipefail
+
+
+def test_the_pilot_deploys_from_the_prod_branch():
+    """main is integration; merging main into Prod is the release. Render, CI and deploy-pilot agree on it."""
+    for name, service in blueprint().items():
+        assert service["branch"] == "Prod", name
+    workflows = REPO / ".github" / "workflows"
+    ci = yaml.safe_load((workflows / "ci.yml").read_text(encoding="utf-8"))
+    assert "Prod" in ci[True]["push"]["branches"]  # PyYAML reads the `on:` key as True
+    deploy = yaml.safe_load((workflows / "deploy-pilot.yml").read_text(encoding="utf-8"))
+    assert deploy[True]["workflow_run"]["branches"] == ["Prod"]
+    (checkout,) = [s for s in deploy["jobs"]["deploy"]["steps"] if s.get("uses", "").startswith("actions/checkout")]
+    assert checkout["with"]["ref"].endswith("|| 'Prod' }}")  # a manual run without a ref deploys Prod's head

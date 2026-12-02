@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, Prod]  # Prod: the pilot deploys after CI passes there (deploy-pilot.yml)
   pull_request:
 
 concurrency:

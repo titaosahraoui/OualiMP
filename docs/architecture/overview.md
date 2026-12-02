@@ -49,7 +49,7 @@ A **modular monolith** on **one VPS** ([ADR 0001](../adr/0001-modular-monolith.m
 | Push | Web Push (VAPID) from the API through `pywebpush`, to `*.push.apple.com` and the FCM and Mozilla endpoints ([ADR 0005](../adr/0005-web-push-notifications.md)) |
 | Auth | Personal accounts, server-side sessions in Postgres, HttpOnly cookie, 30 min idle timeout |
 
-**The pilot runs elsewhere** ([ADR 0007](../adr/0007-pilot-hosting-on-free-managed-services.md)): until an exit trigger is hit, the web build is a free Render static site (`https://oualimp.onrender.com`) whose rewrite forwards `/api/*` to the API, a free Render web service built from the same image, and PostgreSQL is a free Neon project, all in Frankfurt. GitHub Actions migrates as the owner, then deploys (`deploy-pilot`), and backs up (`backup-pilot`, `restore-check-pilot`). `render.yaml` copies Caddy's headers; the VPS above stays the target.
+**The pilot runs elsewhere** ([ADR 0007](../adr/0007-pilot-hosting-on-free-managed-services.md)): until an exit trigger is hit, the web build is a free Render static site (`https://oualimp.onrender.com`) whose rewrite forwards `/api/*` to the API, a free Render web service built from the same image, and PostgreSQL is a free Neon project, all in Frankfurt. GitHub Actions migrates as the owner, then deploys (`deploy-pilot`, after CI passes on the `Prod` branch), and backs up (`backup-pilot`, `restore-check-pilot`). `render.yaml` copies Caddy's headers; the VPS above stays the target.
 
 ## 3. Repository layout
 
