@@ -1,7 +1,7 @@
 from contextlib import nullcontext
 
 import pytest
-from conftest import login, make_user
+from conftest import DEFAULT_PASSWORD, login, make_user
 from sqlalchemy import select
 
 from oualimp.cli import main
@@ -13,7 +13,7 @@ def run(db, *args: str) -> int:
 
 
 def test_create_admin_then_log_in(db, client, capsys):
-    code = run(db, "create-admin", "--username", " Admin ", "--full-name", "Chef Admin", "--password", "password123")
+    code = run(db, "create-admin", "--username", " Admin ", "--full-name", "Chef Admin", "--password", DEFAULT_PASSWORD)
     assert code == 0
     assert "admin" in capsys.readouterr().out
     user = db.scalar(select(User).where(User.username == "admin"))
@@ -22,8 +22,8 @@ def test_create_admin_then_log_in(db, client, capsys):
 
 
 def test_create_admin_refuses_existing_username(db, capsys):
-    run(db, "create-admin", "--username", "admin", "--full-name", "A", "--password", "password123")
-    code = run(db, "create-admin", "--username", "ADMIN", "--full-name", "B", "--password", "password123")
+    run(db, "create-admin", "--username", "admin", "--full-name", "A", "--password", DEFAULT_PASSWORD)
+    code = run(db, "create-admin", "--username", "ADMIN", "--full-name", "B", "--password", DEFAULT_PASSWORD)
     assert code == 1
     assert "already exists" in capsys.readouterr().err
     assert db.scalar(select(User).where(User.username == "admin")).full_name == "A"
@@ -32,7 +32,7 @@ def test_create_admin_refuses_existing_username(db, capsys):
 def test_create_admin_refuses_short_password(db, capsys):
     code = run(db, "create-admin", "--username", "admin", "--full-name", "A", "--password", "short")
     assert code == 1
-    assert "at least 8" in capsys.readouterr().err
+    assert "at least 10" in capsys.readouterr().err
     assert db.scalar(select(User)) is None
 
 
@@ -49,13 +49,13 @@ def test_create_admin_accepts_the_longest_password_login_accepts(db, client):
 
 
 def test_create_admin_prompts_for_password_when_not_given(db, monkeypatch):
-    answers = iter(["password123", "password123"])
+    answers = iter([DEFAULT_PASSWORD, DEFAULT_PASSWORD])
     monkeypatch.setattr("getpass.getpass", lambda prompt="": next(answers))
     assert run(db, "create-admin", "--username", "admin", "--full-name", "A") == 0
 
 
 def test_create_admin_prompt_mismatch_fails(db, monkeypatch, capsys):
-    answers = iter(["password123", "password124"])
+    answers = iter([DEFAULT_PASSWORD, "password124"])
     monkeypatch.setattr("getpass.getpass", lambda prompt="": next(answers))
     assert run(db, "create-admin", "--username", "admin", "--full-name", "A") == 1
     assert "do not match" in capsys.readouterr().err

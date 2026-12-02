@@ -4,7 +4,7 @@ Usage: `uv run oualimp seed` (dev database only). Everything goes through the re
 audit chain, document numbers, ledger and Order statuses stay consistent. One transaction: all or
 nothing. Refuses to run twice (detected by the Plant code `BLD`).
 
-All seeded accounts use the password `password123`.
+All seeded accounts use the password `Ouali-demo-2026`.
 """
 
 from dataclasses import dataclass
@@ -41,7 +41,7 @@ from oualimp.modules.pricing import Admixture, Product, create_price_list
 from oualimp.modules.pricing import catalogue
 from oualimp.modules.pricing.schemas import AdmixtureIn, ProductIn, ProductPatch
 
-PASSWORD = "password123"
+PASSWORD = "Ouali-demo-2026"
 MARKER_PLANT = "BLD"
 D = Decimal
 

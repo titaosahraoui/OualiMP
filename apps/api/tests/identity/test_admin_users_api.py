@@ -3,7 +3,7 @@ import uuid
 import pytest
 from conftest import DEFAULT_PASSWORD, login, make_test_client, make_user
 
-from oualimp.modules.identity import Plant, Role, User
+from oualimp.modules.identity import MIN_PASSWORD_LENGTH, Plant, Role, User
 
 
 @pytest.fixture
@@ -37,7 +37,7 @@ def new_user(c, plant, **over):
     body = {
         "username": "ahmed",
         "full_name": "Ahmed Benali",
-        "password": "password123",
+        "password": DEFAULT_PASSWORD,
         "role": "cashier",
         "plant_ids": [str(plant.id)],
     } | over
@@ -96,10 +96,31 @@ def test_unknown_or_inactive_plant_rejected(admin_client, db, plant):
     assert (r.status_code, r.json()) == (422, {"detail": "plant_invalid"})
 
 
-@pytest.mark.parametrize(("password", "code"), [("short", "password_too_short"), ("x" * 257, "password_too_long")])
-def test_password_length_rules(admin_client, plant, password, code):
+@pytest.mark.parametrize(
+    ("password", "code"),
+    [
+        ("short", "password_too_short"),
+        ("Kz8#vq2Lm", "password_too_short"),  # 9 characters
+        ("x" * 257, "password_too_long"),
+        ("password123", "password_common"),
+        ("Password123", "password_common"),  # the list is compared ignoring case
+        ("qwertyuiop", "password_common"),
+        ("1234567890", "password_common"),
+    ],
+)
+def test_password_rules(admin_client, plant, password, code):
     r = new_user(admin_client, plant, password=password)
     assert (r.status_code, r.json()) == (422, {"detail": code})
+
+
+def test_a_strong_ten_character_password_is_accepted(admin_client, plant):
+    assert new_user(admin_client, plant, password="Kz8#vq2Lm!").status_code == 201
+
+
+def test_reset_password_applies_the_same_rules(admin_client, plant):
+    uid = new_user(admin_client, plant).json()["id"]
+    r = admin_client.post(f"/api/admin/users/{uid}/reset-password", json={"password": "azertyuiop"})
+    assert (r.status_code, r.json()) == (422, {"detail": "password_common"})
 
 
 def test_password_is_stored_exactly_as_typed_including_spaces(admin_client, other_client, plant):
@@ -250,6 +271,22 @@ def test_create_admin_cli_rule_matches_api(db):
     from oualimp.modules.identity import IdentityError, create_admin
 
     with pytest.raises(IdentityError) as e:
-        create_admin(db, username="ah med", full_name="A", password="password123")
+        create_admin(db, username="ah med", full_name="A", password=DEFAULT_PASSWORD)
     assert e.value.code == "username_invalid"
     assert db.query(User).count() == 0
+
+
+def test_a_password_set_before_the_rule_still_logs_in(db, other_client):
+    """The rule applies when a password is set, never at login: existing accounts keep working."""
+    make_user(db, username="ancien", password="password")  # 8 characters and common
+    assert login(other_client, "ancien", "password").status_code == 200
+
+
+def test_the_common_list_holds_only_passwords_the_length_rule_lets_through():
+    """Shorter entries would be dead weight; if MIN_PASSWORD_LENGTH drops, the list must be rebuilt."""
+    from oualimp.modules.identity.passwords import _common_passwords
+
+    common = _common_passwords()
+    assert len(common) == 20_000
+    assert min(map(len, common)) == MIN_PASSWORD_LENGTH
+    assert all(p == p.lower() for p in common)

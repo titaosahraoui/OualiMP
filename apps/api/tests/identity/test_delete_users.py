@@ -1,7 +1,7 @@
 """Hard delete of a user account: Admin only, only for an account that never did anything on record."""
 
 from concrete.helpers import make_order
-from conftest import client_as, login, make_test_client
+from conftest import DEFAULT_PASSWORD, client_as, login, make_test_client
 from fleet.helpers import audited, plant_of, truck
 from sqlalchemy import select
 
@@ -22,7 +22,7 @@ def test_admin_deletes_an_account_that_never_acted(db, admin_client):
         json={
             "username": "ahmed",
             "full_name": "Ahmed Benali",
-            "password": "password123",
+            "password": DEFAULT_PASSWORD,
             "role": "cashier",
             "plant_ids": [str(plant_of(db).id)],
         },

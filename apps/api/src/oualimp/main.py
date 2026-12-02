@@ -11,6 +11,7 @@ from oualimp.config import Settings, get_settings
 from oualimp.db import get_db, get_sessionmaker
 from oualimp.errors import DomainError
 from oualimp.logs import RequestContextMiddleware, configure_logging
+from oualimp.ratelimit import RateLimitMiddleware, RateLimits
 
 from oualimp.modules.accounts import router as accounts_router
 from oualimp.modules.audit import audit_router
@@ -34,6 +35,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings or get_settings()
     configure_logging(app.state.settings.log_level)
     install_notifications(get_sessionmaker())  # Web Push after commit on the request sessions (ADR 0005)
+    # Added before the request-context middleware, so it runs inside it and refusals are logged with an ID.
+    settings = app.state.settings
+    limits = RateLimits(
+        login=settings.rate_limit_login_per_minute,
+        reads=settings.rate_limit_reads_per_minute,
+        writes=settings.rate_limit_writes_per_minute,
+    )
+    app.add_middleware(RateLimitMiddleware, limits=limits)
     app.add_middleware(RequestContextMiddleware)
 
     # Errors are always {"detail": "<snake_case_code>"}; French text lives in the web app.
