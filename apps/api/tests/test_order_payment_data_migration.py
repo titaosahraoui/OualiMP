@@ -13,7 +13,7 @@ from alembic.config import Config
 from sqlalchemy import Engine, create_engine, make_url, text
 from sqlalchemy.orm import Session
 
-from conftest import API_ROOT, client_as, ensure_test_database
+from conftest import API_ROOT, client_as, worker_database_url
 from oualimp.config import get_settings
 from oualimp.modules.identity import Role
 
@@ -101,11 +101,9 @@ def _alembic(url: str) -> Config:
 @pytest.fixture(scope="module")
 def migrated() -> Iterator[tuple[Engine, dict[uuid.UUID, Decimal]]]:
     """A database holding pre-refactor data, migrated to head; yields it and the balances before."""
-    test_url = make_url(get_settings().test_database_url)
-    url = test_url.set(database=f"{test_url.database.removesuffix('_test')}_migration_test")
-    ensure_test_database(url.render_as_string(hide_password=False))
-    rendered = url.render_as_string(hide_password=False)
-    admin = create_engine(test_url, isolation_level="AUTOCOMMIT")
+    rendered = worker_database_url("migration")  # per xdist worker
+    url = make_url(rendered)
+    admin = create_engine(get_settings().test_database_url, isolation_level="AUTOCOMMIT")
     eng = create_engine(rendered)
     try:
         with admin.connect() as conn:

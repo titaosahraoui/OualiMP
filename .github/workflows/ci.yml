@@ -44,7 +44,8 @@ jobs:
       - run: uv sync --frozen
       - run: uv run ruff check .
       - run: uv run ruff format --check .
-      - run: uv run pytest -q
+      # One test database per xdist worker (tests/conftest.py); a file stays on one worker.
+      - run: uv run pytest -q -n auto --dist loadfile
 
   web:
     name: Web (vitest + tsc)
