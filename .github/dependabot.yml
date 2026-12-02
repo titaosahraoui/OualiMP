@@ -1,0 +1,15 @@
+# Weekly dependency updates (issue #94). CI's audit steps fail the build on a high advisory in between.
+version: 2
+updates:
+  - package-ecosystem: uv
+    directory: /apps/api
+    schedule:
+      interval: weekly
+  - package-ecosystem: npm  # the root pnpm workspace: apps/web, packages/*, e2e
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

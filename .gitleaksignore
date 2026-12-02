@@ -1,0 +1,5 @@
+# False positives from gitleaks' generic-api-key rule (issue #94), by fingerprint. Added 2026-12-02.
+# Test Web Push subscription keys: base64 of "testauthsecret".
+50e76e14a61fee5accfaabd0698ca9f1e266324b:e2e/specs/notifications.api.spec.ts:generic-api-key:14
+# A comment quoting the query parameter `pickable=true`.
+ea329ac6a9a2295260ffd145a4779ed4986bd4a3:apps/web/src/test/fleetFixtures.ts:generic-api-key:51

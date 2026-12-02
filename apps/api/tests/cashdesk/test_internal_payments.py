@@ -100,7 +100,10 @@ def test_internal_payment_writes_no_ledger_entry_but_a_receipt_and_an_audit_even
         "0.00",
         "Sarl Ouali",
     )
-    ev = db.scalars(select(AuditEvent).where(AuditEvent.action == "order_payment.recorded")).one()
+    # By this payment: the append-only trail may hold events other tests committed for real.
+    ev = db.scalars(
+        select(AuditEvent).where(AuditEvent.action == "order_payment.recorded", AuditEvent.entity_id == p["id"])
+    ).one()
     assert (ev.data["number"], ev.data["order"], ev.data["method"], ev.data["amount"]) == (
         p["number"],
         o["number"],

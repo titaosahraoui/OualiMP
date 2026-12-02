@@ -1,0 +1,81 @@
+name: restore-check-pilot
+
+# Monthly: restore the newest pilot backup into a throw-away PostgreSQL 16 container, check its audit
+# head and the whole audit chain (oualimp audit-verify), print row counts (ADR 0007, runbook §9).
+# The pilot's Neon database is never touched. Decrypting needs the age private key BACKUP_AGE_KEY:
+# accepted in GitHub because GitHub already holds the owner password; the same script runs from a PC.
+on:
+  schedule:
+    - cron: "0 3 1 * *"
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: The backup-pilot run whose backup to check (default the newest successful one)
+        required: false
+
+permissions:
+  contents: read
+  actions: read  # to download the backup artifact
+
+jobs:
+  restore-check:
+    name: Restore the newest backup and verify it
+    runs-on: ubuntu-24.04
+    environment: pilot
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: oualimp
+          POSTGRES_PASSWORD: restore-check
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U oualimp"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    env:
+      PGHOST: localhost
+      PGPORT: "5432"
+      PGUSER: oualimp
+      PGPASSWORD: restore-check
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: apps/api/uv.lock
+      - name: Install the API (oualimp audit-verify)
+        working-directory: apps/api
+        run: |
+          uv sync --frozen --no-dev
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+      - name: Install pg_restore 16 and age
+        run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends postgresql-client-16 age
+      - name: Download the backup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          run_id="${RUN_ID:-$(gh run list --workflow backup-pilot.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId')}"
+          [ -n "$run_id" ] || { echo "::error::no successful backup-pilot run found"; exit 1; }
+          echo "checking the backup of run $run_id"
+          gh run download "$run_id" --dir backup
+      - name: Restore and verify
+        env:
+          BACKUP_AGE_KEY: ${{ secrets.BACKUP_AGE_KEY }}
+        run: |
+          export BACKUP_AGE_KEY_FILE="$RUNNER_TEMP/age-key.txt"
+          (umask 077 && printf '%s\n' "$BACKUP_AGE_KEY" > "$BACKUP_AGE_KEY_FILE")
+          # The schema grants to the application role; create it so nothing in the dump refers to a missing role.
+          psql -v ON_ERROR_STOP=1 -c "create role oualimp_app nologin"
+          dump="$(find backup -name 'oualimp-*.dump.age' | sort | tail -1)"
+          [ -n "$dump" ] || { echo "::error::the artifact holds no backup"; exit 1; }
+          PATH="/usr/lib/postgresql/16/bin:$PATH" sh infrastructure/ops/restore-check-pilot.sh "$dump"
+      - name: Remove the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/age-key.txt"

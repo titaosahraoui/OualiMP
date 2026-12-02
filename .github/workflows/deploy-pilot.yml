@@ -1,0 +1,72 @@
+name: deploy-pilot
+
+# The pilot on Render + Neon (ADR 0007, runbook §9). After CI passes on Prod (a release is a merge of main
+# into Prod), or by hand to redeploy a commit: migrate Neon as the owner, then the API, then the web app (infrastructure/ops/deploy-pilot.sh).
+# The owner password exists only here and in Neon, never in Render (ADR 0003).
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [Prod]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Commit to deploy (default the head of Prod). An older commit than the database's migrations fails at the migration step and deploys nothing.
+        required: false
+
+# One deploy at a time and never cancelled midway: two merges in a row cannot interleave migrations.
+# (GitHub keeps at most one run waiting; a newer one replaces it, so the newest commit is deployed.)
+concurrency:
+  group: deploy-pilot
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Migrate, then deploy the API, then the web app
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-24.04
+    environment: pilot
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The commit CI tested, not whatever main points to now.
+          ref: ${{ inputs.ref || github.event.workflow_run.head_sha || 'Prod' }}
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: apps/api/uv.lock
+      - name: Install the API (alembic, oualimp)
+        working-directory: apps/api
+        run: |
+          uv sync --frozen --no-dev
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+      - name: Deploy
+        # Explicit `bash` adds -o pipefail (the default shell does not): a failure piped through tee must fail the job.
+        shell: bash
+        env:
+          OUALIMP_DB_HOST: ${{ secrets.NEON_HOST }}
+          OUALIMP_DB_NAME: ${{ vars.NEON_DB_NAME || 'oualimp' }}
+          OUALIMP_DB_SSLMODE: require
+          OUALIMP_DB_USER: oualimp_app
+          OUALIMP_DB_PASSWORD: ${{ secrets.APP_DB_PASSWORD }}
+          OUALIMP_MIGRATION_DB_PASSWORD: ${{ secrets.NEON_OWNER_PASSWORD }}
+          RENDER_API_DEPLOY_HOOK: ${{ secrets.RENDER_API_DEPLOY_HOOK }}
+          RENDER_WEB_DEPLOY_HOOK: ${{ secrets.RENDER_WEB_DEPLOY_HOOK }}
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_API_SERVICE_ID: ${{ secrets.RENDER_API_SERVICE_ID }}
+          SITE_URL: https://oualimp.onrender.com
+        run: |
+          DEPLOY_SHA="$(git rev-parse HEAD)"
+          export DEPLOY_SHA
+          sh infrastructure/ops/deploy-pilot.sh | tee "$RUNNER_TEMP/deploy.log"
+          {
+            echo "### Pilot deployed"
+            echo "- Commit: \`$DEPLOY_SHA\`"
+            echo "- Database: \`$OUALIMP_DB_NAME\`, $(grep '^migration head:' "$RUNNER_TEMP/deploy.log")"
+          } >> "$GITHUB_STEP_SUMMARY"

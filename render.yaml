@@ -1,0 +1,97 @@
+# Render Blueprint for the pilot (ADR 0007): the web app as a free static site, the API as a free
+# web service, PostgreSQL on Neon (not declared here). Checked by apps/api/tests/test_deploy_files.py.
+#
+# - Never rename `oualimp`: its name is the app's permanent address (https://oualimp.onrender.com);
+#   installed apps and push subscriptions are tied to it.
+# - Both follow the Prod branch (a release merges main into Prod). Auto-deploy is off on both: the GitHub Actions workflow deploy-pilot migrates Neon first (as the
+#   owner, a password Render never gets: ADR 0003), then calls the deploy hooks.
+# - `sync: false` values are entered in the Render dashboard, never written here.
+services:
+  - type: web
+    name: oualimp-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./infrastructure/docker/api.Dockerfile
+    dockerContext: .
+    branch: Prod
+    healthCheckPath: /api/health
+    autoDeployTrigger: "off"
+    envVars:
+      # Neon's direct endpoint (not -pooler), as the application role only.
+      - key: OUALIMP_DB_HOST
+        sync: false
+      - key: OUALIMP_DB_USER
+        value: oualimp_app
+      - key: OUALIMP_DB_PASSWORD
+        sync: false
+      # Must match the GitHub variable NEON_DB_NAME that deploy-pilot migrates (runbook §9, restoring).
+      - key: OUALIMP_DB_NAME
+        value: oualimp
+      - key: OUALIMP_DB_SSLMODE
+        value: require
+      - key: OUALIMP_COOKIE_SECURE
+        value: "true"
+      - key: OUALIMP_API_DOCS
+        value: "false"
+      # The web app's rewrite sends the API's own Host; the browser's Origin stays the web app's.
+      - key: OUALIMP_ALLOWED_ORIGINS
+        value: '["https://oualimp.onrender.com"]'
+      - key: OUALIMP_COMPANY_NAME
+        sync: false
+      - key: OUALIMP_LOG_LEVEL
+        value: INFO
+      - key: OUALIMP_VAPID_PUBLIC_KEY
+        sync: false
+      - key: OUALIMP_VAPID_PRIVATE_KEY
+        sync: false
+      - key: OUALIMP_VAPID_SUBJECT
+        sync: false
+
+  - type: web
+    name: oualimp
+    runtime: static
+    buildCommand: corepack enable && pnpm install --frozen-lockfile && VITE_BUILD_ID=$RENDER_GIT_COMMIT pnpm --filter web build
+    staticPublishPath: ./apps/web/dist
+    branch: Prod
+    autoDeployTrigger: "off"
+    # In order. Existing files (/assets/*, /sw.js, ...) are served before any rule applies.
+    routes:
+      - type: rewrite
+        source: /api/*
+        destination: https://oualimp-api.onrender.com/api/*
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    # Copied from infrastructure/docker/Caddyfile; the test keeps them equal.
+    headers:
+      - path: /*
+        name: Strict-Transport-Security
+        value: max-age=31536000
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: Referrer-Policy
+        value: same-origin
+      - path: /*
+        name: Content-Security-Policy-Report-Only
+        value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+      - path: /*
+        name: Permissions-Policy
+        value: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+      - path: /sw.js
+        name: Cache-Control
+        value: no-cache
+      - path: /manifest.webmanifest
+        name: Cache-Control
+        value: no-cache
+      - path: /registerSW.js
+        name: Cache-Control
+        value: no-cache
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable

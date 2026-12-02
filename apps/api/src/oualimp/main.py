@@ -7,10 +7,12 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from oualimp.bodylimit import BodyLimitMiddleware
 from oualimp.config import Settings, get_settings
 from oualimp.db import get_db, get_sessionmaker
 from oualimp.errors import DomainError
 from oualimp.logs import RequestContextMiddleware, configure_logging
+from oualimp.origincheck import OriginCheckMiddleware
 from oualimp.ratelimit import RateLimitMiddleware, RateLimits
 
 from oualimp.modules.accounts import router as accounts_router
@@ -31,18 +33,29 @@ logger = logging.getLogger("oualimp.health")
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
-    app = FastAPI(title="OualiMP API", version="0.1.0")
-    app.state.settings = settings or get_settings()
-    configure_logging(app.state.settings.log_level)
+    settings = settings or get_settings()
+    serve_docs = settings.api_docs
+    app = FastAPI(
+        title="OualiMP API",
+        version="0.1.0",
+        docs_url="/docs" if serve_docs else None,
+        redoc_url="/redoc" if serve_docs else None,
+        openapi_url="/openapi.json" if serve_docs else None,
+    )
+    app.state.settings = settings
+    configure_logging(settings.log_level)
     install_notifications(get_sessionmaker())  # Web Push after commit on the request sessions (ADR 0005)
     # Added before the request-context middleware, so it runs inside it and refusals are logged with an ID.
-    settings = app.state.settings
     limits = RateLimits(
         login=settings.rate_limit_login_per_minute,
         reads=settings.rate_limit_reads_per_minute,
         writes=settings.rate_limit_writes_per_minute,
     )
+    # Issue #91; runs after the rate limit.
+    app.add_middleware(OriginCheckMiddleware, allowed_origins=settings.allowed_origins)
     app.add_middleware(RateLimitMiddleware, limits=limits)
+    # Outside the rate limit, so an oversize body is refused without spending anyone's budget.
+    app.add_middleware(BodyLimitMiddleware, max_bytes=settings.max_body_bytes)
     app.add_middleware(RequestContextMiddleware)
 
     # Errors are always {"detail": "<snake_case_code>"}; French text lives in the web app.

@@ -1,8 +1,10 @@
 from functools import lru_cache
 
-from pydantic import model_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
+
+from oualimp.origincheck import normalised_origin
 
 
 class Settings(BaseSettings):
@@ -14,6 +16,15 @@ class Settings(BaseSettings):
     cookie_secure: bool = False
     company_name: str = "OualiMP"  # printed on Receipts
     log_level: str = "INFO"
+    # /docs, /redoc and /openapi.json (issue #93): on in dev, off in production (compose.prod.yml).
+    # `export_openapi` / `pnpm gen:contracts` build the schema in-process and work either way.
+    api_docs: bool = True
+    # Origins allowed to write besides the request's own host (issue #91): the pilot's web app, whose
+    # rewrite forwards /api/* with the API's own Host (ADR 0007). Empty on the VPS. A JSON list in the
+    # environment, e.g. OUALIMP_ALLOWED_ORIGINS='["https://oualimp.onrender.com"]'.
+    allowed_origins: list[str] = []
+    # Request bodies over this get 413 request_too_large (issue #93). Caddy also caps at 1 MB on the VPS.
+    max_body_bytes: int = 1_048_576
 
     # Requests per minute (issue #89): login per client IP; reads and writes per session.
     rate_limit_login_per_minute: int = 10
@@ -32,6 +43,8 @@ class Settings(BaseSettings):
     db_user: str = "oualimp"
     db_password: str | None = None
     db_name: str = "oualimp"
+    # libpq sslmode for both URLs built from parts: `require` on Neon (ADR 0007); unset on the VPS.
+    db_sslmode: str | None = None
 
     # Alembic and `set-app-db-password` connect as the schema owner; the application itself
     # connects as a non-owner role (ADR 0003). When unset, the application URL is used (dev).
@@ -39,9 +52,18 @@ class Settings(BaseSettings):
     migration_db_user: str = "oualimp"
     migration_db_password: str | None = None
 
+    @field_validator("allowed_origins")
+    @classmethod
+    def origins_are_exact(cls, origins: list[str]) -> list[str]:
+        for origin in origins:
+            if normalised_origin(origin) is None:
+                raise ValueError(f"{origin!r} is not scheme://host[:port] (no path, no trailing slash)")
+        return origins
+
     @model_validator(mode="after")
     def build_database_url_from_parts(self) -> "Settings":
         if self.db_host and self.db_password is not None:
+            query = {"sslmode": self.db_sslmode} if self.db_sslmode else {}
             self.database_url = URL.create(
                 "postgresql+psycopg",
                 username=self.db_user,
@@ -49,6 +71,7 @@ class Settings(BaseSettings):
                 host=self.db_host,
                 port=self.db_port,
                 database=self.db_name,
+                query=query,
             ).render_as_string(hide_password=False)
             if self.migration_db_password is not None:
                 self.migration_database_url = URL.create(
@@ -58,6 +81,7 @@ class Settings(BaseSettings):
                     host=self.db_host,
                     port=self.db_port,
                     database=self.db_name,
+                    query=query,
                 ).render_as_string(hide_password=False)
         return self
 

@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from oualimp.clock import algiers_day, day_bounds_utc, now_utc
 from oualimp.modules.accounts import AccountEntry, EntryKind, balance, lock_account, post_entry
 from oualimp.modules.audit import record_event
-from oualimp.modules.cashdesk.available import is_free, pending_account_debits
+from oualimp.modules.cashdesk.available import ZERO, free_money, is_free
 from oualimp.modules.cashdesk.closings import is_closed, lock_cashier
 from oualimp.modules.cashdesk.errors import CashdeskError
 from oualimp.modules.cashdesk.models import Deposit, DepositMethod
@@ -89,9 +89,11 @@ def record_deposit(
 
 def _can_take_back(db: Session, deposit: Deposit, actor: CurrentUser) -> bool:
     """A top-up is cancelled only while its money is still free (`is_free`). An Admin may also cancel one
-    whose money went against a Debt, as long as the balance does not end below what it was just before
-    the top-up (the Customer is back to the Debt they had, and no new Debt is created) and still covers
-    the pending Account Debits."""
+    whose money went against a Debt: the Customer goes back to the Debt they had just before the top-up,
+    and no further. So the balance does not end below what it was then, and the free money (balance less
+    payments toward unconfirmed charges and held money) does not end below that Debt either: money
+    committed to an Order or held for the Customer (a Refund Decision, a queued cash Refund) is never
+    taken back (issue #101). Without a Debt before the top-up this is `is_free` again."""
     if is_free(db, deposit.customer_id, deposit.amount):
         return True
     if actor.role is not Role.ADMIN:
@@ -105,8 +107,8 @@ def _can_take_back(db: Session, deposit: Deposit, actor: CurrentUser) -> bool:
     )
     after = balance(db, deposit.customer_id) - deposit.amount
     prior = balance(db, deposit.customer_id, before=entry_seq)
-    debits = pending_account_debits(db, deposit.customer_id)
-    return after >= prior and (debits == 0 or after >= debits)
+    debt_before = min(prior, ZERO)
+    return after >= prior and free_money(db, deposit.customer_id) - deposit.amount >= debt_before
 
 
 def get_deposit(db: Session, deposit_id: uuid.UUID, actor: CurrentUser) -> Deposit:

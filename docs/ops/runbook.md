@@ -188,3 +188,36 @@ Do not rotate without a reason (a leaked private key). Changing only `OUALIMP_VA
 | `push_not_sent` | The API was shutting down; the push was dropped. |
 
 Logs name the push service's host, never the subscription address.
+
+## 9. Pilot hosting (Render + Neon, free tier)
+
+During the pilot, OualiMP does not run on a VPS: the API is a free Render web service, the web app a free Render static site (or Vercel Hobby, if the spike in the plan sent it there), PostgreSQL a free Neon project, all in Frankfurt. Why, and when to move to the VPS of sections 1–8: [ADR 0007](../adr/0007-pilot-hosting-on-free-managed-services.md). Setup steps: [the pilot deployment plan](../superpowers/plans/2026-12-02-pilot-deployment.md), tasks 8 and 9.
+
+Sections 1–8 do not apply during the pilot except §3 (go-live checklist, done in the app) and §7 (paper Delivery Notes during an outage).
+
+| What | Where |
+|---|---|
+| Web app (the address users install) | `https://oualimp.onrender.com` — never rename the static site service: installed apps and push subscriptions are tied to it |
+| API | `https://oualimp-api.onrender.com`; the web app reaches it through its `/api/*` rewrite, but the address is public too |
+| Database | Neon project `oualimp`, direct endpoint, role `oualimp` (owner, migrations only) and `oualimp_app` (the API) |
+| Config | `render.yaml` in the repo; secret values in the Render dashboard and in GitHub → Environments → `pilot` |
+| Deploy | GitHub Actions *deploy-pilot*, after CI passes on `Prod` |
+| Backups | GitHub Actions *backup-pilot* (nightly) and *restore-check-pilot* (monthly), artifacts kept 30 days |
+| Uptime | UptimeRobot monitor on `/api/health/live`, every 5 min |
+
+**Updating.** Work merges into `main` as usual; a release is a pull request from `main` into `Prod`. When CI is green on `Prod`, *deploy-pilot* migrates Neon as the owner, then deploys the API, then the web app. A failed migration deploys nothing: read the job's log, fix on `main`, then release again. To redeploy, run *deploy-pilot* by hand (Actions → deploy-pilot → Run workflow), optionally with a commit SHA (default: the head of `Prod`); a commit older than the database's migrations fails at the migration step and deploys nothing. Both services are deployed at the commit that was migrated, not at whatever `Prod` points to by then. Render's auto-deploy is off on purpose: never turn it on, the API would start before its migration. The same steps run from a PC with `infrastructure/ops/deploy-pilot.sh` (settings listed at its top).
+
+**Backups.** Each night *backup-pilot* stores `oualimp-<UTC time>` (dump + audit head, encrypted with `age`) as an artifact of its run. A red run means no backup that night. GitHub e-mails a scheduled run's failure only to the person who last changed its `cron` line: that person must be on call, or must forward those e-mails to IT. Each month *restore-check-pilot* restores the newest one into a throw-away database and runs `oualimp audit-verify`; red means investigate at once, as in §5. To check a backup by hand instead, from a PC with a local PostgreSQL 16 and `apps/api`'s virtualenv active: `BACKUP_AGE_KEY_FILE=key.txt PGHOST=localhost PGUSER=… PGPASSWORD=… sh infrastructure/ops/restore-check-pilot.sh oualimp-<stamp>.dump.age` (the `.audit.age` file next to it). GitHub turns scheduled workflows off after 60 days without activity in a public repository: if a month passes without a *backup-pilot* run, re-enable it (Actions → backup-pilot).
+
+**Restoring.** Download the artifact from the *backup-pilot* run you want (Actions → backup-pilot → the run → Artifacts), decrypt with the `age` private key from the password manager (`age -d -i key.txt oualimp-….dump.age > oualimp.dump`), then restore into a **new** Neon database first and check it before switching. Create it in the Neon console (Databases → New, owner `oualimp`), then `pg_restore --exit-on-error -d "<owner URL of the new database>" oualimp.dump` — keeping owners and privileges, as in §6: both roles exist across the Neon project, so `oualimp_app` gets back exactly its grants (a `--no-privileges` restore would leave the API without access to any table). Run `oualimp audit-verify --database-url "postgresql+psycopg://oualimp:…@<Neon host>/<new database>?sslmode=require"` on it (from a PC, in `apps/api`), then point both sides at it — `NEON_DB_NAME` in the GitHub `pilot` environment and `OUALIMP_DB_NAME` on the Render API service — and run *deploy-pilot* by hand (it migrates the new database if needed, sets `oualimp_app`'s password, then redeploys). For an error found within Neon's free restore window (a few hours), Neon's own restore (console → Restore) is faster and loses less.
+
+**GitHub settings** (Settings → Environments → `pilot`). Secrets: `NEON_HOST` (Neon's direct host), `NEON_OWNER_PASSWORD`, `APP_DB_PASSWORD` (the same value as `OUALIMP_DB_PASSWORD` on Render), `RENDER_API_DEPLOY_HOOK`, `RENDER_WEB_DEPLOY_HOOK`, `RENDER_API_KEY`, `RENDER_API_SERVICE_ID`, `BACKUP_AGE_KEY` (the `age` private key). Variables: `BACKUP_AGE_RECIPIENT` (the `age` public key, `age1…`), `NEON_DB_NAME` (optional, default `oualimp`).
+
+**Cold starts.** A free Render service sleeps after about 15 minutes without a request; the UptimeRobot monitor stops that. If users report a first page taking up to a minute, check the monitor first (paused, or its e-mail alerts). Render can also restart a free instance at any time; requests in flight then fail once and the user retries.
+
+**Limits to watch, monthly** (any of them is a trigger to move to the VPS, ADR 0007):
+- Neon console → Storage: under 0.4 GB of the free 0.5 GB.
+- Neon console → Compute hours used this month, against the free allowance.
+- Render dashboard → Usage: instance hours under 750.
+
+**Secrets.** Owner password: Neon + GitHub `pilot` environment only — never in Render. App password: Render + GitHub. VAPID keys: Render (rotation rules of §8 apply: delete the subscriptions with `psql "<owner URL>" -c "delete from push_subscription"`). `age` private key: password manager, and GitHub only if the monthly restore check runs there. Keep the list of GitHub repository admins short: each of them can read the owner password through a workflow.

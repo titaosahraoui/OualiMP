@@ -5,8 +5,8 @@ from contextlib import nullcontext
 from decimal import Decimal
 
 import pytest
-from conftest import login, make_test_client, make_user
-from sqlalchemy import create_engine, select, text
+from conftest import login, make_test_client, make_user, worker_database_url
+from sqlalchemy import create_engine, make_url, select, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
@@ -89,7 +89,7 @@ def test_cli_audit_verify_prints_head_to_record_elsewhere(db, capsys):
 @pytest.fixture
 def other_database(engine):
     """A second, committed database holding only an audit trail (as a restored backup copy would)."""
-    url = engine.url.set(database="oualimp_audit_copy_test")
+    url = make_url(worker_database_url("audit_copy"))  # per xdist worker
     admin = engine.execution_options(isolation_level="AUTOCOMMIT")
     with admin.connect() as conn:
         conn.execute(text(f'drop database if exists "{url.database}"'))
