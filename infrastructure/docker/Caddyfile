@@ -2,6 +2,10 @@
 	encode zstd gzip
 
 	handle /api/* {
+		# Issue #93: no API request needs more; an oversize body gets 413 before it reaches the API.
+		request_body {
+			max_size 1MB
+		}
 		reverse_proxy api:8000
 	}
 

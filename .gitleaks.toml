@@ -1,0 +1,7 @@
+# gitleaks (CI, every push; issue #94): the default rules, plus the files below.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Throwaway e2e stack values, created and destroyed per run (see the file's header)"
+paths = ['''^e2e/\.env\.e2e$''']

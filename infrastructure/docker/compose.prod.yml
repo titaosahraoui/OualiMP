@@ -47,6 +47,8 @@ services:
       OUALIMP_DB_USER: oualimp_app
       OUALIMP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}
       OUALIMP_COOKIE_SECURE: "true"
+      # No /docs, /redoc or /openapi.json in production (issue #93).
+      OUALIMP_API_DOCS: "false"
       OUALIMP_COMPANY_NAME: ${OUALIMP_COMPANY_NAME:-OualiMP}
       OUALIMP_LOG_LEVEL: ${OUALIMP_LOG_LEVEL:-INFO}
       # Requests per minute: login per client IP, reads/writes per session (issue #89).
