@@ -213,6 +213,8 @@ Sections 1–8 do not apply during the pilot except §3 (go-live checklist, done
 
 **GitHub settings** (Settings → Environments → `pilot`). Secrets: `NEON_HOST` (Neon's direct host), `NEON_OWNER_PASSWORD`, `APP_DB_PASSWORD` (the same value as `OUALIMP_DB_PASSWORD` on Render), `RENDER_API_DEPLOY_HOOK`, `RENDER_WEB_DEPLOY_HOOK`, `RENDER_API_KEY`, `RENDER_API_SERVICE_ID`, `BACKUP_AGE_KEY` (the `age` private key). Variables: `BACKUP_AGE_RECIPIENT` (the `age` public key, `age1…`), `NEON_DB_NAME` (optional, default `oualimp`).
 
+**The backup key pair** must be a classic X25519 one: `age-keygen -pq=false -o key.txt`, then `age-keygen -y key.txt` prints the public key. Since `age` 1.3, `age-keygen` makes a post-quantum key (`age1pq1…`) unless told otherwise, and the `age` the workflows install from Ubuntu can't encrypt to it: every *backup-pilot* run would fail. Store `key.txt` in the password manager, then delete it.
+
 **Cold starts.** A free Render service sleeps after about 15 minutes without a request; the UptimeRobot monitor stops that. If users report a first page taking up to a minute, check the monitor first (paused, or its e-mail alerts). Render can also restart a free instance at any time; requests in flight then fail once and the user retries.
 
 **Limits to watch, monthly** (any of them is a trigger to move to the VPS, ADR 0007):
