@@ -36,13 +36,16 @@ cat > /dev/null
 """,
     "createdb": 'echo "createdb $*" >> "$FAKE_LOG"',
     "dropdb": 'echo "dropdb $*" >> "$FAKE_LOG"',
-    # age -r R -o OUT IN (encrypt) or age -d -i KEY -o OUT IN (decrypt): copies IN to OUT.
+    # age -r R -o OUT IN (encrypt) or age -d -i KEY -o OUT IN (decrypt): copies IN to OUT. Like the real
+    # age, decrypting an empty plaintext creates no OUT (age opens its output on the first byte written).
     "age": r"""
 echo "age $*" >> "$FAKE_LOG"
 [ -n "${FAKE_AGE_FAILS:-}" ] && exit 1
+decrypt=""
 while [ $# -gt 1 ]; do
-  case "$1" in -o) out="$2"; shift 2 ;; -r|-i) shift 2 ;; *) shift ;; esac
+  case "$1" in -o) out="$2"; shift 2 ;; -r|-i) shift 2 ;; -d) decrypt=1; shift ;; *) shift ;; esac
 done
+if [ -n "$decrypt" ] && [ ! -s "$1" ]; then exit 0; fi
 cp "$1" "$out"
 """,
     "alembic": r"""
@@ -201,6 +204,16 @@ def test_restore_check_restores_checks_the_head_and_verifies_the_chain(run, back
         "oualimp audit-verify --database-url postgresql+psycopg://oualimp@db.example:5432/oualimp_restore_check" in log
     )
     assert log.rstrip().splitlines()[-1] == "dropdb --if-exists oualimp_restore_check"  # always cleaned up
+
+
+def test_restore_check_of_a_backup_taken_before_any_audit_event(run, backup_files):
+    """A new database has no audit event: the recorded head is empty, and so is its decryption."""
+    dump, _ = backup_files
+    dump.with_name("oualimp-20261202-003000.audit.age").write_text("")
+    r = restore_check(run, backup_files)
+    assert r.returncode == 0, r.stderr
+    assert "the audit trail was empty when this backup was taken" in r.stdout
+    assert r.stdout.strip().endswith(f"restore check ok: {dump}")
 
 
 def test_restore_check_fails_on_an_audit_head_mismatch(run, backup_files):

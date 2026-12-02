@@ -36,6 +36,11 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# age 1.1 (Ubuntu's, used by the workflow) creates its output only on the first byte written: an empty
+# audit head (no audit event yet)
+# would leave no file at all, so both exist, empty, beforehand.
+: > "$work/dump"
+: > "$work/audit"
 age -d -i "$BACKUP_AGE_KEY_FILE" -o "$work/dump" "$dump_age" || fail "could not decrypt $dump_age"
 age -d -i "$BACKUP_AGE_KEY_FILE" -o "$work/audit" "$audit_age" || fail "could not decrypt $audit_age"
 
