@@ -7,6 +7,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from oualimp.bodylimit import BodyLimitMiddleware
 from oualimp.config import Settings, get_settings
 from oualimp.db import get_db, get_sessionmaker
 from oualimp.errors import DomainError
@@ -50,8 +51,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         reads=settings.rate_limit_reads_per_minute,
         writes=settings.rate_limit_writes_per_minute,
     )
-    app.add_middleware(OriginCheckMiddleware)  # issue #91; runs after the rate limit
+    # Issue #91; runs after the rate limit.
+    app.add_middleware(OriginCheckMiddleware, allowed_origins=settings.allowed_origins)
     app.add_middleware(RateLimitMiddleware, limits=limits)
+    # Outside the rate limit, so an oversize body is refused without spending anyone's budget.
+    app.add_middleware(BodyLimitMiddleware, max_bytes=settings.max_body_bytes)
     app.add_middleware(RequestContextMiddleware)
 
     # Errors are always {"detail": "<snake_case_code>"}; French text lives in the web app.

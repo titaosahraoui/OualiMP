@@ -3,6 +3,7 @@ import uuid
 import pytest
 from conftest import DEFAULT_PASSWORD, login, make_test_client, make_user
 
+from oualimp.config import Settings
 from oualimp.modules.identity import MIN_PASSWORD_LENGTH, Plant, Role, User
 
 
@@ -130,13 +131,17 @@ def test_password_is_stored_exactly_as_typed_including_spaces(admin_client, othe
     assert login(other_client, "ahmed", "  nouveau1  ").status_code == 200
 
 
-def test_oversized_plant_list_is_rejected_not_500(admin_client, plant):
+def test_oversized_plant_list_is_rejected_not_500(db, admin_user, plant):
+    """Beyond PostgreSQL's 65,535 bind parameters. The 1 MiB body cap (tests/test_body_limit.py) answers
+    first with its default; validation must still hold wherever the cap is set higher."""
     many = [str(uuid.uuid4()) for _ in range(70_000)]
-    r = new_user(admin_client, plant, plant_ids=many)
-    assert (r.status_code, r.json()) == (422, {"detail": "invalid_request"})
-    uid = new_user(admin_client, plant).json()["id"]
-    r = admin_client.patch(f"/api/admin/users/{uid}", json={"plant_ids": many})
-    assert (r.status_code, r.json()) == (422, {"detail": "invalid_request"})
+    with make_test_client(db, Settings(max_body_bytes=10 * 1_048_576)) as c:
+        login(c, "admin")
+        r = new_user(c, plant, plant_ids=many)
+        assert (r.status_code, r.json()) == (422, {"detail": "invalid_request"})
+        uid = new_user(c, plant).json()["id"]
+        r = c.patch(f"/api/admin/users/{uid}", json={"plant_ids": many})
+        assert (r.status_code, r.json()) == (422, {"detail": "invalid_request"})
 
 
 def test_full_name_rejects_control_characters(admin_client, plant):

@@ -1,0 +1,47 @@
+name: backup-pilot
+
+# Nightly backup of the pilot's Neon database (ADR 0007, runbook §9): the audit head and a pg_dump,
+# both encrypted with age to BACKUP_AGE_RECIPIENT (a public key), kept 30 days as this run's artifact.
+# A red run means no backup that night: GitHub e-mails the repository admins.
+on:
+  schedule:
+    - cron: "30 0 * * *"  # 01:30 in Algiers (UTC+1, no daylight saving)
+  workflow_dispatch:
+
+concurrency:
+  group: backup-pilot
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    name: Encrypted dump of the pilot database
+    runs-on: ubuntu-24.04
+    environment: pilot
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pg_dump 16 and age
+        run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends postgresql-client-16 age
+      - name: Back up
+        id: backup
+        env:
+          PGHOST: ${{ secrets.NEON_HOST }}
+          PGUSER: oualimp
+          PGPASSWORD: ${{ secrets.NEON_OWNER_PASSWORD }}
+          PGDATABASE: ${{ vars.NEON_DB_NAME || 'oualimp' }}
+          PGSSLMODE: require
+          BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+        run: |
+          PATH="/usr/lib/postgresql/16/bin:$PATH" sh infrastructure/ops/backup-pilot.sh backup
+          name="$(basename backup/oualimp-*.dump.age .dump.age)"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.backup.outputs.name }}
+          path: backup/
+          retention-days: 30
+          compression-level: 0  # already compressed and encrypted
+          if-no-files-found: error
