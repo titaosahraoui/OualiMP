@@ -1,8 +1,10 @@
-from sqlalchemy import text
+from conftest import worker_database_url
+from sqlalchemy import make_url, text
 
 
 def test_db_fixture_connects_to_test_database(db):
-    assert db.execute(text("select current_database()")).scalar() == "oualimp_test"
+    """This worker's own test database (`oualimp_test` serially, `oualimp_gw0_test` under xdist)."""
+    assert db.execute(text("select current_database()")).scalar() == make_url(worker_database_url()).database
 
 
 def test_alembic_version_table_exists(db):

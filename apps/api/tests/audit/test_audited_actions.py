@@ -5,7 +5,7 @@ from contextlib import nullcontext
 
 import pytest
 from conftest import DEFAULT_PASSWORD, login, make_test_client, make_user
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from oualimp.cli import main as cli
 from oualimp.modules.audit import AuditEvent
@@ -24,8 +24,16 @@ def admin_client(db, admin):
         yield c
 
 
+@pytest.fixture(autouse=True)
+def audit_baseline(db):
+    """The audit trail is append-only: events another test committed for real (the concurrency tests
+    clean up their rows, but cannot remove their audit events) stay. Count only this test's."""
+    db.info["audit_baseline"] = db.scalar(select(func.coalesce(func.max(AuditEvent.seq), 0)))
+
+
 def events(db) -> list[AuditEvent]:
-    return list(db.scalars(select(AuditEvent).order_by(AuditEvent.seq)))
+    stmt = select(AuditEvent).where(AuditEvent.seq > db.info["audit_baseline"]).order_by(AuditEvent.seq)
+    return list(db.scalars(stmt))
 
 
 def plant(c, code="P1", name="Centrale 1"):
