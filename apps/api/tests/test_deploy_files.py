@@ -64,3 +64,17 @@ def test_the_web_build_id_is_required_not_defaulted():
     """An unset GIT_SHA must fail the build, or every deploy would share one id and old saved dashboards would be kept."""
     build_id = compose()["services"]["caddy"]["build"]["args"]["VITE_BUILD_ID"]
     assert build_id == "${GIT_SHA:?set GIT_SHA to the deployed commit}"
+
+
+CSP = (
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+    "connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+)
+
+
+def test_caddy_sends_the_agreed_csp_report_only_and_permissions_policy():
+    """Issue #92: Report-Only until a release runs clean through the e2e suite's CSP guard; then a
+    follow-up switches to the enforcing Content-Security-Policy header."""
+    caddy = (DOCKER / "Caddyfile").read_text(encoding="utf-8")
+    assert f'Content-Security-Policy-Report-Only "{CSP}"' in caddy
+    assert 'Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"' in caddy
