@@ -106,9 +106,9 @@ Throwaway, on Render free with a throwaway Neon database; nothing is merged exce
 
 ### Task 8: Accounts and secrets (human)
 
-- [ ] **Neon** (company e-mail account): project `oualimp`, PG 16, region AWS Frankfurt. Rename/create role `oualimp` and database `oualimp` owned by it. Set the compute to suspend after 5 min (free default). Note the **direct** host (not `-pooler`).
+- [ ] **Neon** (company e-mail account): project `oualimp`, PG 16 (pick it explicitly: Neon defaults to a newer version, which the workflows' `pg_dump` 16 can't back up), region AWS Frankfurt. Rename/create role `oualimp` and database `oualimp` owned by it. Set the compute to suspend after 5 min (free default). Note the **direct** host (not `-pooler`).
 - [ ] **Render** (company account, connected to the GitHub repo): *New → Blueprint* from `render.yaml`. Fill the `sync: false` values: `OUALIMP_DB_HOST` (Neon direct host), `OUALIMP_DB_PASSWORD` (= `APP_DB_PASSWORD`, `openssl rand -base64 32`), VAPID keys (`uv run oualimp gen-vapid-keys` on a PC), `OUALIMP_VAPID_SUBJECT`. Copy both deploy hook URLs.
-- [ ] **GitHub** → Settings → Environments → `pilot`: the secrets of Task 6 and `BACKUP_AGE_KEY`; repository variable `BACKUP_AGE_RECIPIENT`. Generate the pair with `age-keygen` on a PC; private key into the company password manager first.
+- [ ] **GitHub** → Settings → Environments → `pilot`: the secrets of Task 6 and `BACKUP_AGE_KEY`; repository variable `BACKUP_AGE_RECIPIENT`. Generate the pair with `age-keygen -pq=false` on a PC (a post-quantum `age1pq1…` key, the default since age 1.3, can't be used by the apt `age` in the workflows; runbook §9); private key into the company password manager first.
 - [ ] **UptimeRobot** (free): HTTP monitor `https://oualimp-api.onrender.com/api/health/live`, every 5 min, alert e-mail to IT. Also a keyword monitor on the static site for `/`.
 - [ ] Record in the password manager: Neon owner + app passwords, `age` private key, VAPID private key, account logins.
 
