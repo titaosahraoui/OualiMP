@@ -56,7 +56,13 @@ Throwaway, on Render free with a throwaway Neon database; nothing is merged exce
 
 ### Task 3: API — trustworthy client IP for the login rate limit (only if Task 1 shows it's needed)
 
-> **Open until Task 1 runs.** Until then, assume the worst: on Render the API is reachable through Render's own proxy, and uvicorn's `--forwarded-allow-ips='*'` takes the left-most `X-Forwarded-For` entry, which a client may set. `docs/architecture/overview.md` §7 says so.
+> **Task 1 findings (2026-12-02, on the real pilot, through a throwaway echo route deployed by SHA and removed):**
+> - Through the web app: `X-Forwarded-For: <client's own entries>, CLIENT, CF, CF, 74.220.48.216 (Render's rewrite proxy), CF, 10.x`; direct to the API: `<client's own>, CLIENT, CF, 10.x`. `Host` is the API's own; `CF-Connecting-IP` is the rewrite proxy via the web app and can't be forged (Cloudflare answers 403).
+> - With `--forwarded-allow-ips='*'` the key was the left-most entry: 11 forged logins in a minute all got 401 while the real IP was already limited (429). **Needed.**
+> - Body, methods, cookies: a POST with a JSON body reaches the API through the rewrite (401 `invalid_credentials`), a 2 MB body gets 413 from the API, Origin `https://oualimp.onrender.com` passes and another gets 403. Migration 0006 created `oualimp_app` on Neon. Render static sites stay: no Vercel fallback.
+> - Render deploys any commit by SHA (`render deploys create --commit`), even one not on `Prod`.
+
+- [x] Done with uvicorn's own walk, no new code: `FORWARDED_ALLOW_IPS` in `render.yaml` lists Render's internal `10.0.0.0/8`, Cloudflare's published ranges and `74.220.48.0/24`; the entrypoint passes `${FORWARDED_ALLOW_IPS:-*}` (the VPS keeps `*`). uvicorn walks the header from the right and stops at the first untrusted address. Tested in `tests/test_client_ip.py` with the recorded headers, forged entries included (also entries that look like trusted proxies).
 
 **Files:** `infrastructure/docker/api-entrypoint.sh`, possibly `apps/api/src/oualimp/ratelimit.py`, `apps/api/tests/test_rate_limit.py`
 
@@ -114,7 +120,7 @@ Throwaway, on Render free with a throwaway Neon database; nothing is merged exce
 
 ### Task 9: First deploy and first data
 
-> **Blocked until Task 1 has run and Task 3 is closed** (done or written off by Task 1's findings): the login throttle's key may be forgeable through Render's proxy until then.
+> Unblocked once the Task 3 fix is released to `Prod` and redeployed.
 
 - [ ] Run *deploy-pilot* by hand (`workflow_dispatch`). Check: migration head printed; `GET https://oualimp.onrender.com/api/health` 200; `/docs` 404.
 - [ ] From a PC, with a temporary `apps/api/.env` (`OUALIMP_DB_HOST`, `OUALIMP_DB_SSLMODE=require`, `OUALIMP_DB_USER=oualimp_app`, `OUALIMP_DB_PASSWORD`): `uv run oualimp create-admin --username … --full-name …`; then `uv run oualimp import-customers <file.csv> --by <admin>` **without** `--commit`, read the report, then with `--commit`. Delete the `.env`.

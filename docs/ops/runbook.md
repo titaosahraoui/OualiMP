@@ -215,6 +215,8 @@ Sections 1–8 do not apply during the pilot except §3 (go-live checklist, done
 
 **The backup key pair** must be a classic X25519 one: `age-keygen -pq=false -o key.txt`, then `age-keygen -y key.txt` prints the public key. Since `age` 1.3, `age-keygen` makes a post-quantum key (`age1pq1…`) unless told otherwise, and the `age` the workflows install from Ubuntu can't encrypt to it: every *backup-pilot* run would fail. Store `key.txt` in the password manager, then delete it.
 
+**Login rate limit behind Render.** The API keys the login limit on the client address found in `X-Forwarded-For`, trusting only the proxies listed in `FORWARDED_ALLOW_IPS` (`render.yaml`: Render's internal `10.x`, Cloudflare's ranges, Render's rewrite proxy `74.220.48.0/24`). If Render ever changes its rewrite proxy's address, every user would share that one address's budget: logins start getting `429 rate_limited` for everyone at once. Then: compare `https://www.cloudflare.com/ips-v4` and `ips-v6` with the list, find the new proxy address (plan Task 1 describes the one-off echo route used to measure it), update `render.yaml`, and release. Until the release, the value can be edited on the Render API service (Environment) and the API redeployed.
+
 **Cold starts.** A free Render service sleeps after about 15 minutes without a request; the UptimeRobot monitor stops that. If users report a first page taking up to a minute, check the monitor first (paused, or its e-mail alerts). Render can also restart a free instance at any time; requests in flight then fail once and the user retries.
 
 **Limits to watch, monthly** (any of them is a trigger to move to the VPS, ADR 0007):
