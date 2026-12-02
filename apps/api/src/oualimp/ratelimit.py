@@ -5,9 +5,11 @@ In memory: one API process on one VPS, so counters need no shared store; they re
 which is acceptable. Fixed one-minute windows: a client can fit up to twice a budget across a minute
 boundary, which is accepted for these generous limits.
 
-- `POST /api/auth/login`: per client IP. uvicorn runs with --proxy-headers and only Caddy can reach
-  the API, so `scope["client"]` is the client Caddy saw (Caddy replaces any X-Forwarded-For the
-  client sends; keep it that way, see docs/architecture/overview.md §Security).
+- `POST /api/auth/login`: per client IP. uvicorn runs with --proxy-headers. On the VPS only Caddy can
+  reach the API, so `scope["client"]` is the client Caddy saw (Caddy replaces any X-Forwarded-For the
+  client sends; keep it that way, see docs/architecture/overview.md §Security). On the pilot (Render),
+  FORWARDED_ALLOW_IPS lists the proxies, so uvicorn takes the right-most untrusted address and a
+  forged X-Forwarded-For entry changes nothing (tests/test_client_ip.py).
 - Every other `/api` request: reads (GET/HEAD/OPTIONS) and writes have separate budgets, per session
   cookie when the cookie has a real token's shape (users behind one office IP don't share), otherwise
   per IP. Keyed by the cookie, not the user, so no database lookup happens here. A made-up cookie per
